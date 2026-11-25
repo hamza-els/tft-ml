@@ -75,3 +75,41 @@ def test_raw_hint():
     assert raw_at(raw, "board", "h16") == "frame: Rengar 0.81 loose"
     assert raw_at(raw, "board", "h00") == "frame: nothing here"
     assert raw_at({"units_raw": None}, "board", "h00") == "frame not read"
+
+
+def test_hover_spots_give_state_and_frame_reading():
+    from types import SimpleNamespace
+    from scripts.check_states import hover_spots, spot_at
+    from src.vision.bench import BenchSlots
+    from src.vision.board import BoardHexes
+    board, bench = BoardHexes(), BenchSlots()
+    raw = dict(ROW, gold=28.0, units_raw=[{"at": "h04", "name": "Leona", "p": 0.96, "star": 2, "items": ["Sunfire Cape"]},
+                                          {"at": "h22", "name": "Ashe", "p": 0.91, "star": 1, "items": []}])
+    hud = SimpleNamespace(bottom_dx=0, gold_x=1002, stage_icon_xy=(740, 8))
+    spots = hover_spots(ROW, raw, hud, board, bench)
+    by = {s["title"]: s for s in spots}
+    assert by["Gold"]["state"] == "23" and by["Gold"]["frame"] == "28" and by["Gold"]["click"] == "gold"
+    assert by["Stage"]["state"] == "3-2"
+    assert by["Shop 2"]["state"] == "Pebbles"
+    assert by["board h04"]["click"] == "board.h04.name" and "Leona" in by["board h04"]["frame"]
+    # a unit the state left out: nothing to cycle, a click notes it as missed
+    assert by["board h22"]["state"] == "empty" and "Ashe" in by["board h22"]["frame"]
+    assert by["board h22"]["click"] is None and by["board h22"]["missed"] == ("board", "h22")
+    # the gold box wins over anything under it; a point on the board finds a hex
+    gx, gy, gw, gh = by["Gold"]["box"]
+    assert spot_at(spots, gx + gw / 2, gy + gh / 2)["title"] == "Gold"
+    cx, cy = board.center(0, 4)
+    assert spot_at(spots, cx, cy - 40)["title"].startswith("board ")
+
+
+def test_hover_spots_on_a_combat_frame_read_the_bench_only():
+    from types import SimpleNamespace
+    from scripts.check_states import hover_spots
+    from src.vision.bench import BenchSlots
+    from src.vision.board import BoardHexes
+    raw = dict(ROW, bench_raw=[{"at": "s3", "name": "Karma", "p": 0.95, "star": 1, "items": []}])
+    spots = hover_spots(ROW, raw, SimpleNamespace(bottom_dx=0, gold_x=None, stage_icon_xy=None),
+                        BoardHexes(), BenchSlots())
+    by = {s["title"]: s for s in spots}
+    assert by["board h04"]["frame"] == "board not read (combat)"
+    assert "Karma" in by["bench s3"]["frame"]

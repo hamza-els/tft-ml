@@ -17,6 +17,14 @@ unit that isn't on that spot; "missed" boxes take units or items the state
 left out. Next to each unit, in grey, what that single frame read at that
 spot (so a mistake can be put on the reading or on the cleaning).
 
+Hover anything on the frame (stage, timer, level, XP, gold, streak, shop cards, item column slots,
+augment icons, the HP list, every hex and bench slot): it is outlined, its chips in the list light
+up, and a card by the mouse shows the cleaned value and what that frame alone read there (units:
+champion, star, items, confidence, next guesses; "state differs from frame" when they disagree).
+Click it to mark it like its chip (right / wrong / can't tell); on a unit, click = champion,
+Shift+click = star, Ctrl+click = items, right-click = not there; on an empty hex, bench slot or
+item slot, a click notes it in the "missed" boxes (again: taken back).
+
 Keys: Enter = next (saves this frame), Ctrl+Backspace = back, O = overlay, D = dark / light
 (default follows Windows; --dark / --light), Esc = quit (the frame on screen is not saved
 unless Enter was pressed on it). The window sizes itself to the screen; hovering a unit's card
@@ -166,6 +174,148 @@ def raw_at(raw_row: dict | None, where: str, at: str) -> str:
     return "frame: nothing here"
 
 
+# ── hover spots: what is where on the frame (no Tk: tested on their own) ──────
+
+def _raw_units(raw_row: dict | None) -> list[dict] | None:
+    """The single frame's unit readings: units_raw (planning), else bench_raw (combat), else None."""
+    if not raw_row:
+        return None
+    if raw_row.get("units_raw") is not None:
+        return raw_row["units_raw"]
+    return raw_row.get("bench_raw")
+
+
+def _unit_text(u: dict | None, raw: bool = False) -> str:
+    if not u:
+        return "empty"
+    if u.get("covered"):
+        return "under a tooltip"
+    star = f"{u['star']}*" if u.get("star") else "?*"
+    out = f"{u.get('name') or '?'}  {star}  p {u.get('p', 0):.2f}\n{_items(u.get('items'))}"
+    flags = [k for k in ("loose", "carried", "filled", "doubted", "temporary") if u.get(k)]
+    if flags:
+        out += "\n" + ", ".join(flags)
+    if raw and u.get("alt"):
+        out += "\nnext guesses: " + ", ".join(f"{n} {p:.2f}" for n, p in u["alt"])
+    return out
+
+
+def _aug_raw(a) -> str:
+    if not a:
+        return "-"
+    name, _, tier = str(a).partition("__")
+    return name.replace("_", " ") + (f" (tier {tier})" if tier else "")
+
+
+def hover_spots(row: dict, raw_row: dict | None, hud, board, bench, cfg: dict | None = None) -> list[dict]:
+    """
+    Every place on the frame that has a field, as {"box": (x, y, w, h) in frame pixels,
+    "title", "state" (cleaned value), "frame" (what that frame alone read there),
+    "keys": field keys it shows, "click": field key a click cycles (None: nothing to mark),
+    "missed": (group, position) a click notes as missed when the state shows nothing there}.
+    HUD fields come first: the first spot containing the mouse wins, among units the one
+    whose box centre is nearest.
+    """
+    from src.utils.config import vision_cfg
+    cfg = cfg or vision_cfg
+    raw = raw_row or {}
+    dx = hud.bottom_dx if hud is not None else 0
+    spots = []
+
+    def add(box, title, state, frame, keys, click=None, missed=None, unit=False):
+        spots.append({"box": tuple(int(v) for v in box), "title": title, "state": state, "frame": frame,
+                      "keys": [k for k in keys if k], "click": click, "missed": missed, "unit": unit})
+
+    def val(r, k):
+        return _num(r.get(k)) if r else "-"
+
+    if hud is not None and hud.stage_icon_xy is not None:
+        ix, iy = hud.stage_icon_xy
+        ox, oy, w, h = cfg["ocr"]["stage_text_offset"]
+        add((ix, iy + oy, ox + w, h), "Stage", f"{val(row, 'stage')}-{val(row, 'round_num')}",
+            f"{val(raw, 'stage')}-{val(raw, 'round_num')}", ["stage"], "stage")
+    add((740, 38, 440, 18), "Phase (round timer)",
+        ("planning" if row.get("planning") else "not planning") + ", "
+        + ("own board" if row.get("home_board") else "someone else's board"),
+        ("planning" if raw.get("planning") else "not planning") + f", timer {val(raw, 'timer_fill')}"
+        + (f", combat_p {raw['combat_p']:.2f}" if raw.get("combat_p") is not None else ""),
+        ["planning", "home_board"], "planning")
+    regions = cfg["ocr"]["regions"]
+    x, y, w, h = regions["level"]
+    add((x - 42 + dx, y, w + 42, h), "Level", val(row, "level"), val(raw, "level"), ["level"], "level")
+    x, y, w, h = regions["xp"]
+    add((x + dx, y, w, h), "XP", f"{val(row, 'xp_current')}/{val(row, 'xp_needed')}",
+        f"{val(raw, 'xp_current')}/{val(raw, 'xp_needed')}", ["xp"], "xp")
+    gx = hud.gold_x if hud is not None and hud.gold_x is not None else cfg["hud"]["gold_icon_x"] + dx
+    add((gx, regions["gold"][1], 24 + regions["gold"][2], regions["gold"][3]), "Gold",
+        val(row, "gold"), val(raw, "gold"), ["gold"], "gold")
+    ix, iy, _, _ = cfg["ocr"]["streak_icon"]
+    x, y, w, h = regions["streak"]
+    add((ix + dx, min(iy, y), x + w - ix, max(iy + 28, y + h) - min(iy, y)), "Streak",
+        val(row, "streak"), val(raw, "streak"), ["streak"], "streak")
+    shop, shop_raw = row.get("shop_slots") or [], raw.get("shop_slots") or []
+    for i, (x, y, w, h) in enumerate(cfg["ocr"]["shop_slots"]):
+        if i < len(shop):
+            add((x - 4 + dx, 928, 194, 148), f"Shop {i + 1}", shop[i] or "empty / not read",
+                (shop_raw[i] if i < len(shop_raw) else None) or "empty / not read", [f"shop.{i}"], f"shop.{i}")
+    col = cfg["item_column"]
+    items, items_raw = row.get("bench_items") or [], raw.get("bench_items") or []
+    for i in range(col["slots"]):
+        box = (col["x"], col["y"] + col["slot_pitch"] * i, col["slot_size"], col["slot_size"])
+        key = f"item.{i}" if i < len(items) else None
+        add(box, f"Item column {i + 1}", (items[i] or "unknown") if key else "empty",
+            (items_raw[i] if i < len(items_raw) else None) or "empty", [key], key,
+            missed=None if key else ("item column", f"slot {i + 1}"))
+    aug, tiers, aug_raw = row.get("augments") or [], row.get("augment_tiers") or [], raw.get("augments") or []
+    a = cfg["augments"]
+    n = max(len(aug), len([x for x in aug_raw if x]))
+    for k in range(n):
+        left = a["center_x"] - n * a["slot_width"] / 2 + k * a["slot_width"]
+        tier = tiers[k] if k < len(tiers) and tiers[k] not in (None, "unknown") else ""
+        state = (aug[k] or "unknown") + (f" ({tier})" if tier else "") if k < len(aug) else "not in the state"
+        add((left, a["y"], a["slot_width"], a["height"]), f"Augment {k + 1}",
+            state + f"\nfrom {row.get('augment_source', '?')}", _aug_raw(aug_raw[k] if k < len(aug_raw) else None),
+            [f"augment.{k}" if k < len(aug) else None], f"augment.{k}" if k < len(aug) else None)
+    add(cfg["ocr"]["hp_strip"], "HP (own) and lobby",
+        f"own {val(row, 'hp')}\nlobby {' '.join(_num(v) for v in row.get('other_hp') or []) or '-'}",
+        f"own {val(raw, 'hp')}\nlobby {' '.join(_num(v) for v in raw.get('other_hp') or []) or '-'}",
+        ["hp", "lobby_hp" if row.get("other_hp") else None], "lobby_hp" if row.get("other_hp") else "hp")
+
+    # units: every hex and bench slot, empty ones too (a missed unit is clicked there)
+    readings = _raw_units(raw_row)
+    raw_by = {u.get("at"): u for u in readings or []}
+    state_by = {f"h{u['hex'][0]}{u['hex'][1]}": ("board", u) for u in row.get("board") or []}
+    state_by.update({f"s{u['slot']}": ("bench", u) for u in row.get("bench") or []})
+    spots_units = [(f"h{r}{c}", "board", board.window(r, c)) for r, c in board.hexes()]
+    spots_units += [(f"s{i}", "bench", bench.window(i)) for i in range(bench.slots)]
+    for at, where, box in spots_units:
+        u = state_by.get(at, (where, None))[1]
+        if readings is None:
+            frame = "frame not read"
+        elif where == "board" and raw_row.get("units_raw") is None:
+            frame = "board not read (combat)"
+        else:
+            frame = _unit_text(raw_by.get(at), raw=True)
+        keys = [f"{where}.{at}.{f}" for f in ("name", "star", "items", "there")] if u else []
+        add(box, f"{where} {at}", _unit_text(u), frame, keys, keys[0] if u else None,
+            missed=None if u else (where, at), unit=True)
+        spots[-1]["occupied"] = bool(u or raw_by.get(at))
+    return spots
+
+
+def spot_at(spots: list[dict], x: float, y: float) -> dict | None:
+    """The spot under frame point (x, y): the first HUD spot containing it, else the unit whose box centre is nearest."""
+    inside = [s for s in spots if s["box"][0] <= x < s["box"][0] + s["box"][2]
+              and s["box"][1] <= y < s["box"][1] + s["box"][3]]
+    hud = [s for s in inside if not s["unit"]]
+    if hud:
+        return hud[0]
+    if not inside:
+        return None
+    inside = [s for s in inside if s.get("occupied")] or inside     # a unit over an empty hex's box wins
+    return min(inside, key=lambda s: (s["box"][0] + s["box"][2] / 2 - x) ** 2 + (s["box"][1] + s["box"][3] / 2 - y) ** 2)
+
+
 # ── the app ─────────────────────────────────────────────────────────────────
 
 THEMES = {
@@ -221,7 +371,12 @@ class Checker:
     def __init__(self, root: tk.Tk, queue: list[tuple], clean: dict, raw: dict, dark: bool = True):
         from src.vision.bench import BenchSlots
         from src.vision.board import BoardHexes
+        from src.vision.hud import HudDetector
         self.board, self.bench = BoardHexes(), BenchSlots()
+        self.hud_det = HudDetector()
+        self.spots: list[dict] = []
+        self.spot = None                      # the hover spot under the mouse
+        self.lit: list[str] = []              # chips outlined for that spot
         self.root, self.queue, self.clean, self.raw = root, queue, clean, raw
         self.pos = 0
         self.changes: dict = {}
@@ -276,7 +431,16 @@ class Checker:
         left.grid(row=0, column=0, sticky="nw", padx=(pad, pad // 2), pady=pad)
         self.canvas = tk.Label(left, bg=t["bg"], bd=0)
         self.canvas.grid(row=0, column=0, columnspan=2, sticky="nw")
-        self.canvas.bind("<Motion>", self.zoom_at)
+        self.canvas.bind("<Motion>", self.on_motion)
+        self.canvas.bind("<Leave>", lambda e: self.set_spot(None))
+        self.canvas.bind("<Button-1>", lambda e: self.click_spot(e, "name"))
+        self.canvas.bind("<Shift-Button-1>", lambda e: self.click_spot(e, "star"))
+        self.canvas.bind("<Control-Button-1>", lambda e: self.click_spot(e, "items"))
+        self.canvas.bind("<Button-3>", lambda e: self.click_spot(e, "there"))
+        # the reading under the mouse, floating over the frame
+        self.tip = tk.Label(left, bg="#101114", fg="#e8e8e8", font=("Consolas", 10), justify="left",
+                            anchor="nw", padx=self.px(8), pady=self.px(6), bd=0,
+                            highlightthickness=1, highlightbackground="#5a5f66")
 
         zw, zh = self.zoom_wh
         zbox = tk.Frame(left, bg=t["line"], width=zw + 2, height=zh + 2)
@@ -301,8 +465,11 @@ class Checker:
                      padx=self.px(7), pady=self.px(1)).pack(side="left", padx=(0, self.px(5)))
         tk.Label(legend, text="click a chip to cycle", bg=t["bg"], fg=t["faint"],
                  font=("Segoe UI", 9)).pack(side="left", padx=self.px(4))
-        keys = ("Enter  next (unmarked = right)      Ctrl+Backspace  back\n"
-                "O  unit labels on the frame      D  dark / light      Esc  quit (frame on screen not saved)")
+        keys = ("Hover the frame: the cleaned value and what that frame alone read.\n"
+                "Click = right / wrong / can't tell. On a unit: click champion, Shift+click star,\n"
+                "Ctrl+click items, right-click 'not there'. On an empty hex, slot or item slot:\n"
+                "click notes it as missed (again: taken back).\n"
+                "Enter  next (unmarked = right)    Ctrl+Backspace  back    O  labels    D  dark / light    Esc  quit")
         tk.Label(info, text=keys, font=("Segoe UI", 9), bg=t["bg"], fg=t["muted"], justify="left").pack(anchor="w")
         self.score = tk.Label(info, font=("Consolas", 9), bg=t["bg"], fg=t["muted"], anchor="w", justify="left")
         self.score.pack(anchor="w", pady=(self.px(8), 0))
@@ -361,6 +528,10 @@ class Checker:
         self.states.update({k: WRONG for k in old.get("wrong", {}) if k in self.states})
         self.states.update({k: UNSURE for k in old.get("unsure", []) if k in self.states})
         self.hover = None
+        self.hud = self.hud_det.detect(self.frame)
+        self.spots = hover_spots(self.row, self.raw_row, self.hud, self.board, self.bench)
+        self.spot, self.lit = None, []
+        self.tip.place_forget()
         self.draw_frame()
         self.draw_fields(old)
         self.status.config(text=f"Frame {self.pos + 1} of {len(self.queue)}")
@@ -384,8 +555,108 @@ class Checker:
             for where, at, u, cx, cy, ty in self._unit_spots():
                 wrong = any(self.states.get(f"{where}.{at}.{f}") == WRONG for f in ("name", "star", "items", "there"))
                 self._tag(small, cx * self.scale, ty * self.scale, u, wrong, self.hover == (where, at))
-        self.img = to_photo(small)
+        self.small = small
+        self.render()
+
+    def render(self):
+        """The frame as drawn, plus the outline of the spot under the mouse."""
+        img = self.small
+        if self.spot is not None:
+            img = img.copy()
+            x, y, w, h = (int(v * self.scale) for v in self.spot["box"])
+            cv2.rectangle(img, (x, y), (x + w, y + h), (0, 0, 0), 3)
+            cv2.rectangle(img, (x, y), (x + w, y + h), (0, 230, 255), 1)
+        self.img = to_photo(img)
         self.canvas.config(image=self.img)
+
+    # ── hovering and clicking on the frame ──
+    def on_motion(self, event):
+        self.zoom_at(event)
+        self.set_spot(spot_at(self.spots, event.x / self.scale, event.y / self.scale), event)
+
+    def set_spot(self, spot, event=None):
+        if spot is not self.spot:
+            self.spot = spot
+            for k in self.lit:
+                if k in self.chips:
+                    self.chips[k].config(highlightthickness=0)
+            self.lit = [k for k in (spot or {}).get("keys", []) if k in self.chips]
+            for k in self.lit:
+                self.chips[k].config(highlightthickness=2, highlightbackground="#00e6ff")
+            self.render()
+        if spot is None:
+            self.tip.place_forget()
+            return
+        if event is None:
+            return
+        self.tip.config(text=self._tip_text(spot))
+        self.tip.update_idletasks()
+        tw, th = self.tip.winfo_reqwidth(), self.tip.winfo_reqheight()
+        cx, cy = self.canvas.winfo_x(), self.canvas.winfo_y()
+        cw, ch = self.canvas.winfo_width(), self.canvas.winfo_height()
+        x = event.x + self.px(22)
+        if x + tw > cw:
+            x = event.x - tw - self.px(22)
+        y = min(max(0, event.y - th // 2), ch - th)
+        self.tip.place(x=cx + max(0, x), y=cy + max(0, y))
+        self.tip.lift()
+
+    def _tip_text(self, spot) -> str:
+        def block(label, text):
+            lines = str(text).split("\n")
+            return "\n".join(f"{label if i == 0 else '':7s}{line}" for i, line in enumerate(lines))
+
+        def first(text):
+            return str(text).split("\n")[0].split("  p ")[0].split(" (")[0].split(",")[0]
+        marks = [(k.split(".")[-1] + " " if spot["unit"] else "") + self.states[k]
+                 for k in spot["keys"] if self.states.get(k, OK) != OK]
+        head = spot["title"]
+        if first(spot["state"]) != first(spot["frame"]):
+            head += "   (state differs from frame)"
+        if marks:
+            head += "   [" + ", ".join(marks) + "]"
+        if spot["missed"] and spot["missed"][1] in self.missed_text(spot["missed"][0]):
+            head += "   [noted as missed]"
+        return f"{head}\n{block('state', spot['state'])}\n{block('frame', spot['frame'])}"
+
+    def missed_text(self, group) -> str:
+        e = self.missed.get(group)
+        return e.get() if e is not None else ""
+
+    def click_spot(self, event, part):
+        spot = spot_at(self.spots, event.x / self.scale, event.y / self.scale)
+        if spot is None:
+            return
+        if spot["click"] is None and spot["missed"]:
+            group, at = spot["missed"]
+            e = self.missed[group]
+            parts = [q.strip() for q in e.get().split(";") if q.strip()]
+            mine = [q for q in parts if q == at or q.startswith(at + " ")]
+            parts = [q for q in parts if q not in mine] if mine else parts + [at]   # again: taken back
+            e.delete(0, "end")
+            e.insert(0, "; ".join(parts))
+        elif spot["click"]:
+            key = spot["click"]
+            if spot["unit"]:
+                key = key.rsplit(".", 1)[0] + "." + part
+            if key in self.states:
+                self.cycle(key)
+                self._scroll_to(key)
+        self.spot = None                       # redraw the outline and the tip with the new mark
+        self.set_spot(spot, event)
+
+    def _scroll_to(self, key):
+        """Bring a chip into view in the field list."""
+        chip = self.chips.get(key)
+        if chip is None:
+            return
+        self.inner.update_idletasks()
+        y = chip.winfo_rooty() - self.inner.winfo_rooty()
+        total = max(self.inner.winfo_height(), 1)
+        view = self.list_canvas.winfo_height()
+        top, bottom = self.list_canvas.yview()
+        if not (top * total <= y <= bottom * total - 20):
+            self.list_canvas.yview_moveto(max(0.0, (y - view / 3) / total))
 
     @staticmethod
     def _tag(img, cx, y, u, wrong, hot):
