@@ -34,7 +34,7 @@ from src.utils.config import vision_cfg
 from src.vision.unit_bar import (Bar, UnitItemReader, bench_bar, board_bar, expected_left, green_bars_at,
                                  is_unit_bar, prefetch_star_scores,
                                  star_level, star_scores)
-from src.vision.unit_classifier import UnitClassifier
+from src.vision.unit_classifier import BENCH_OBJECTS, UnitClassifier
 
 NONE = "_none"
 COVERED = "_covered"      # label: the crop is hidden behind a tooltip
@@ -67,15 +67,19 @@ class UnitReader:
                 if covered_share(boxes, self.bench.window(i)) >= share]
         return out
 
-    def read(self, frame: np.ndarray) -> list[dict]:
+    def read(self, frame: np.ndarray, bench_only: bool = False) -> list[dict]:
         """
         Units seen on the board and bench. A position under a tooltip is
         returned as {"at": ..., "covered": True} instead: nothing can be said
         about it (a hidden bar would otherwise read as an empty hex).
+        bench_only: the bench slots only (combat frames: Hamza, 2026-11-25, the bench
+        still changes in combat, the board is not wanted there).
         """
-        covered = set(self.covered(frame))
+        covered = {at for at in self.covered(frame) if not bench_only or at[0] == "s"}
         units = [{"at": at, "covered": True} for at in sorted(covered)]
         fixed, loose = occupied_split(frame, self.board, self.bench)
+        if bench_only:
+            fixed, loose = [f for f in fixed if f[0][0] == "s"], []
         loose_ids = {id(bar) for _, _, bar in loose}
         found = [f for f in fixed + loose if f[0] not in covered]
         if not found:
@@ -89,6 +93,12 @@ class UnitReader:
         if not found:
             return units
         probs = self.classifier.probabilities(crops)
+        # a crop found by its health bar is a unit, never a bench object (anvils have no bar)
+        objects = [i for i, c in enumerate(self.classifier.classes) if c in BENCH_OBJECTS]
+        if objects:
+            probs = probs.copy()
+            probs[:, objects] = 0.0
+            probs /= np.maximum(probs.sum(axis=1, keepdims=True), 1e-9)
         keep = []
         for (at, _, bar), p in zip(found, probs):
             k = int(np.argmax(p))

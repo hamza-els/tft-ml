@@ -100,9 +100,10 @@ class TokenEncoder:
             ints[self._i["star"]] = 1                      # shop cards are 1-star
             floats[self._f["confidence"]] = 1.0
         floats[self._f["cost"]] = self.game.cost(name) / 5.0
-        # The champion's own traits, plus any an emblem it holds adds.
+        # The champion's own traits, plus any an emblem it holds adds; none for a temporary
+        # unit (Hireling / Late Bloomer: units.temporary_units).
         champ = self.game.champions.get(name)
-        traits = set(champ.traits) if champ else set()
+        traits = set(champ.traits) if champ and not (unit or {}).get("temporary") else set()
         traits |= {self.game.emblems[i] for i in held if i in self.game.emblems}
         for t in traits:
             if f"trait_{t}" in self._f:

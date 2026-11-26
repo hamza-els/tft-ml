@@ -113,7 +113,8 @@ def timer_fill(frame: np.ndarray, cfg: dict | None = None) -> float:
     return round(min(1.0, float(lit.sum()) / float(cfg["timer_bar_length"])), 3)
 
 
-def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: bool = False) -> list[bool]:
+def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: bool = False,
+                  landing: bool = True) -> list[bool]:
     """
     For one game's state rows in frame order: True where the frame is in the
     planning phase (timer not yet refilled this round, and no health bars on
@@ -127,6 +128,7 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
     usual (knB6dE8Rbgg's x-7 monsters stand outside the band; requiring the
     counter there lost 77 of Hamza's labelled crops, the monster covering it). pve_candidates:
     every PvE frame the timer allows, for read_units.py to check the counter on.
+    landing: leave out each round's first instant of planning (landing_rows).
     """
     cfg = cfg or vision_cfg["arena"]
     refill = float(cfg["timer_refill"])
@@ -160,6 +162,29 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
         counted = isinstance(counter, (list, tuple)) and len(counter) > 1 and counter[1] is not None
         flag = bool(row.get("planning")) or (pve_round(*key) and (pve_candidates or counted))
         out.append(flag and not in_combat and not ending and None not in key and not vetoed)
+    if not landing:
+        return out
+    return [p and not land for p, land in zip(out, landing_rows(rows, out, cfg))]
+
+
+def landing_rows(rows: list[dict], planning: list[bool], cfg: dict | None = None) -> list[bool]:
+    """
+    True on planning frames within arena.landing_s seconds of their round's first planning
+    frame: the units are still flying back from the fight (first the board is empty, then
+    their bars float over empty hexes and read as `_unknown`). Hamza's checker, 2026-11-25.
+    """
+    cfg = cfg or vision_cfg["arena"]
+    landing = float(cfg.get("landing_s", 0.0))
+    out, current, start = [], None, None
+    for row, plan in zip(rows, planning):
+        key = (row.get("stage"), row.get("round_num"))
+        t = row.get("time_sec", row["frame"] / 2 if "frame" in row else None)
+        if t is None:                                  # no time on the row: nothing to measure
+            out.append(False)
+            continue
+        if plan and key != current:
+            current, start = key, t
+        out.append(bool(plan and landing > 0 and t - start < landing))
     return out
 
 

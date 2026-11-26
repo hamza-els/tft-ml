@@ -27,6 +27,10 @@ cleaned `board` / `bench` of every frame (noise smoothed out over time,
 checked against the player's level, carried through combat).
 
 Re-run after retraining the classifier or rebuilding the item templates.
+Each game's bench geometry (src/vision/bench.py fit_bench; some arenas move the bench) is
+measured once, on the first read, into game_XX.bench.json, and reused after (~0.5 s a game:
+it decodes planning frames only until it has enough bars). --fit-only (re)measures it and
+reads nothing; --refit-bench measures it again before reading.
 --jobs N reads N games at once (one worker process each; games are independent).
 Don't run it on a VOD that another job is still writing.
 """
@@ -43,6 +47,7 @@ import cv2
 from tqdm import tqdm
 
 from src.utils.config import vision_cfg
+from src.vision.bench import BenchSlots, fit_bench, fit_path, game_bench, spread_order
 from src.vision.arena import combat_vetoed, home_board_rows, is_planning, planning_rows, pve_round
 
 
@@ -74,15 +79,16 @@ def _frame_clf():
 
 
 def process_game(states_path: str, vod_dir_path: str, light: bool, progress: bool = True,
-                 bench_pass: bool = False) -> str:
+                 bench_pass: bool = False, fit_only: bool = False, refit_bench: bool = False) -> str:
     """Read (or with light, refresh) the units of one game's state file; returns a summary line."""
     states, vod_dir = Path(states_path), Path(vod_dir_path)
-    reader = _reader()
+    reader = _reader() if not fit_only else None
     rows = [json.loads(line) for line in states.read_text(encoding="utf-8").splitlines() if line]
     in_game = sorted((r for r in rows if r.get("in_game")), key=lambda r: r["frame"])
     if not any(r.get("timer_fill") is not None for r in in_game):
         return f"  {states.name}: no timer readings - run scripts/backfill_states.py first"
     homes, plans = home_board_rows(in_game), planning_rows(in_game, pve_candidates=True)
+    stage2 = {r["frame"] for r in in_game if (r.get("stage") or 0) >= 2}
     wanted = {r["frame"] for r, home, plan in zip(in_game, homes, plans) if home and plan}
     # the rest of the own-board frames: the bench only (combat)
     bench_wanted = {r["frame"] for r, home, plan in zip(in_game, homes, plans)
@@ -90,6 +96,22 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
     # fights on another board: his bench when he is the visitor (stage 1 has no away fights)
     away_wanted = {r["frame"] for r, home, plan in zip(in_game, homes, plans)
                    if not home and not plan and r.get("stage") not in (None, 1)}
+    if not light:
+        # this game's bench geometry (some arenas move the bench: src/vision/bench.py)
+        fit_file = fit_path(states)
+        # measured once per game: the arena doesn't change with a retrained model
+        if fit_file.exists() and not (fit_only or refit_bench):
+            reader.bench = game_bench(states)
+        else:
+            # own-board planning frames from stage 2 on (more units on the bench), spread over
+            # the game, decoded only until the fit has enough bars (fit_bench, ~15-25 frames)
+            later = sorted(f for f in wanted if f in stage2) or sorted(wanted)
+            fit = fit_bench(cv2.imread(str(vod_dir / states.stem / f"frame_{f:06d}.jpg"))
+                            for f in spread_order(later))
+            fit_file.write_text(json.dumps(fit), encoding="utf-8")
+            if fit_only:
+                return f"  {states.name}: bench fit {fit}"
+            reader.bench = BenchSlots.fitted(fit)
     bar = tqdm(rows, desc=states.stem, unit="row", dynamic_ncols=True, smoothing=0, mininterval=1.0,
                disable=not progress)
     read = missing = 0
@@ -195,6 +217,10 @@ def main():
                              "and which positions are under a tooltip (no re-classifying)")
     parser.add_argument("--bench-only", action="store_true",
                         help="Only (re)read the bench on frames without units_raw (combat, away fights)")
+    parser.add_argument("--fit-only", action="store_true",
+                        help="Only fit each game's bench geometry (game_XX.bench.json), no reading")
+    parser.add_argument("--refit-bench", action="store_true",
+                        help="Measure each game's bench geometry again instead of reusing game_XX.bench.json")
     parser.add_argument("--jobs", type=int, default=1,
                         help="Games read in parallel, one worker process each (models load per worker)")
     args = parser.parse_args()
@@ -203,11 +229,13 @@ def main():
     games = [str(p) for p in sorted(Path(args.states).glob("game_*.jsonl")) if not p.name.endswith(".clean.jsonl")]
     if args.jobs <= 1:
         for g in games:
-            print(process_game(g, vod_dir, args.light, bench_pass=args.bench_only))
+            print(process_game(g, vod_dir, args.light, bench_pass=args.bench_only, fit_only=args.fit_only,
+                               refit_bench=args.refit_bench))
         return
     # Whole games per worker: each file is read and written by one process only.
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
-        futures = [pool.submit(process_game, g, vod_dir, args.light, False, args.bench_only) for g in games]
+        futures = [pool.submit(process_game, g, vod_dir, args.light, False, args.bench_only, args.fit_only,
+                               args.refit_bench) for g in games]
         for f in futures:
             print(f.result(), flush=True)
 

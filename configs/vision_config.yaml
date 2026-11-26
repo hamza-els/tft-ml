@@ -180,7 +180,10 @@ bench:
   # (fitted to the health-bar centres of 1,323 labelled bench units), half_width
   # either side, and reaches pad_top above the slot window. Sized so the star
   # badge is inside for 97.5% of units.
-  window: {lean: 0.0387, shift: 1.5, half_width: 70, pad_top: 16}
+  # Without a bar (anvils, bars hidden in combat) the window is anchored to the bar the slot
+  # would have (BenchSlots.window): at the bar search's expected x and bar_top (median bench
+  # bar top over 11 VODs; fit_bench measures it per game). lean/shift: the old bar-less centre.
+  window: {lean: 0.0387, shift: 1.5, half_width: 70, pad_top: 16, bar_top: 696}
 
 # Player's half of the board: 4 rows of 7 hexes. The camera looks down at an
 # angle, so rows nearer the bottom are wider. Each row: x of its first hex
@@ -222,6 +225,9 @@ unit_bar:
   # hidden behind a panel or the screen edge.
   star_min_score: 0.35
   star_min_margin: 0.10
+  # The level itself is matched on the badge's own pixels (unit_bar.star_level_scores, 2026-11-25):
+  # best score at least this, same margin. Checked by eye at 0.40.
+  star_level_min_score: 0.40
   # A green bar only counts as a unit's when some star template scores at
   # least this at its badge position: the Little Legend's nameplate bar has a
   # level box there instead.
@@ -307,6 +313,10 @@ arena:
   timer_bar_length: 435                # px when full (normal layout)
   timer_refill: 0.12                   # rise in fill that marks a new phase
   timer_empty: 0.02                    # fill at or below this = planning is ending, units turn to fight
+  # A round's first planning frames show the board empty, then bars over empty hexes, while the
+  # units fly back from the fight (Hamza's checker, 2026-11-25): planning counts from this many
+  # seconds after the round's first planning frame (arena.landing_rows).
+  landing_s: 1.0
   # "Combat" banner under the stage bar at the start of each fight (arena.combat_banner).
   combat_word: assets/templates/hud/combat_word.png
   combat_banner_zone: [850, 110, 230, 90]

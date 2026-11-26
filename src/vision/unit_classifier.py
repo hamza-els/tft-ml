@@ -18,6 +18,11 @@ import torchvision
 _ROOT = Path(__file__).resolve().parents[2]
 WEIGHTS = _ROOT / "assets" / "unit_classifier.pt"
 INPUT_HW = (160, 128)           # crops are about 164x124 (board) and 140x116 (bench)
+# Objects that sit on the bench without being units (Hamza, 2026-11-25): classes of the model,
+# labelled so bar-less bench crops can tell them from champions and from empty slots. They
+# have no health bar, so a crop found by its bar is never one (UnitReader leaves them out).
+BENCH_OBJECTS = ("Component Anvil", "Completed Item Anvil", "Artifact Anvil", "Support Anvil",
+                 "Radiant Anvil", "The Golden Egg", "Bench object (other)")
 _MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 _STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 

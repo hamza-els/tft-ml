@@ -553,17 +553,56 @@ def prefetch_star_scores(frame: np.ndarray, region: tuple[int, int, int, int]) -
     star_scores_many(frame, [Bar(l, r, t) for l, r, t in green_bars_at(frame, region)])
 
 
+def _star_masks() -> dict[int, np.ndarray]:
+    """Per template, the pixels of the badge and bar themselves (colour far from the template's
+    border, i.e. the averaged-out scenery), grown by a pixel, as a 3-channel float mask."""
+    global _STAR_MASKS
+    if _STAR_MASKS is None:
+        _STAR_MASKS = {}
+        for k, t in star_templates().items():
+            border = np.concatenate([t[0], t[-1], t[:, 0], t[:, -1]])
+            m = (np.abs(t - np.median(border, 0)).sum(2) > 40).astype(np.uint8)
+            m = cv2.dilate(m, np.ones((3, 3), np.uint8))
+            _STAR_MASKS[k] = np.repeat(m[:, :, None], 3, 2).astype(np.float32)
+    return _STAR_MASKS
+
+
+_STAR_MASKS: dict[int, np.ndarray] | None = None
+
+
+def star_level_scores(frame: np.ndarray, bar: Bar) -> dict[int, float]:
+    """
+    Normalised correlation of each star template with the badge, over the badge's own pixels
+    only (_star_masks). The whole-box scores (star_scores) are mostly scenery: the small
+    bronze 1-star chevron on a dark bench or a pink backdrop scored < 0.35 against every
+    template and was left unread (Hamza's checker, 2026-11-25). On 2,883 bars of 275 random
+    frames of 11 VODs: equal to the whole-box level on all 2,713 it read, and 165 of its 167
+    unread badges read (all bronze chevrons, all 1 by eye). Used for the level only; whether a
+    bar is a unit's (is_unit_bar, badge_min_score) still uses star_scores.
+    """
+    zone = _zone(frame, bar).astype(np.float32)
+    out = {}
+    for k, t in star_templates().items():
+        if zone.shape[0] < t.shape[0] or zone.shape[1] < t.shape[1]:
+            return {}                                # badge cut off by the screen edge
+        r = cv2.matchTemplate(zone, t, cv2.TM_CCOEFF_NORMED, mask=_star_masks()[k])
+        r[~np.isfinite(r)] = 0
+        out[k] = float(r.max())
+    return out
+
+
 def star_level(frame: np.ndarray, bar: Bar) -> int | None:
     """
     1, 2 or 3 from the badge's shape and colour (bronze chevron, silver
-    diamond, gold double chevron). None when no template fits clearly, which
-    mostly means the badge is hidden behind a panel or the screen edge.
+    diamond, gold double chevron), matched on the badge's own pixels
+    (star_level_scores). None when no template fits clearly, which mostly
+    means the badge is hidden behind a panel or the screen edge.
     """
-    scores = star_scores(frame, bar)
+    scores = star_level_scores(frame, bar)
     if not scores:
         return None
     ranked = sorted(scores.values(), reverse=True)
     best = max(scores, key=scores.get)
-    if ranked[0] < _CFG["star_min_score"] or ranked[0] - ranked[1] < _CFG["star_min_margin"]:
+    if ranked[0] < _CFG["star_level_min_score"] or ranked[0] - ranked[1] < _CFG["star_min_margin"]:
         return None
     return best

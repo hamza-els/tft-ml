@@ -164,11 +164,22 @@ def test_planning_ends_at_first_timer_refill_in_a_round():
     rows = _rows(stage=[3] * 6 + [3] * 3, round_num=[1] * 6 + [2] * 3)
     fills = [0.9, 0.5, 0.1, 0.95, 0.6, 0.2,    # round 3-1: drains, refills (combat), drains
              0.8, 0.4, 0.1]                    # round 3-2: planning again
-    for row, fill in zip(rows, fills):
-        row.update(timer_fill=fill, planning=True)
+    for i, (row, fill) in enumerate(zip(rows, fills)):
+        row.update(timer_fill=fill, planning=True, frame=10 * i)    # 5 s apart: past the landing instant
     rows[7]["planning"] = False               # health bars on the far side: not planning
-    assert _col(clean_game(rows), "planning") == [True, True, True, False, False, False,
-                                                  True, False, True]
+    # (each round's first planning frame: units landing, test_round_starts_with_units_landing)
+    assert _col(clean_game(rows), "planning") == [False, True, True, False, False, False,
+                                                  False, False, True]
+
+
+def test_round_starts_with_units_landing():
+    # A round's first planning second: units still flying back from the fight (arena.landing_s 1.0).
+    rows = _rows(stage=[3] * 6, round_num=[1, 1, 1, 2, 2, 2], timer_fill=[0.9, 0.85, 0.8, 0.9, 0.85, 0.8])
+    for row in rows:
+        row["planning"] = True
+    rows[0]["units_raw"] = [{"at": "h00", "name": "Ashe", "p": 0.95, "star": 1, "items": []}]
+    out = clean_game(rows)
+    assert _col(out, "planning") == [False, False, True, False, False, True]
 
 
 def test_hidden_timer_at_round_start_is_not_a_refill():
@@ -176,9 +187,10 @@ def test_hidden_timer_at_round_start_is_not_a_refill():
     # That is not combat starting; the real refill comes after the drain.
     rows = _rows(stage=[3] * 8, round_num=[2] * 8)
     fills = [0.0, 0.85, 0.0, 0.77, 0.5, 0.1, 0.01, 0.52]
-    for row, fill in zip(rows, fills):
-        row.update(timer_fill=fill, planning=True)
-    assert _col(clean_game(rows), "planning") == [False, True, False, True, True, True, False, False]
+    for i, (row, fill) in enumerate(zip(rows, fills)):
+        row.update(timer_fill=fill, planning=True, frame=10 * i)
+    # the first planning frame (index 1) is the units landing; 3-5 stay planning
+    assert _col(clean_game(rows), "planning") == [False, False, False, True, True, True, False, False]
 
 
 # ── own_span: his own game only ───────────────────────────────────────────────

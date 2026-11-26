@@ -15,6 +15,12 @@ entries, where "bench_slot") and the list to ~/tft_data/unit_crops/bench_objects
     python scripts/label_units.py --files ~/tft_data/unit_crops/bench_objects_queue.json
 
 Planning frames per round are sampled (--per-round, spread evenly), not all read.
+
+--by-model (round 2, 2026-11-26, once the unit model knows the anvil classes): a free slot is
+a candidate when the model gives the bench objects together at least --min-p on 2+ sampled
+frames of the round (score = that probability), instead of the difference from the empty look.
+Crops are cut with each game's fitted bench (src/vision/bench.py game_bench: some arenas move
+the bench), the window anchored where a unit's health bar would be.
 """
 
 import sys
@@ -30,7 +36,7 @@ import cv2
 import numpy as np
 
 from src.utils import paths
-from src.vision.bench import BenchSlots
+from src.vision.bench import game_bench
 from src.vision.tooltip import panel_in_crop
 
 QUEUE = paths.LOCAL / "unit_crops" / "bench_objects_queue.json"
@@ -42,11 +48,22 @@ def main():
     ap.add_argument("--per-round", type=int, default=3)
     ap.add_argument("--min-diff", type=float, default=22.0,
                     help="mean colour difference from the slot's empty look (lower part of the crop)")
+    ap.add_argument("--by-model", action="store_true",
+                    help="candidates from the unit model's bench-object probability (needs a model with them)")
+    ap.add_argument("--min-p", type=float, default=0.2, help="with --by-model: bench objects' probability")
     ap.add_argument("--n", type=int, default=300)
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
     rng = random.Random(args.seed)
-    bench = BenchSlots()
+    clf = objects = None
+    if args.by_model:
+        from src.vision.unit_classifier import BENCH_OBJECTS, UnitClassifier
+        clf = UnitClassifier()
+        objects = [i for i, c in enumerate(clf.classes) if c in BENCH_OBJECTS]
+        if not objects:
+            raise SystemExit("the unit model has no bench-object classes: retrain it first")
+    labelled = set(json.loads((paths.CROP_DIR / "labels.json").read_text(encoding="utf-8")))
+    windows = {}         # (vod, game) -> that game's bench (for writing the crops)
     frames_root = Path.home() / "tft_frames_temp"
     vods = args.vods or sorted(p.name for p in frames_root.iterdir()
                                if p.is_dir() and any(p.glob("game_*/frame_*.jpg")))
@@ -55,6 +72,7 @@ def main():
         n_before = len(found)
         for cp in sorted((paths.LOCAL / "state_vectors" / vod).glob("game_??.clean.jsonl")):
             game = cp.name[:7]
+            bench = windows[(vod, game)] = game_bench(cp.with_name(f"{game}.jsonl"))
             rows = [json.loads(l) for l in cp.read_text(encoding="utf-8").splitlines() if l]
             by_round = defaultdict(list)
             for r in rows:
@@ -76,6 +94,11 @@ def main():
                         c = frame[max(0, y):y + h, max(0, x):x + w]
                         if covered[s] or panel_in_crop(c):
                             continue
+                        if f"{vod}__{game}__f{r['frame']:06d}__s{s}__slot.jpg" in labelled:
+                            continue
+                        if clf is not None:
+                            samples.append((key, s, r["frame"], c))
+                            continue
                         low = c[int(c.shape[0] * 0.45):, int(c.shape[1] * 0.15):int(c.shape[1] * 0.85)]
                         samples.append((key, s, r["frame"], cv2.resize(low, (40, 32), interpolation=cv2.INTER_AREA)))
             # the slot's empty look in this game: the median over its free samples
@@ -83,6 +106,10 @@ def main():
             for k, smp in enumerate(samples):
                 by_slot[smp[1]].append(k)
             score = {}
+            if clf is not None:
+                probs = clf.probabilities([smp[3] for smp in samples]) if samples else np.zeros((0, 1))
+                score = {k: 100.0 * float(probs[k, objects].sum()) for k in range(len(samples))}
+                by_slot = {}
             for s, ks in by_slot.items():
                 if len(ks) < 8:
                     continue
@@ -95,7 +122,7 @@ def main():
                 per[(samples[k][0], samples[k][1])].append((sc, k))
             hits = {}
             for (key, s), lst in per.items():
-                high = [x for x in lst if x[0] >= args.min_diff]
+                high = [x for x in lst if x[0] >= (100.0 * args.min_p if clf is not None else args.min_diff)]
                 if high and len(high) >= min(2, len(lst)):
                     hits[(key, s)] = max(high)
             # one per run of consecutive rounds in a slot (an anvil stays until opened)
@@ -129,12 +156,12 @@ def main():
     for sc, vod, game, s, f, stage, rnd in chosen:
         fp = frames_root / vod / game / f"frame_{f:06d}.jpg"
         frame = cv2.imread(str(fp))
-        x, y, w, h = bench.window(s)
+        x, y, w, h = windows[(vod, game)].window(s)
         name = f"{vod}__{game}__f{f:06d}__s{s}__slot.jpg"
         cv2.imwrite(str(paths.CROP_IMAGES / name), frame[max(0, y):y + h, max(0, x):x + w],
                     [cv2.IMWRITE_JPEG_QUALITY, 95])
         index[name] = {"frame_path": str(fp), "window": [x, y, w, h], "stage": stage, "round": rnd,
-                       "where": "bench_slot", "diff": round(sc, 1)}
+                       "where": "bench_slot", ("p_object" if clf is not None else "diff"): round(sc, 1)}
         names.append(name)
     index_path.write_text(json.dumps(index, indent=0), encoding="utf-8")
     QUEUE.write_text(json.dumps(names, indent=0), encoding="utf-8")

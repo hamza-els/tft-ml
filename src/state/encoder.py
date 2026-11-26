@@ -227,13 +227,16 @@ class StateEncoder:
         shop = [n for n in slots if n]
 
         owned = set(board) | set(bench)
-        board_traits = set(g.trait_counts(board, board_units))
-        tiers, active = self._trait_tiers(board, board_units)
+        # Temporary units (Hireling / Late Bloomer, units.temporary_units) add no traits or team size.
+        lasting = [u for u in board_units if not u.get("temporary")]
+        lasting_names = [u["name"] for u in lasting]
+        board_traits = set(g.trait_counts(lasting_names, lasting))
+        tiers, active = self._trait_tiers(lasting_names, lasting)
         level = row.get("level") or 0
         # Team size (level, traits, augments, team-size items anywhere: GameData.team_size) minus slots used.
         elsewhere = [i for u in bench_units for i in u.get("items") or []] + [i for i in row.get("bench_items") or [] if i]
-        team_size = g.team_size(level, board_units, elsewhere, row.get("augments") or []) if level else 0
-        slots_used = sum(g.slots(n) for n in board)
+        team_size = g.team_size(level, lasting, elsewhere, row.get("augments") or []) if level else 0
+        slots_used = sum(g.slots(n) for n in lasting_names)
 
         parts = [
             self._scalars(row, game_start_sec),
@@ -249,7 +252,7 @@ class StateEncoder:
                  and board_traits & set(g.champions[n].traits)) / SHOP_SLOTS],
             self._champion_counts(board, 3, units=True),
             self._cost_mix(board, MAX_BOARD),
-            self._trait_vector(board, board_units),
+            self._trait_vector(lasting_names, lasting),
             tiers,
             [_clip(len(board), MAX_BOARD),
              _clip(team_size - slots_used, MAX_LEVEL) if has_board else 0.0,

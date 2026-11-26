@@ -67,7 +67,7 @@ from src.utils import paths
 from src.state.game_data import load_game_data
 from tqdm import tqdm
 
-from src.vision.unit_classifier import WEIGHTS, UnitClassifier
+from src.vision.unit_classifier import BENCH_OBJECTS, WEIGHTS, UnitClassifier
 
 CROP_DIR = paths.CROP_DIR          # index.json, labels.json (repo)
 IMAGES = paths.CROP_IMAGES         # crop images (local disk, src/utils/paths.py)
@@ -81,10 +81,6 @@ WRONG_FRAME = "_wrong_frame"
 SPECIAL = {NONE: "not a unit", UNKNOWN: "unit, can't tell which", COVERED: "covered by a tooltip",
            WRONG_FRAME: "wrong frame (combat / away / transition)"}
 MAX_SUGGESTIONS = 4
-# Objects that sit on the bench without being units (Hamza, 2026-11-25): labelled so the
-# bench reader can tell them from champions and from empty slots.
-BENCH_OBJECTS = ["Component Anvil", "Completed Item Anvil", "Artifact Anvil", "Support Anvil",
-                 "Radiant Anvil", "The Golden Egg", "Bench object (other)"]
 
 BG, FG, DIM, ACCENT = "#1e1f24", "#e8e8ea", "#8b8d98", "#f2c14e"
 
