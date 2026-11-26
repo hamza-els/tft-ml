@@ -40,7 +40,7 @@ from pathlib import Path
 from src.state.events import bought_by_row
 from src.state.game_data import load_game_data
 from src.state.units import clean_units
-from src.vision.arena import home_board_rows, planning_rows
+from src.vision.arena import home_board_rows, landing_rows, planning_rows
 from src.vision.augments import MAX_AUGMENTS
 
 SCALARS = ("stage", "round_num", "gold", "hp", "level", "xp_current", "xp_needed", "streak")
@@ -93,6 +93,22 @@ def _despike(values: list) -> list:
         a, v, b = values[i - 1], values[i], values[i + 1]
         if v is not None and a is not None and a == b and v != a:
             out[i] = None
+    return out
+
+
+def _despike_read(values: list) -> list:
+    """
+    _despike between the nearest readings either side, skipping unread rows: a one-frame
+    misread next to an unread frame slipped through _despike (Hamza's checker, 2026-11-25:
+    streak -4 for one frame under the "My Teams" panel, between -1s with an unread row
+    before it). For fields that change rarely (streak); gold can change on one frame.
+    """
+    out = list(values)
+    read = [i for i, v in enumerate(values) if v is not None]
+    for j in range(1, len(read) - 1):
+        a, v, b = values[read[j - 1]], values[read[j]], values[read[j + 1]]
+        if a == b and v != a:
+            out[read[j]] = None
     return out
 
 
@@ -186,7 +202,11 @@ AUGMENT_CONFIRM = 2       # share of the readings that show the bar show the slo
 PICK_ROUNDS = [(2, 1), (3, 2), (4, 2)]   # the three augment picks; a 4th (from effects) comes after the 3rd
 
 
-def floor_picks(picked: list, rounds: list[tuple]) -> list:
+EARLY_SHARE = 0.8      # an augment slot may start before its pick round when this share of the bar readings
+EARLY_MIN = 10         # (at least this many) from its start to the pick round show it (floor_picks)
+
+
+def floor_picks(picked: list, rounds: list[tuple], icons: list | None = None) -> list:
     """
     No augment slot shows before its pick round (Hamza's checks, 2026-11-25: a 2nd augment
     at 3-1, a 3rd at 1-4). game_augments() starts a slot where the readings from then to
@@ -194,6 +214,12 @@ def floor_picks(picked: list, rounds: list[tuple]) -> list:
     start can slide far too early (35,700 of 337,069 cleaned rows on 2026-11-25). Slot k
     starts at the earliest at the first row of its pick round (cleaned stage and round);
     a 4th slot not before the 3rd. Without any stage reading the picks are kept as found.
+
+    Except an augment handed out by another (Prismatic Destiny gave Jeweled Lotus II at once,
+    at 3-2: ZXj0GIXDaV0/game_08, Hamza's checker): slot k (after the first) keeps an earlier
+    start, not before slot k-1's, when from there to its pick round at least EARLY_SHARE of
+    the own-board bar readings (`icons`: icons counted per row, None where no bar was read;
+    at least EARLY_MIN of them) show k+1 icons or more.
     """
     if all(None in r for r in rounds):
         return list(picked)
@@ -206,6 +232,10 @@ def floor_picks(picked: list, rounds: list[tuple]) -> list:
             first = next((i for i, r in enumerate(rounds) if None not in r and r >= PICK_ROUNDS[k]), len(rounds))
         else:
             first = out[-1] if out and out[-1] is not None else len(rounds)
+        if 0 < k and p < first and icons is not None and out[-1] is not None and p >= out[-1]:
+            seen = [n for n in icons[p:first] if n]
+            if len(seen) >= EARLY_MIN and sum(n >= k + 1 for n in seen) >= EARLY_SHARE * len(seen):
+                first = p
         out.append(max(p, first))
     return out
 
@@ -422,17 +452,23 @@ def clean_game(rows: list[dict], augment_label: dict | None = None) -> list[dict
         "gold": _despike(raw["gold"]),
         "xp_current": _despike(raw["xp_current"]),
         "xp_needed": _monotonic(raw["xp_needed"], increasing=True),
-        "streak": _despike(raw["streak"]),
+        "streak": _despike_read(raw["streak"]),
     }
     final = {k: _forward_fill(v) for k, v in checked.items()}
 
     home = home_board_rows(rows)
-    planning = planning_rows(rows)
+    # Units read on a round's first instant of planning (units still flying back) are not used.
+    planning = planning_rows(rows, landing=False)
+    landing = landing_rows(rows, planning)
+    planning = [p and not l for p, l in zip(planning, landing)]
+    rows = [{k: v for k, v in r.items() if k not in ("units_raw", "board_counter")} if l else r
+            for r, l in zip(rows, landing)]           # (their bench_raw, if read, is kept)
     rounds = list(zip(final["stage"], final["round_num"]))
     # Augments: decided once per game, per bar position (game_augments);
     # readings off someone else's board are ignored.
     aug_names, aug_tiers, aug_picked = game_augments(rows, home, augment_label)
-    aug_picked = floor_picks(aug_picked, rounds)
+    icons = [len([a for a in r.get("augments") or [] if a]) if h else None for r, h in zip(rows, home)]
+    aug_picked = floor_picks(aug_picked, rounds, icons)
     held_augments = [[a for a, p in zip(aug_names, aug_picked) if i >= p] for i in range(len(rows))]
     bought = bought_by_row(rows, load_game_data())              # src/state/events.py
     units, _ = clean_units(rows, final["level"], load_game_data(), rounds, checked["gold"], held_augments, bought)
@@ -445,6 +481,8 @@ def clean_game(rows: list[dict], augment_label: dict | None = None) -> list[dict
         new["planning"] = planning[i]
         new.pop("arena_sig", None)
         new.pop("units_raw", None)
+        new.pop("bench_raw", None)
+        new.pop("bench_away", None)
         new.pop("board_counter", None)
         new["board"], new["bench"] = units[i]["board"], units[i]["bench"]
         new["item_events"] = units[i].get("item_events", [])     # src/state/items.py

@@ -409,3 +409,20 @@ def test_unit_read_on_the_combat_bench_counts():
         r["bench_raw"] = [_unit("s0", "Vi"), _unit("s2", "Lux")]     # bought during combat
     out, _ = clean_units(rows, [5] * 10)
     assert [sorted(u["name"] for u in o["bench"]) for o in out[3:]] == [["Lux", "Vi"]] * 7
+
+
+def test_away_bench_used_only_where_it_is_his():
+    from src.state.units import away_bench_rejected
+    plan = [_unit("h03", "Ashe"), _unit("s0", "Vi"), _unit("s1", "Lux")]
+    rows = _rows([plan, plan] + [None] * 4 + [plan])
+    for i, bench in zip(range(2, 6), [[_unit("s0", "Vi"), _unit("s2", "Jinx")],    # his + one bought
+                                      [_unit("s0", "Zed"), _unit("s1", "Kai'Sa")],  # someone else's
+                                      [],                                           # bars hidden
+                                      [_unit("s1", "Lux")]]):
+        rows[i].pop("units_raw")
+        rows[i].update(bench_raw=bench, bench_away=True)
+    assert away_bench_rejected(rows) == {3}
+    out, stats = clean_units(rows, [5] * 7)
+    assert stats["away_bench_rejected"] == 1 and stats["away_bench_frames"] == 3
+    assert all("Zed" not in [u["name"] for u in o["bench"]] for o in out)
+    assert sorted(u["name"] for u in out[2]["bench"]) == ["Jinx", "Lux", "Vi"]

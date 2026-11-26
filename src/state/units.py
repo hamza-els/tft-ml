@@ -388,6 +388,32 @@ def _units_of(row: dict) -> list[dict]:
     return row["units_raw"] if row.get("units_raw") is not None else row["bench_raw"]
 
 
+AWAY_AGREE = 0.5          # an away fight's bench: share of its units that must match his own bench
+
+
+def away_bench_rejected(rows: list[dict]) -> set[int]:
+    """
+    Rows whose away-fight bench (bench_away) is not the player's: on someone else's board the
+    bench at the bottom is his only when he is the visitor; a fight he is only watching shows
+    another player's. Kept when at least AWAY_AGREE of its units (and at least one) stand in the
+    same slot as the same champion on his last own-board bench reading. Empty readings are kept:
+    the bars are often hidden mid-fight, and cleaning takes an empty combat slot as no evidence.
+    """
+    out, own = set(), {}
+    for i, r in enumerate(rows):
+        if r.get("bench_away"):
+            units = [u for u in r.get("bench_raw") or [] if u.get("name")]
+            if units and sum(own.get(u["at"]) == u["name"] for u in units) < max(1, AWAY_AGREE * len(units)):
+                out.add(i)
+            continue
+        units = r.get("units_raw") if r.get("units_raw") is not None else r.get("bench_raw")
+        if units is not None:
+            seen = {u["at"]: u.get("name") for u in units if u.get("name") and u["at"][0] == "s"}
+            if seen or r.get("units_raw") is not None:   # an empty combat reading says nothing
+                own = seen
+    return out
+
+
 TEMP_MIN_FRAMES = 3       # temporary_units: frames of evidence needed (over the counter, and the unit seen)
 
 
@@ -645,9 +671,15 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
     weights_all = frame_weights([r["frame"] for r in rows])
     # Bench-only readings (bench_raw, combat frames; Hamza, 2026-11-25) count for the bench;
     # the board there is hidden (no evidence), filled from the nearest planning reading.
+    # Away fights' benches only where they match his own (away_bench_rejected).
+    rejected = away_bench_rejected(rows)
+    rows = [{k: v for k, v in r.items() if k not in ("bench_raw", "bench_away")} if i in rejected else r
+            for i, r in enumerate(rows)]
     read = [i for i, r in enumerate(rows) if r.get("units_raw") is not None or r.get("bench_raw") is not None]
     bench_only = [rows[i].get("units_raw") is None for i in read]
-    stats = {"frames_read": len(read), "bench_only_frames": sum(bench_only), "units_filled": 0, "units_removed": 0,
+    stats = {"frames_read": len(read), "bench_only_frames": sum(bench_only),
+             "away_bench_frames": sum(1 for i in read if rows[i].get("bench_away")),
+             "away_bench_rejected": len(rejected), "units_filled": 0, "units_removed": 0,
              "names_changed": 0, "over_level_frames": 0, "units_dropped_level": 0,
              "team_size_bonus_frames": 0, "team_size_from_counter": 0, "units_from_counter": 0,
              "counter_more_than_read": 0, "units_carried": 0, "covered_filled": 0,

@@ -12,7 +12,15 @@ screen are the player's own and standing on their hexes), adds
     board_counter: [units, team size]   the game's own counter (src/vision/board_counter.py)
 
 to the row in game_XX.jsonl (see src/vision/unit_reader.py). Rows that were
-not read have no units_raw; units_raw = [] means read and empty.
+not read have no units_raw; units_raw = [] means read and empty. Own-board frames
+that are not planning (combat, a round's first instant) get the bench only:
+
+    bench_raw: [{"at": "s3", ...}, ...]   (Hamza, 2026-11-25: the bench still changes in combat)
+
+and so do fights on someone else's board (the player's own bench is still at the bottom
+when he is the visitor), marked `bench_away: true`; cleaning uses those only where they
+agree with his own bench (a fight he is only watching shows someone else's).
+--bench-only redoes just the bench readings of frames without units_raw (no board re-read).
 
 These are single-frame readings. scripts/clean_states.py turns them into the
 cleaned `board` / `bench` of every frame (noise smoothed out over time,
@@ -65,7 +73,8 @@ def _frame_clf():
     return _FRAME_CLF or None
 
 
-def process_game(states_path: str, vod_dir_path: str, light: bool, progress: bool = True) -> str:
+def process_game(states_path: str, vod_dir_path: str, light: bool, progress: bool = True,
+                 bench_pass: bool = False) -> str:
     """Read (or with light, refresh) the units of one game's state file; returns a summary line."""
     states, vod_dir = Path(states_path), Path(vod_dir_path)
     reader = _reader()
@@ -73,9 +82,14 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
     in_game = sorted((r for r in rows if r.get("in_game")), key=lambda r: r["frame"])
     if not any(r.get("timer_fill") is not None for r in in_game):
         return f"  {states.name}: no timer readings - run scripts/backfill_states.py first"
-    wanted = {r["frame"] for r, home, plan in zip(in_game, home_board_rows(in_game),
-                                                  planning_rows(in_game, pve_candidates=True))
-              if home and plan}
+    homes, plans = home_board_rows(in_game), planning_rows(in_game, pve_candidates=True)
+    wanted = {r["frame"] for r, home, plan in zip(in_game, homes, plans) if home and plan}
+    # the rest of the own-board frames: the bench only (combat)
+    bench_wanted = {r["frame"] for r, home, plan in zip(in_game, homes, plans)
+                    if home and not plan and r.get("stage") is not None}
+    # fights on another board: his bench when he is the visitor (stage 1 has no away fights)
+    away_wanted = {r["frame"] for r, home, plan in zip(in_game, homes, plans)
+                   if not home and not plan and r.get("stage") not in (None, 1)}
     bar = tqdm(rows, desc=states.stem, unit="row", dynamic_ncols=True, smoothing=0, mininterval=1.0,
                disable=not progress)
     read = missing = 0
@@ -97,14 +111,47 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
         states.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
         return (f"  {states.name}: counter and tooltips read on {read} frames "
                 f"({covered_n} positions under a tooltip), {missing} frames missing")
+    benched = 0
+    if bench_pass:
+        for row in bar:
+            if row.get("units_raw") is not None:
+                continue
+            row.pop("bench_raw", None)
+            row.pop("bench_away", None)
+            f = row["frame"]
+            if f not in wanted | bench_wanted | away_wanted:
+                continue
+            frame = cv2.imread(str(vod_dir / states.stem / f"frame_{f:06d}.jpg"))
+            if frame is None:
+                missing += 1
+                continue
+            row["bench_raw"] = reader.read(frame, bench_only=True)
+            if f in away_wanted:
+                row["bench_away"] = True
+            benched += 1
+        states.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+        return f"  {states.name}: bench only on {benched} frames ({missing} missing)"
     for row in bar:
         row.pop("units_raw", None)
         row.pop("board_counter", None)
-        if row["frame"] not in wanted:
+        row.pop("bench_raw", None)
+        row.pop("bench_away", None)
+        if row["frame"] not in wanted | bench_wanted | away_wanted:
             continue
         frame = cv2.imread(str(vod_dir / states.stem / f"frame_{row['frame']:06d}.jpg"))
         if frame is None:
             missing += 1
+            continue
+
+        def bench_only():
+            nonlocal benched
+            row["bench_raw"] = reader.read(frame, bench_only=True)
+            benched += 1
+
+        if row["frame"] not in wanted:
+            bench_only()
+            if row["frame"] in away_wanted:
+                row["bench_away"] = True
             continue
         # Re-checked on the frame: states extracted before the "Combat"
         # banner check existed still count those frames as planning.
@@ -112,6 +159,7 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
         far_half_clear = is_planning(frame)                  # the usual rule (no bars on the far half)
         if not (far_half_clear or (pve and is_planning(frame, pve=True))):
             row["planning"] = False
+            bench_only()
             continue
         row["planning"] = far_half_clear
         counter = reader.read_counter(frame)
@@ -119,6 +167,7 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
             # PvE round: only frames showing the planning-only "units / team size" counter
             # (arena.planning_rows); in a fight the monsters' bars don't tell it apart
             row["board_counter"] = counter
+            bench_only()
             continue
         # The frame classifier vetoes a fight that passed the rules for an instant, unless the
         # planning-only "units / team size" counter is up (arena.combat_vetoed, also read by
@@ -128,12 +177,13 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
             row["combat_p"] = round(clf.combat_p([frame])[0], 3)
             if combat_vetoed(row["combat_p"], counter):
                 row["board_counter"] = counter
+                bench_only()
                 continue
         row["units_raw"] = reader.read(frame)
         row["board_counter"] = counter
         read += 1
     states.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
-    return f"  {states.name}: {len(rows)} rows, units read on {read}, {missing} frames missing"
+    return f"  {states.name}: {len(rows)} rows, units read on {read}, bench only on {benched}, {missing} frames missing"
 
 
 def main():
@@ -143,6 +193,8 @@ def main():
     parser.add_argument("--light", "--counter-only", dest="light", action="store_true",
                         help="On frames whose units were already read, only (re)read the board counter "
                              "and which positions are under a tooltip (no re-classifying)")
+    parser.add_argument("--bench-only", action="store_true",
+                        help="Only (re)read the bench on frames without units_raw (combat, away fights)")
     parser.add_argument("--jobs", type=int, default=1,
                         help="Games read in parallel, one worker process each (models load per worker)")
     args = parser.parse_args()
@@ -151,11 +203,11 @@ def main():
     games = [str(p) for p in sorted(Path(args.states).glob("game_*.jsonl")) if not p.name.endswith(".clean.jsonl")]
     if args.jobs <= 1:
         for g in games:
-            print(process_game(g, vod_dir, args.light))
+            print(process_game(g, vod_dir, args.light, bench_pass=args.bench_only))
         return
     # Whole games per worker: each file is read and written by one process only.
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
-        futures = [pool.submit(process_game, g, vod_dir, args.light, False) for g in games]
+        futures = [pool.submit(process_game, g, vod_dir, args.light, False, args.bench_only) for g in games]
         for f in futures:
             print(f.result(), flush=True)
 
