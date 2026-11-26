@@ -12,6 +12,8 @@ Usage:
     python scripts/label_units.py --files LIST.json # exactly these crops, in this order (a JSON list of names)
     python scripts/label_units.py --relabel Ashe    # ...or any other label
 
+Bench objects (anvils, The Golden Egg: BENCH_OBJECTS) are searchable like champions.
+
 --unsure gives the most value per label: crops the model already gets
 right with high confidence teach it little. Needs a trained model.
 
@@ -79,6 +81,10 @@ WRONG_FRAME = "_wrong_frame"
 SPECIAL = {NONE: "not a unit", UNKNOWN: "unit, can't tell which", COVERED: "covered by a tooltip",
            WRONG_FRAME: "wrong frame (combat / away / transition)"}
 MAX_SUGGESTIONS = 4
+# Objects that sit on the bench without being units (Hamza, 2026-11-25): labelled so the
+# bench reader can tell them from champions and from empty slots.
+BENCH_OBJECTS = ["Component Anvil", "Completed Item Anvil", "Artifact Anvil", "Support Anvil",
+                 "Radiant Anvil", "The Golden Egg", "Bench object (other)"]
 
 BG, FG, DIM, ACCENT = "#1e1f24", "#e8e8ea", "#8b8d98", "#f2c14e"
 
@@ -98,7 +104,7 @@ class Labeler:
                  rare: int | None = None, files_list: str | None = None):
         self.game = load_game_data()
         # Shop champions plus trait/augment units (Stonebark Tree, Training Dummy, ...)
-        self.names = self.game.unit_names
+        self.names = list(self.game.unit_names) + [n for n in BENCH_OBJECTS if n not in self.game.unit_names]
         self.index = json.loads((CROP_DIR / "index.json").read_text(encoding="utf-8")) \
             if (CROP_DIR / "index.json").exists() else {}
         self.labels_path = CROP_DIR / "labels.json"
