@@ -186,6 +186,21 @@ def _stretches(names: list) -> list:
     return ids
 
 
+def _smooth_within(values: list, weights: list[float], groups: list) -> list:
+    """smooth() inside each stretch of one unit (_stretches) only. Smoothed over the whole
+    position, a star read on a unit's only frame (between empty frames, whose star is None)
+    was a blip between two None runs and erased (Hamza's checker, 2026-11-25: a bench Akali
+    read 1-star on its one frame there, cleaned to no star)."""
+    out = list(values)
+    by_group = defaultdict(list)
+    for i, g in enumerate(groups):
+        by_group[g].append(i)
+    for idx in by_group.values():
+        for i, v in zip(idx, smooth([values[i] for i in idx], [weights[i] for i in idx])):
+            out[i] = v
+    return out
+
+
 SKEPTIC = 0.5             # confidence factor of a champion that had no way onto the board (step 7)
 SKEPTIC_SURE = 0.9        # a reading this sure shows the champion is there (board 541/543 right at 0.9)
 ALT_MIN = 0.1             # a next guess this likely may replace a doubted reading
@@ -221,7 +236,7 @@ def accounted(rows: list[dict], rounds: list, always: set) -> list[set | None]:
         if not order or order[-1] != key:
             order.append(key)
         shop[key] |= {n for n in (r.get("shop_slots") or []) if n}
-        for u in r.get("units_raw") or []:
+        for u in (r.get("units_raw") or []) + (r.get("bench_raw") or []):
             if u.get("name"):
                 if u.get("p", 0) >= SKEPTIC_SURE:
                     sure[key].add(u["name"])
@@ -351,6 +366,10 @@ def _counter_units(rows, read, rounds) -> dict[int, int]:
     among the nearby read frames of the same round. One frame alone is not
     trusted: monsters' health bars and effects can cover a digit.
     """
+    full = [k for k, i in enumerate(read) if rows[i].get("units_raw") is not None]   # not bench-only frames
+    if len(full) < len(read):
+        sub = _counter_units(rows, [read[k] for k in full], rounds)
+        return {full[j]: v for j, v in sub.items()}
     vals = [(rows[i].get("board_counter") or [None])[0] for i in read]
     out = {}
     for k, i in enumerate(read):
@@ -364,11 +383,65 @@ def _counter_units(rows, read, rounds) -> dict[int, int]:
     return out
 
 
+def _units_of(row: dict) -> list[dict]:
+    """A read frame's readings: units_raw (board and bench, planning), else bench_raw (bench only, combat)."""
+    return row["units_raw"] if row.get("units_raw") is not None else row["bench_raw"]
+
+
+TEMP_MIN_FRAMES = 3       # temporary_units: frames of evidence needed (over the counter, and the unit seen)
+
+
+def temporary_units(rows: list[dict], read: list[int], rounds: list, counts: dict,
+                    extra=()) -> set[tuple]:
+    """
+    (round, champion) of temporary units: Set 18's Hireling / Late Bloomer ("a temporary
+    3-star 1-cost with recommended items joins your team"), bought for a few gold, on the
+    board for one round, outside the team size (the game's counter doesn't count it) and
+    adding no traits (QLRxiF-_y_4/game_01 4-5: a 3-star Cinderling with a clock-marked item,
+    counter 6/6 with 7 units, no Riftbeast/Hunter in the trait panel; Hamza's checker,
+    2026-11-25). The cap took the counter's word and dropped a real unit (a 3-star Yunara).
+    A round has one when the sure (p >= SKEPTIC_SURE), not loose board readings outnumber the
+    counter (agreeing readings, `counts`) on TEMP_MIN_FRAMES+ frames, and a 2- or 3-star
+    board unit read surely on TEMP_MIN_FRAMES+ frames of it was seen (that champion at that
+    star, board or bench) in no earlier round and not in the next one. In the 202 stored
+    games: 6 such rounds (3-star Camille, Varus, Kobuko, Akali, Cinderling, Veigar, all
+    from 4-5 on); the counter is one short on 3+ frames in 102 rounds.
+    """
+    by_round = defaultdict(list)
+    for k, i in enumerate(read):
+        if rounds[i] is not None and None not in rounds[i]:
+            by_round[rounds[i]].append(k)
+    keys = sorted(by_round)
+    seen = [set() for _ in keys]
+    sure = [Counter() for _ in keys]
+    over = [0] * len(keys)
+    for j, key in enumerate(keys):
+        for k in by_round[key]:
+            units = [u for u in _units_of(rows[read[k]]) if u.get("name")]
+            seen[j] |= {(u["name"], u.get("star")) for u in units}
+            board = [u for u in units if u["at"][0] == "h" and not u.get("loose")
+                     and u.get("p", 0) >= SKEPTIC_SURE]
+            sure[j].update((u["name"], u.get("star")) for u in board)
+            n = sum(1 for u in board if u["name"] not in extra)
+            over[j] += counts.get(k) is not None and n > counts[k]
+    out, before = set(), set()
+    for j, key in enumerate(keys):
+        if over[j] >= TEMP_MIN_FRAMES:
+            after = seen[j + 1] if j + 1 < len(keys) else set()
+            for (name, star), c in sure[j].items():
+                if (c >= TEMP_MIN_FRAMES and (star or 0) >= 2 and name not in extra and name != "_unknown"
+                        and (name, star) not in before and (name, star) not in after):
+                    out.add((key, name))
+        before |= seen[j]
+    return out
+
+
 def _flags(u: dict) -> dict:
     """How sure a cleaned unit is, kept only when set: carried (put back on the
     counter's word), filled (not read as this unit on this frame), loose (its
-    bar was not over its hex), doubted (no way there, step 7)."""
-    return {k: True for k in ("carried", "filled", "loose", "doubted") if u.get(k)}
+    bar was not over its hex), doubted (no way there, step 7), temporary (a Hireling /
+    Late Bloomer unit: on the board for one round, takes no team slot, adds no traits)."""
+    return {k: True for k in ("carried", "filled", "loose", "doubted", "temporary") if u.get(k)}
 
 
 def sell_panel(row: dict) -> bool:
@@ -481,8 +554,9 @@ def _stretch_board(cleaned: list[dict], ks: list[int], w: list[float], counts: d
 
 
 def _reconcile_stretches(cleaned: list[dict], stretch: list[int], w: list[float], counts: dict,
-                         slots, stats: dict) -> None:
-    """Step 6: give every frame of a stretch the stretch's board units (in place)."""
+                         slots, stats: dict, slots_for=None) -> None:
+    """Step 6: give every frame of a stretch the stretch's board units (in place).
+    slots_for(k): the slot count function for read frame k (temporary units take none)."""
     by = defaultdict(list)
     for k, s in enumerate(stretch):
         by[s].append(k)
@@ -490,7 +564,7 @@ def _reconcile_stretches(cleaned: list[dict], stretch: list[int], w: list[float]
         if len(ks) < 2:
             continue
         before = {k: [(at, u) for at, u in cleaned[k].items() if at[0] == "h"] for k in ks}
-        chosen = _stretch_board(cleaned, ks, w, counts, slots)
+        chosen = _stretch_board(cleaned, ks, w, counts, slots_for(ks[0]) if slots_for else slots)
         for k in ks:
             units = cleaned[k]
             have = defaultdict(list)
@@ -569,8 +643,11 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
         unit's stretch when the reading was filled in.
     """
     weights_all = frame_weights([r["frame"] for r in rows])
-    read = [i for i, r in enumerate(rows) if r.get("units_raw") is not None]
-    stats = {"frames_read": len(read), "units_filled": 0, "units_removed": 0,
+    # Bench-only readings (bench_raw, combat frames; Hamza, 2026-11-25) count for the bench;
+    # the board there is hidden (no evidence), filled from the nearest planning reading.
+    read = [i for i, r in enumerate(rows) if r.get("units_raw") is not None or r.get("bench_raw") is not None]
+    bench_only = [rows[i].get("units_raw") is None for i in read]
+    stats = {"frames_read": len(read), "bench_only_frames": sum(bench_only), "units_filled": 0, "units_removed": 0,
              "names_changed": 0, "over_level_frames": 0, "units_dropped_level": 0,
              "team_size_bonus_frames": 0, "team_size_from_counter": 0, "units_from_counter": 0,
              "counter_more_than_read": 0, "units_carried": 0, "covered_filled": 0,
@@ -588,11 +665,11 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
     counts = _counter_units(rows, read, rounds)
     always = {"_unknown"} | set(game.extra_units if game is not None else ())
     ok = accounted(rows, rounds, always) if SKEPTIC < 1 and rounds[0] is not None else [None] * len(rows)
-    loose_at = [{(u.get("name"), u["at"]) for u in rows[i]["units_raw"] if u.get("loose")} for i in read]
+    loose_at = [{(u.get("name"), u["at"]) for u in _units_of(rows[i]) if u.get("loose")} for i in read]
     still = [set() if sell_panel(rows[i]) or k == 0 or k == len(read) - 1
              else loose_at[k - 1] & loose_at[k] & loose_at[k + 1] for k, i in enumerate(read)]
-    readings = _apply_purchases([rows[i]["units_raw"] for i in read], read, bought, stats) if bought \
-        else [rows[i]["units_raw"] for i in read]
+    readings = _apply_purchases([_units_of(rows[i]) for i in read], read, bought, stats) if bought \
+        else [_units_of(rows[i]) for i in read]
     raw = [{u["at"]: u for u in _keep_loose(_doubt(units, ok[i], stats), counts.get(k), stats, still[k])}
            for k, (i, units) in enumerate(zip(read, readings))]
     positions = sorted({at for frame in raw for at in frame})
@@ -603,7 +680,10 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
         seen = [frame.get(at) for frame in raw]
         # Under a tooltip: no evidence either way. Left out of the smoothing
         # and given the value of the nearest reading before (else after).
-        hidden = [bool(u and u.get("covered")) for u in seen]
+        # Bench-only frames (combat): the board is hidden, and so is an empty bench slot: the game
+        # often hides bench health bars mid-fight, so no bar there is no evidence of no unit.
+        hidden = [bool(u and u.get("covered")) or (bench_only[k] and (at[0] == "h" or u is None))
+                  for k, u in enumerate(seen)]
         known = [k for k in range(len(seen)) if not hidden[k]]
         names = [seen[k]["name"] if seen[k] else EMPTY for k in known]
         conf_known = [w[k] * (seen[k]["p"] if seen[k] else EMPTY_WEIGHT) for k in known]
@@ -627,8 +707,8 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
         groups = _stretches(names2)
         stars = [u["star"] if u and u["name"] == n else None for u, n in zip(seen, names2)]
         items = [tuple(u["items"]) if u and u["name"] == n else None for u, n in zip(seen, names2)]
-        stars = _fill_within(smooth(stars, conf), groups)
-        items = _fill_within(smooth(items, conf), groups)
+        stars = _fill_within(_smooth_within(stars, conf, groups), groups)
+        items = _fill_within(_smooth_within(items, conf, groups), groups)
         ps: dict[int, list[float]] = defaultdict(list)
         for u, n, g in zip(seen, names2, groups):
             if u and u["name"] == n:
@@ -651,9 +731,23 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
                               "loose": bool(u and u.get("loose") and not hidden[k]),
                               "doubted": bool(u and u.get("doubted") and u["name"] == n)}
 
-    slots = game.slots if game is not None else (lambda name: 1)
+    slots = base_slots = game.slots if game is not None else (lambda name: 1)
+    temps = temporary_units(rows, read, rounds, counts, always - {"_unknown"}) if rounds[0] is not None else set()
+    stats["temporary_rounds"] = len({r for r, _ in temps})
+
+    def slots_for(k):
+        here = {name for r, name in temps if r == rounds[read[k]]}
+        return (lambda name: 0 if name in here else base_slots(name)) if here else base_slots
+
+    for k, i in enumerate(read):
+        for u in cleaned[k].values():
+            if (rounds[i], u["name"]) in temps:
+                u["temporary"] = True
     if gold is not None and rounds[0] is not None:
-        _reconcile_stretches(cleaned, board_stretches(cleaned, read, rounds, gold), w, counts, slots, stats)
+        stretch = board_stretches(cleaned, read, rounds, gold)
+        # bench-only frames (combat) say nothing about the board: each its own stretch, left alone
+        stretch = [-1 - k if bench_only[k] else s for k, s in enumerate(stretch)]
+        _reconcile_stretches(cleaned, stretch, w, counts, slots, stats, slots_for)
     team_sizes = _counter_team_sizes(rows, read, levels, rounds)
     counts = _counter_units(rows, read, rounds)
     last_seen: dict[str, tuple[dict, int]] = {}      # board hex -> (unit, read-frame index last seen)
@@ -664,6 +758,7 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
     this_round = None
     for k, i in enumerate(read):
         units = cleaned[k]
+        slots = slots_for(k)
         board = sorted((at for at in units if at[0] == "h"), key=lambda at: -units[at]["support"])
         level = levels[i]
         cap = None
@@ -675,7 +770,7 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
                         kept_items[item] = max(kept_items[item], n)
                 round_items.clear()
                 this_round = rounds[i]
-            board_units = [units[at] for at in board]
+            board_units = [units[at] for at in board if not units[at].get("temporary")]   # no traits
             elsewhere = [x for at, u in units.items() if at[0] == "s" for x in u["items"] or []]
             elsewhere += [x for x in rows[i].get("bench_items") or [] if x]
             here = Counter(x for x in [x for u in board_units for x in u["items"] or []] + elsewhere

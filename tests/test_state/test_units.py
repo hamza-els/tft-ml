@@ -386,3 +386,26 @@ def test_choncc_game_found_by_its_items_and_normal_games_pass():
 
 def test_choncc_items_are_not_set_items():
     assert not any("Choncc" in i for i in load_game_data().team_size_items)
+
+
+def test_combat_bench_without_bars_keeps_the_bench():
+    # mid-fight the game often hides bench health bars: an empty combat reading is no evidence
+    plan = [_unit("h03", "Ashe"), _unit("s0", "Vi"), _unit("s1", "Lux")]
+    rows = _rows([plan, plan] + [None] * 6 + [plan, plan])
+    for r in rows[2:8]:
+        r.pop("units_raw")
+        r["bench_raw"] = []
+    rows[4]["bench_raw"] = [_unit("s1", "Lux")]
+    out, stats = clean_units(rows, [5] * 10)
+    assert stats["bench_only_frames"] == 6
+    assert all(sorted(u["name"] for u in o["bench"]) == ["Lux", "Vi"] for o in out)
+    assert all([u["name"] for u in o["board"]] == ["Ashe"] for o in out)
+
+
+def test_unit_read_on_the_combat_bench_counts():
+    rows = _rows([[_unit("s0", "Vi")]] * 2 + [None] * 6 + [[_unit("s0", "Vi"), _unit("s2", "Lux")]] * 2)
+    for r in rows[2:8]:
+        r.pop("units_raw")
+        r["bench_raw"] = [_unit("s0", "Vi"), _unit("s2", "Lux")]     # bought during combat
+    out, _ = clean_units(rows, [5] * 10)
+    assert [sorted(u["name"] for u in o["bench"]) for o in out[3:]] == [["Lux", "Vi"]] * 7
