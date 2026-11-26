@@ -11,6 +11,10 @@ Two passes:
   2. Train again on all labels and save assets/unit_classifier.pt, which
      label_units.py then uses for its suggestions.
 
+--auto-bench adds the automatic bar-less bench crops (scripts/build_auto_bench_labels.py,
+~/tft_data/unit_crops/auto_bench/); those of the held-out game are scored separately, own
+board and away fights apart. --compare trains the accuracy check with and without them.
+
 Classes with very few labels are learnt poorly; the report lists accuracy per
 class so you can see which champions need more examples.
 """
@@ -35,6 +39,7 @@ from src.vision.unit_classifier import WEIGHTS, build_model, to_tensor
 
 CROP_DIR = paths.CROP_DIR          # index.json, labels.json (repo)
 IMAGES = paths.CROP_IMAGES         # crop images (local disk, src/utils/paths.py)
+AUTO = paths.LOCAL / "unit_crops" / "auto_bench"
 
 
 def load_examples() -> list[tuple[np.ndarray, str, str]]:
@@ -48,6 +53,18 @@ def load_examples() -> list[tuple[np.ndarray, str, str]]:
         m = re.search(r"__(game_\d+)__", name)
         if img is not None and m:
             out.append((img, label, m.group(1)))
+    return out
+
+
+def load_auto() -> list[tuple[np.ndarray, str, str, str]]:
+    """(crop, label, game, "home"/"away") for every automatic bench crop."""
+    labels = json.loads((AUTO / "labels.json").read_text(encoding="utf-8"))
+    out = []
+    for name, label in sorted(labels.items()):
+        img = cv2.imread(str(AUTO / "images" / name))
+        m = re.search(r"__(game_\d+)__", name)
+        if img is not None and m:
+            out.append((img, label, m.group(1), "away" if "__away" in name else "home"))
     return out
 
 
@@ -120,34 +137,52 @@ def main():
     parser.add_argument("--holdout", default="game_02", help="Game kept out of training for the accuracy check")
     parser.add_argument("--epochs", type=int, default=30)
     parser.add_argument("--no-final", action="store_true", help="Only run the held-out check, don't save a model")
+    parser.add_argument("--auto-bench", action="store_true", help="Also train on the automatic bar-less bench crops")
+    parser.add_argument("--compare", action="store_true", help="Accuracy check with and without --auto-bench")
     args = parser.parse_args()
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     examples = load_examples()
-    classes = sorted({label for _, label, _ in examples})
-    print(f"{len(examples)} labelled crops, {len(classes)} classes, device {device}")
+    auto = load_auto() if (args.auto_bench or args.compare) else []
+    classes = sorted({label for _, label, _ in examples} | {a[1] for a in auto})
+    print(f"{len(examples)} labelled crops, {len(auto)} automatic bench crops, {len(classes)} classes, device {device}")
 
     train_set = [e for e in examples if e[2] != args.holdout]
     test_set = [e for e in examples if e[2] == args.holdout]
+    auto_train = [a[:3] for a in auto if a[2] != args.holdout]
+    auto_test = {k: [a[:3] for a in auto if a[2] == args.holdout and a[3] == k] for k in ("home", "away")}
     if test_set and train_set:
-        print(f"\n1. Accuracy check: train on {len(train_set)}, test on {len(test_set)} crops from {args.holdout}")
-        model = train(train_set, classes, args.epochs, device)
-        acc, top3, per_class = evaluate(model, test_set, classes, device)
-        train_counts = Counter(label for _, label, _ in train_set)
-        print(f"\n   Right first guess: {acc:.1%}   Right answer in top 3: {top3:.1%}")
-        print("   Per class (held-out correct/total, training examples):")
-        for label, (c, t) in sorted(per_class.items(), key=lambda kv: -kv[1][1]):
-            print(f"     {label:<20} {c:>3}/{t:<3}  ({train_counts.get(label, 0)} in training)")
+        runs = [False, True] if args.compare else [args.auto_bench]
+        for with_auto in runs:
+            data = train_set + (auto_train if with_auto else [])
+            print(f"\n1. Accuracy check{' WITH' if with_auto else ''}{' automatic bench crops' if with_auto else ''}: "
+                  f"train on {len(data)}, test on {len(test_set)} crops from {args.holdout}")
+            model = train(data, classes, args.epochs, device)
+            acc, top3, per_class = evaluate(model, test_set, classes, device)
+            train_counts = Counter(label for _, label, _ in data)
+            print(f"\n   Hamza's labels: right first guess {acc:.1%}   right answer in top 3 {top3:.1%}")
+            for k, tset in auto_test.items():
+                if tset:
+                    a_acc, a_top3, a_pc = evaluate(model, tset, classes, device)
+                    units = [(c, t) for lab, (c, t) in a_pc.items() if lab != "_none"]
+                    u_c, u_t = sum(c for c, _ in units), sum(t for _, t in units)
+                    n_c, n_t = a_pc.get("_none", [0, 0])
+                    print(f"   Bar-less bench, {k}: {a_acc:.1%} of {len(tset)} crops "
+                          f"(units {u_c}/{u_t} = {u_c / max(1, u_t):.1%}, empty slots {n_c}/{n_t} = {n_c / max(1, n_t):.1%})")
+            print("   Per class (held-out correct/total, training examples):")
+            for label, (c, t) in sorted(per_class.items(), key=lambda kv: -kv[1][1]):
+                print(f"     {label:<20} {c:>3}/{t:<3}  ({train_counts.get(label, 0)} in training)")
     else:
         print(f"Holdout {args.holdout} has no labels - skipping the accuracy check")
 
     if args.no_final:
         return
-    print(f"\n2. Final model: training on all {len(examples)} crops")
-    model = train(examples, classes, args.epochs, device)
+    final = examples + ([a[:3] for a in auto] if args.auto_bench else [])
+    print(f"\n2. Final model: training on all {len(final)} crops")
+    model = train(final, classes, args.epochs, device)
     WEIGHTS.parent.mkdir(parents=True, exist_ok=True)
     torch.save({"classes": classes, "state_dict": model.state_dict(),
-                "trained_on": len(examples)}, WEIGHTS)
+                "trained_on": len(final), "auto_bench": bool(args.auto_bench)}, WEIGHTS)
     print(f"   Saved {WEIGHTS}")
 
 
