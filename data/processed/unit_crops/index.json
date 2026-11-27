@@ -737642,5 +737642,1435 @@
 "round": 5.0,
 "where": "bench_slot",
 "diff": 22.0
+},
+"SZZrxLQq_gI__game_02__f012099__s7__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\SZZrxLQq_gI\\game_02\\frame_012099.jpg",
+"window": [
+1186,
+679,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.9
+},
+"SZZrxLQq_gI__game_03__f014019__s7__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\SZZrxLQq_gI\\game_03\\frame_014019.jpg",
+"window": [
+1190,
+679,
+140,
+156
+],
+"stage": 1.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 99.8
+},
+"SZZrxLQq_gI__game_03__f014260__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\SZZrxLQq_gI\\game_03\\frame_014260.jpg",
+"window": [
+1310,
+679,
+140,
+156
+],
+"stage": 1.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 99.8
+},
+"QLRxiF-_y_4__game_00__f004389__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\QLRxiF-_y_4\\game_00\\frame_004389.jpg",
+"window": [
+1310,
+679,
+140,
+156
+],
+"stage": 4.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 99.8
+},
+"knB6dE8Rbgg__game_05__f029417__s2__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\knB6dE8Rbgg\\game_05\\frame_029417.jpg",
+"window": [
+584,
+678,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.8
+},
+"knB6dE8Rbgg__game_03__f018321__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\knB6dE8Rbgg\\game_03\\frame_018321.jpg",
+"window": [
+1310,
+681,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.8
+},
+"knB6dE8Rbgg__game_04__f020682__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\knB6dE8Rbgg\\game_04\\frame_020682.jpg",
+"window": [
+1310,
+676,
+140,
+156
+],
+"stage": 2.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.8
+},
+"knB6dE8Rbgg__game_04__f021296__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\knB6dE8Rbgg\\game_04\\frame_021296.jpg",
+"window": [
+1310,
+676,
+140,
+156
+],
+"stage": 2.0,
+"round": 6.0,
+"where": "bench_slot",
+"p_object": 99.7
+},
+"SZZrxLQq_gI__game_02__f012099__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\SZZrxLQq_gI\\game_02\\frame_012099.jpg",
+"window": [
+1306,
+679,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.7
+},
+"knB6dE8Rbgg__game_04__f023327__s2__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\knB6dE8Rbgg\\game_04\\frame_023327.jpg",
+"window": [
+584,
+676,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.7
+},
+"vzUwGQ4GxFQ__game_02__f011908__s3__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\vzUwGQ4GxFQ\\game_02\\frame_011908.jpg",
+"window": [
+698,
+682,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.7
+},
+"QLRxiF-_y_4__game_01__f010243__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\QLRxiF-_y_4\\game_01\\frame_010243.jpg",
+"window": [
+1310,
+672,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.7
+},
+"SZZrxLQq_gI__game_04__f021080__s3__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\SZZrxLQq_gI\\game_04\\frame_021080.jpg",
+"window": [
+698,
+678,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.7
+},
+"Cu-Mg0jpCSs__game_02__f012847__s7__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\Cu-Mg0jpCSs\\game_02\\frame_012847.jpg",
+"window": [
+1178,
+692,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.6
+},
+"ev6dfSvJuJ8__game_06__f033470__s3__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ev6dfSvJuJ8\\game_06\\frame_033470.jpg",
+"window": [
+700,
+678,
+140,
+156
+],
+"stage": 4.0,
+"round": 3.0,
+"where": "bench_slot",
+"p_object": 99.6
+},
+"ZXj0GIXDaV0__game_01__f008773__s3__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ZXj0GIXDaV0\\game_01\\frame_008773.jpg",
+"window": [
+692,
+678,
+140,
+156
+],
+"stage": 4.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 99.6
+},
+"vzUwGQ4GxFQ__game_05__f026110__s6__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\vzUwGQ4GxFQ\\game_05\\frame_026110.jpg",
+"window": [
+1060,
+682,
+140,
+156
+],
+"stage": 3.0,
+"round": 7.0,
+"where": "bench_slot",
+"p_object": 99.6
+},
+"ev6dfSvJuJ8__game_02__f010366__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ev6dfSvJuJ8\\game_02\\frame_010366.jpg",
+"window": [
+1308,
+674,
+140,
+156
+],
+"stage": 1.0,
+"round": 3.0,
+"where": "bench_slot",
+"p_object": 99.5
+},
+"SZZrxLQq_gI__game_04__f021871__s4__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\SZZrxLQq_gI\\game_04\\frame_021871.jpg",
+"window": [
+820,
+678,
+140,
+156
+],
+"stage": 6.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.5
+},
+"SZZrxLQq_gI__game_01__f006643__s2__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\SZZrxLQq_gI\\game_01\\frame_006643.jpg",
+"window": [
+584,
+687,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.5
+},
+"ev6dfSvJuJ8__game_00__f003934__s5__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ev6dfSvJuJ8\\game_00\\frame_003934.jpg",
+"window": [
+944,
+675,
+140,
+156
+],
+"stage": 3.0,
+"round": 7.0,
+"where": "bench_slot",
+"p_object": 99.5
+},
+"vzUwGQ4GxFQ__game_02__f009040__s7__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\vzUwGQ4GxFQ\\game_02\\frame_009040.jpg",
+"window": [
+1182,
+682,
+140,
+156
+],
+"stage": 1.0,
+"round": 3.0,
+"where": "bench_slot",
+"p_object": 99.5
+},
+"vzUwGQ4GxFQ__game_06__f027816__s2__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\vzUwGQ4GxFQ\\game_06\\frame_027816.jpg",
+"window": [
+576,
+681,
+140,
+156
+],
+"stage": 1.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 99.5
+},
+"vzUwGQ4GxFQ__game_02__f008913__s2__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\vzUwGQ4GxFQ\\game_02\\frame_008913.jpg",
+"window": [
+576,
+682,
+140,
+156
+],
+"stage": 1.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 99.4
+},
+"eUOJYk4MKaY__game_02__f010604__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\eUOJYk4MKaY\\game_02\\frame_010604.jpg",
+"window": [
+1308,
+680,
+140,
+156
+],
+"stage": 1.0,
+"round": 3.0,
+"where": "bench_slot",
+"p_object": 99.4
+},
+"vzUwGQ4GxFQ__game_06__f028063__s7__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\vzUwGQ4GxFQ\\game_06\\frame_028063.jpg",
+"window": [
+1182,
+681,
+140,
+156
+],
+"stage": 1.0,
+"round": 3.0,
+"where": "bench_slot",
+"p_object": 99.4
+},
+"vzUwGQ4GxFQ__game_05__f026335__s2__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\vzUwGQ4GxFQ\\game_05\\frame_026335.jpg",
+"window": [
+578,
+682,
+140,
+156
+],
+"stage": 4.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 99.4
+},
+"knB6dE8Rbgg__game_04__f024101__s2__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\knB6dE8Rbgg\\game_04\\frame_024101.jpg",
+"window": [
+584,
+676,
+140,
+156
+],
+"stage": 6.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.4
+},
+"Lg5Nucgkfqo__game_02__f008404__s1__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\Lg5Nucgkfqo\\game_02\\frame_008404.jpg",
+"window": [
+452,
+680,
+140,
+156
+],
+"stage": 1.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 99.4
+},
+"vzUwGQ4GxFQ__game_06__f031469__s7__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\vzUwGQ4GxFQ\\game_06\\frame_031469.jpg",
+"window": [
+1182,
+681,
+140,
+156
+],
+"stage": 6.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.4
+},
+"ev6dfSvJuJ8__game_02__f010233__s1__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ev6dfSvJuJ8\\game_02\\frame_010233.jpg",
+"window": [
+458,
+674,
+140,
+156
+],
+"stage": 1.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 99.4
+},
+"ev6dfSvJuJ8__game_00__f004001__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ev6dfSvJuJ8\\game_00\\frame_004001.jpg",
+"window": [
+1310,
+675,
+140,
+156
+],
+"stage": 4.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.3
+},
+"SZZrxLQq_gI__game_01__f003851__s1__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\SZZrxLQq_gI\\game_01\\frame_003851.jpg",
+"window": [
+464,
+687,
+140,
+156
+],
+"stage": 1.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 99.3
+},
+"QLRxiF-_y_4__game_03__f015890__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\QLRxiF-_y_4\\game_03\\frame_015890.jpg",
+"window": [
+1304,
+673,
+140,
+156
+],
+"stage": 1.0,
+"round": 4.0,
+"where": "bench_slot",
+"p_object": 99.3
+},
+"eUOJYk4MKaY__game_03__f018729__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\eUOJYk4MKaY\\game_03\\frame_018729.jpg",
+"window": [
+1308,
+677,
+140,
+156
+],
+"stage": 6.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.3
+},
+"ZXj0GIXDaV0__game_01__f006577__s7__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ZXj0GIXDaV0\\game_01\\frame_006577.jpg",
+"window": [
+1178,
+678,
+140,
+156
+],
+"stage": 1.0,
+"round": 3.0,
+"where": "bench_slot",
+"p_object": 99.3
+},
+"ZXj0GIXDaV0__game_00__f004759__s4__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ZXj0GIXDaV0\\game_00\\frame_004759.jpg",
+"window": [
+814,
+680,
+140,
+156
+],
+"stage": 5.0,
+"round": 3.0,
+"where": "bench_slot",
+"p_object": 99.3
+},
+"ZXj0GIXDaV0__game_07__f036713__s5__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ZXj0GIXDaV0\\game_07\\frame_036713.jpg",
+"window": [
+936,
+692,
+140,
+156
+],
+"stage": 6.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.3
+},
+"eUOJYk4MKaY__game_07__f032759__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\eUOJYk4MKaY\\game_07\\frame_032759.jpg",
+"window": [
+1306,
+669,
+140,
+156
+],
+"stage": 1.0,
+"round": 3.0,
+"where": "bench_slot",
+"p_object": 99.3
+},
+"vzUwGQ4GxFQ__game_05__f027055__s1__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\vzUwGQ4GxFQ\\game_05\\frame_027055.jpg",
+"window": [
+456,
+682,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.3
+},
+"ZXj0GIXDaV0__game_00__f004744__s5__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ZXj0GIXDaV0\\game_00\\frame_004744.jpg",
+"window": [
+934,
+680,
+140,
+156
+],
+"stage": 5.0,
+"round": 3.0,
+"where": "bench_slot",
+"p_object": 99.3
+},
+"vzUwGQ4GxFQ__game_02__f009174__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\vzUwGQ4GxFQ\\game_02\\frame_009174.jpg",
+"window": [
+1304,
+682,
+140,
+156
+],
+"stage": 1.0,
+"round": 3.0,
+"where": "bench_slot",
+"p_object": 99.3
+},
+"vzUwGQ4GxFQ__game_02__f008913__s1__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\vzUwGQ4GxFQ\\game_02\\frame_008913.jpg",
+"window": [
+456,
+682,
+140,
+156
+],
+"stage": 1.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 99.3
+},
+"Cu-Mg0jpCSs__game_01__f006420__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\Cu-Mg0jpCSs\\game_01\\frame_006420.jpg",
+"window": [
+1300,
+686,
+140,
+156
+],
+"stage": 2.0,
+"round": 4.0,
+"where": "bench_slot",
+"p_object": 99.3
+},
+"vzUwGQ4GxFQ__game_06__f027861__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\vzUwGQ4GxFQ\\game_06\\frame_027861.jpg",
+"window": [
+1302,
+681,
+140,
+156
+],
+"stage": 1.0,
+"round": 3.0,
+"where": "bench_slot",
+"p_object": 99.3
+},
+"QLRxiF-_y_4__game_03__f019317__s6__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\QLRxiF-_y_4\\game_03\\frame_019317.jpg",
+"window": [
+1060,
+673,
+140,
+156
+],
+"stage": 6.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.2
+},
+"Cu-Mg0jpCSs__game_02__f010198__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\Cu-Mg0jpCSs\\game_02\\frame_010198.jpg",
+"window": [
+1298,
+692,
+140,
+156
+],
+"stage": 1.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 99.2
+},
+"ZXj0GIXDaV0__game_02__f014002__s2__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ZXj0GIXDaV0\\game_02\\frame_014002.jpg",
+"window": [
+570,
+680,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.2
+},
+"ev6dfSvJuJ8__game_03__f018362__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ev6dfSvJuJ8\\game_03\\frame_018362.jpg",
+"window": [
+1310,
+673,
+140,
+156
+],
+"stage": 6.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.2
+},
+"ev6dfSvJuJ8__game_03__f016179__s4__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ev6dfSvJuJ8\\game_03\\frame_016179.jpg",
+"window": [
+822,
+673,
+140,
+156
+],
+"stage": 3.0,
+"round": 5.0,
+"where": "bench_slot",
+"p_object": 99.2
+},
+"ZXj0GIXDaV0__game_01__f006659__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ZXj0GIXDaV0\\game_01\\frame_006659.jpg",
+"window": [
+1298,
+678,
+140,
+156
+],
+"stage": 1.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 99.2
+},
+"Lg5Nucgkfqo__game_02__f009709__s6__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\Lg5Nucgkfqo\\game_02\\frame_009709.jpg",
+"window": [
+1060,
+680,
+140,
+156
+],
+"stage": 3.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 99.2
+},
+"ZXj0GIXDaV0__game_00__f001500__s1__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ZXj0GIXDaV0\\game_00\\frame_001500.jpg",
+"window": [
+450,
+680,
+140,
+156
+],
+"stage": 1.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 99.1
+},
+"kLX5YxRApcc__game_00__f003313__s6__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\kLX5YxRApcc\\game_00\\frame_003313.jpg",
+"window": [
+1064,
+688,
+140,
+156
+],
+"stage": 4.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 99.1
+},
+"Lg5Nucgkfqo__game_02__f009709__s7__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\Lg5Nucgkfqo\\game_02\\frame_009709.jpg",
+"window": [
+1182,
+680,
+140,
+156
+],
+"stage": 3.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 99.1
+},
+"Lg5Nucgkfqo__game_03__f013776__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\Lg5Nucgkfqo\\game_03\\frame_013776.jpg",
+"window": [
+1298,
+687,
+140,
+156
+],
+"stage": 1.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 99.1
+},
+"ZXj0GIXDaV0__game_00__f001786__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ZXj0GIXDaV0\\game_00\\frame_001786.jpg",
+"window": [
+1298,
+680,
+140,
+156
+],
+"stage": 1.0,
+"round": 3.0,
+"where": "bench_slot",
+"p_object": 99.1
+},
+"QLRxiF-_y_4__game_05__f025539__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\QLRxiF-_y_4\\game_05\\frame_025539.jpg",
+"window": [
+1304,
+670,
+140,
+156
+],
+"stage": 1.0,
+"round": 3.0,
+"where": "bench_slot",
+"p_object": 99.1
+},
+"Lg5Nucgkfqo__game_02__f008484__s7__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\Lg5Nucgkfqo\\game_02\\frame_008484.jpg",
+"window": [
+1182,
+680,
+140,
+156
+],
+"stage": 1.0,
+"round": 3.0,
+"where": "bench_slot",
+"p_object": 99.1
+},
+"QLRxiF-_y_4__game_00__f005902__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\QLRxiF-_y_4\\game_00\\frame_005902.jpg",
+"window": [
+1310,
+679,
+140,
+156
+],
+"stage": 6.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.1
+},
+"ZXj0GIXDaV0__game_00__f005278__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ZXj0GIXDaV0\\game_00\\frame_005278.jpg",
+"window": [
+1298,
+680,
+140,
+156
+],
+"stage": 6.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.0
+},
+"kLX5YxRApcc__game_00__f003313__s7__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\kLX5YxRApcc\\game_00\\frame_003313.jpg",
+"window": [
+1184,
+688,
+140,
+156
+],
+"stage": 4.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 99.0
+},
+"QLRxiF-_y_4__game_03__f018487__s4__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\QLRxiF-_y_4\\game_03\\frame_018487.jpg",
+"window": [
+816,
+673,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 99.0
+},
+"vzUwGQ4GxFQ__game_04__f022351__s7__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\vzUwGQ4GxFQ\\game_04\\frame_022351.jpg",
+"window": [
+1182,
+682,
+140,
+156
+],
+"stage": 4.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 99.0
+},
+"QLRxiF-_y_4__game_05__f025298__s7__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\QLRxiF-_y_4\\game_05\\frame_025298.jpg",
+"window": [
+1182,
+670,
+140,
+156
+],
+"stage": 1.0,
+"round": 4.0,
+"where": "bench_slot",
+"p_object": 99.0
+},
+"Cu-Mg0jpCSs__game_00__f001399__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\Cu-Mg0jpCSs\\game_00\\frame_001399.jpg",
+"window": [
+1300,
+683,
+140,
+156
+],
+"stage": 1.0,
+"round": 3.0,
+"where": "bench_slot",
+"p_object": 99.0
+},
+"Lg5Nucgkfqo__game_02__f011393__s2__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\Lg5Nucgkfqo\\game_02\\frame_011393.jpg",
+"window": [
+574,
+680,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 98.9
+},
+"Cu-Mg0jpCSs__game_01__f007746__s1__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\Cu-Mg0jpCSs\\game_01\\frame_007746.jpg",
+"window": [
+454,
+686,
+140,
+156
+],
+"stage": 4.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 98.9
+},
+"knB6dE8Rbgg__game_01__f005126__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\knB6dE8Rbgg\\game_01\\frame_005126.jpg",
+"window": [
+1308,
+679,
+140,
+156
+],
+"stage": 1.0,
+"round": 3.0,
+"where": "bench_slot",
+"p_object": 98.9
+},
+"Lg5Nucgkfqo__game_02__f008404__s2__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\Lg5Nucgkfqo\\game_02\\frame_008404.jpg",
+"window": [
+574,
+680,
+140,
+156
+],
+"stage": 1.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 98.9
+},
+"ZXj0GIXDaV0__game_00__f004470__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ZXj0GIXDaV0\\game_00\\frame_004470.jpg",
+"window": [
+1298,
+680,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 98.9
+},
+"eUOJYk4MKaY__game_06__f030503__s1__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\eUOJYk4MKaY\\game_06\\frame_030503.jpg",
+"window": [
+454,
+678,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 98.9
+},
+"vzUwGQ4GxFQ__game_01__f008199__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\vzUwGQ4GxFQ\\game_01\\frame_008199.jpg",
+"window": [
+1302,
+677,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 98.8
+},
+"vzUwGQ4GxFQ__game_06__f027806__s1__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\vzUwGQ4GxFQ\\game_06\\frame_027806.jpg",
+"window": [
+456,
+681,
+140,
+156
+],
+"stage": 1.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 98.7
+},
+"4U1ElMhf6m8__game_02__f012511__s2__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\4U1ElMhf6m8\\game_02\\frame_012511.jpg",
+"window": [
+576,
+678,
+140,
+156
+],
+"stage": 6.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 98.7
+},
+"4U1ElMhf6m8__game_02__f011615__s6__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\4U1ElMhf6m8\\game_02\\frame_011615.jpg",
+"window": [
+1062,
+678,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 98.5
+},
+"eUOJYk4MKaY__game_09__f045191__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\eUOJYk4MKaY\\game_09\\frame_045191.jpg",
+"window": [
+1306,
+675,
+140,
+156
+],
+"stage": 6.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 98.4
+},
+"SZZrxLQq_gI__game_01__f004050__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\SZZrxLQq_gI\\game_01\\frame_004050.jpg",
+"window": [
+1310,
+687,
+140,
+156
+],
+"stage": 2.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 98.3
+},
+"4U1ElMhf6m8__game_02__f011626__s7__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\4U1ElMhf6m8\\game_02\\frame_011626.jpg",
+"window": [
+1184,
+678,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 98.3
+},
+"kLX5YxRApcc__game_00__f004079__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\kLX5YxRApcc\\game_00\\frame_004079.jpg",
+"window": [
+1304,
+688,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 98.3
+},
+"4U1ElMhf6m8__game_04__f019767__s7__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\4U1ElMhf6m8\\game_04\\frame_019767.jpg",
+"window": [
+1182,
+683,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 98.0
+},
+"ZXj0GIXDaV0__game_03__f018632__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ZXj0GIXDaV0\\game_03\\frame_018632.jpg",
+"window": [
+1300,
+677,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 98.0
+},
+"4U1ElMhf6m8__game_00__f002875__s2__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\4U1ElMhf6m8\\game_00\\frame_002875.jpg",
+"window": [
+576,
+684,
+140,
+156
+],
+"stage": 3.0,
+"round": 6.0,
+"where": "bench_slot",
+"p_object": 97.9
+},
+"ev6dfSvJuJ8__game_01__f007480__s3__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ev6dfSvJuJ8\\game_01\\frame_007480.jpg",
+"window": [
+702,
+674,
+140,
+156
+],
+"stage": 3.0,
+"round": 7.0,
+"where": "bench_slot",
+"p_object": 97.8
+},
+"ZXj0GIXDaV0__game_08__f040747__s0__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ZXj0GIXDaV0\\game_08\\frame_040747.jpg",
+"window": [
+332,
+683,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 97.7
+},
+"vzUwGQ4GxFQ__game_02__f012742__s1__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\vzUwGQ4GxFQ\\game_02\\frame_012742.jpg",
+"window": [
+456,
+682,
+140,
+156
+],
+"stage": 6.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 97.5
+},
+"ev6dfSvJuJ8__game_03__f017677__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ev6dfSvJuJ8\\game_03\\frame_017677.jpg",
+"window": [
+1310,
+673,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 97.3
+},
+"ev6dfSvJuJ8__game_03__f016572__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ev6dfSvJuJ8\\game_03\\frame_016572.jpg",
+"window": [
+1310,
+673,
+140,
+156
+],
+"stage": 3.0,
+"round": 6.0,
+"where": "bench_slot",
+"p_object": 97.2
+},
+"Lg5Nucgkfqo__game_02__f008484__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\Lg5Nucgkfqo\\game_02\\frame_008484.jpg",
+"window": [
+1304,
+680,
+140,
+156
+],
+"stage": 1.0,
+"round": 3.0,
+"where": "bench_slot",
+"p_object": 97.0
+},
+"ev6dfSvJuJ8__game_01__f007543__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ev6dfSvJuJ8\\game_01\\frame_007543.jpg",
+"window": [
+1308,
+674,
+140,
+156
+],
+"stage": 4.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 96.9
+},
+"ev6dfSvJuJ8__game_06__f032777__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ev6dfSvJuJ8\\game_06\\frame_032777.jpg",
+"window": [
+1308,
+678,
+140,
+156
+],
+"stage": 3.0,
+"round": 4.0,
+"where": "bench_slot",
+"p_object": 96.3
+},
+"Lg5Nucgkfqo__game_01__f007429__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\Lg5Nucgkfqo\\game_01\\frame_007429.jpg",
+"window": [
+1300,
+677,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 95.1
+},
+"Lg5Nucgkfqo__game_00__f003827__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\Lg5Nucgkfqo\\game_00\\frame_003827.jpg",
+"window": [
+1302,
+678,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 94.4
+},
+"4U1ElMhf6m8__game_02__f011639__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\4U1ElMhf6m8\\game_02\\frame_011639.jpg",
+"window": [
+1306,
+678,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 90.0
+},
+"4U1ElMhf6m8__game_00__f003013__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\4U1ElMhf6m8\\game_00\\frame_003013.jpg",
+"window": [
+1302,
+684,
+140,
+156
+],
+"stage": 3.0,
+"round": 7.0,
+"where": "bench_slot",
+"p_object": 86.6
+},
+"4U1ElMhf6m8__game_00__f004034__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\4U1ElMhf6m8\\game_00\\frame_004034.jpg",
+"window": [
+1302,
+684,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 84.2
+},
+"4U1ElMhf6m8__game_04__f018489__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\4U1ElMhf6m8\\game_04\\frame_018489.jpg",
+"window": [
+1304,
+683,
+140,
+156
+],
+"stage": 3.0,
+"round": 4.0,
+"where": "bench_slot",
+"p_object": 81.1
+},
+"eUOJYk4MKaY__game_04__f022724__s8__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\eUOJYk4MKaY\\game_04\\frame_022724.jpg",
+"window": [
+1302,
+682,
+140,
+156
+],
+"stage": 5.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 75.5
+},
+"knB6dE8Rbgg__game_08__f043127__s0__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\knB6dE8Rbgg\\game_08\\frame_043127.jpg",
+"window": [
+340,
+687,
+140,
+156
+],
+"stage": 3.0,
+"round": 5.0,
+"where": "bench_slot",
+"p_object": 9.7
+},
+"ev6dfSvJuJ8__game_06__f034276__s6__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ev6dfSvJuJ8\\game_06\\frame_034276.jpg",
+"window": [
+1066,
+678,
+140,
+156
+],
+"stage": 5.0,
+"round": 3.0,
+"where": "bench_slot",
+"p_object": 7.8
+},
+"Cu-Mg0jpCSs__game_01__f006942__s0__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\Cu-Mg0jpCSs\\game_01\\frame_006942.jpg",
+"window": [
+334,
+686,
+140,
+156
+],
+"stage": 3.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 7.5
+},
+"QLRxiF-_y_4__game_04__f022260__s3__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\QLRxiF-_y_4\\game_04\\frame_022260.jpg",
+"window": [
+696,
+684,
+140,
+156
+],
+"stage": 3.0,
+"round": 6.0,
+"where": "bench_slot",
+"p_object": 7.5
+},
+"Cu-Mg0jpCSs__game_00__f003496__s4__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\Cu-Mg0jpCSs\\game_00\\frame_003496.jpg",
+"window": [
+818,
+683,
+140,
+156
+],
+"stage": 4.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 7.2
+},
+"QLRxiF-_y_4__game_05__f028839__s3__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\QLRxiF-_y_4\\game_05\\frame_028839.jpg",
+"window": [
+694,
+670,
+140,
+156
+],
+"stage": 6.0,
+"round": 1.0,
+"where": "bench_slot",
+"p_object": 6.8
+},
+"ev6dfSvJuJ8__game_01__f008271__s2__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ev6dfSvJuJ8\\game_01\\frame_008271.jpg",
+"window": [
+580,
+674,
+140,
+156
+],
+"stage": 4.0,
+"round": 6.0,
+"where": "bench_slot",
+"p_object": 6.7
+},
+"kLX5YxRApcc__game_04__f024886__s0__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\kLX5YxRApcc\\game_04\\frame_024886.jpg",
+"window": [
+354,
+692,
+140,
+156
+],
+"stage": 4.0,
+"round": 3.0,
+"where": "bench_slot",
+"p_object": 5.9
+},
+"ZXj0GIXDaV0__game_06__f031253__s0__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\ZXj0GIXDaV0\\game_06\\frame_031253.jpg",
+"window": [
+330,
+683,
+140,
+156
+],
+"stage": 5.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 5.8
+},
+"eUOJYk4MKaY__game_06__f027600__s0__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\eUOJYk4MKaY\\game_06\\frame_027600.jpg",
+"window": [
+332,
+678,
+140,
+156
+],
+"stage": 1.0,
+"round": 4.0,
+"where": "bench_slot",
+"p_object": 5.5
+},
+"vzUwGQ4GxFQ__game_02__f009293__s0__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\vzUwGQ4GxFQ\\game_02\\frame_009293.jpg",
+"window": [
+334,
+682,
+140,
+156
+],
+"stage": 2.0,
+"round": 2.0,
+"where": "bench_slot",
+"p_object": 5.4
+},
+"eUOJYk4MKaY__game_03__f016724__s5__slot.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\eUOJYk4MKaY\\game_03\\frame_016724.jpg",
+"window": [
+944,
+677,
+140,
+156
+],
+"stage": 3.0,
+"round": 5.0,
+"where": "bench_slot",
+"p_object": 5.3
 }
 }
