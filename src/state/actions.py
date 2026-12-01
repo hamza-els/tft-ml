@@ -1,0 +1,474 @@
+"""
+The player's actions, step by step, from the cleaned states (Hamza, 2026-11-30):
+(state frame, action) pairs for the gameplay model. Augments and carousel picks
+are out of scope for now.
+
+  buy        a champion from the shop (slot when the shop showed it)
+  sell       a unit (champion, star, where it stood, gold back)
+  reroll     the shop
+  buy_xp     4 XP for 4 gold (level reached)
+  to_board / to_bench / move_board / move_bench   a unit moved (from, to; swaps marked)
+  gain       a unit that came for free (loot, augment, trait); not his choice
+  star_up    copies combined into a higher star; follows a buy, not an action itself
+  income     gold from no action of his (round-win gold, orbs, augments, traits), within a round
+  vanished   a unit gone from the readings with no gold back: not sold (misread, hidden)
+  reread     a champion read as another at the same spot, no gold to show a sale and buy (not an action)
+
+How:
+ 1. Units: each row's board + bench as a set of (champion, star, position).
+    A row's set counts only when the next row shows the same ("settled"):
+    a unit held in the hand or a one-row misread doesn't make actions.
+    Consecutive settled sets are compared: same champion and star at the same
+    spot = unchanged; the rest of each champion+star is matched old -> new
+    spot with the fewest, shortest moves; left over = vanished / appeared.
+    An appeared unit of a higher star absorbs vanished lower-star copies
+    (weights 1 / 3 / 9 one-star copies): what it needs beyond them was bought;
+    a vanished unit no higher star absorbed was sold.
+ 2. Gold check: between two gold readings of the same round where the units
+    are settled, the gold change must be
+        sells - buys - 2 x rerolls - 4 x XP buys
+    with the XP buys from the XP gained (no XP arrives mid-round) and at least
+    one reroll exactly when the shop was replaced. If it doesn't close, a
+    bought unit may have come for free (gain), or a vanished one may not have
+    been sold (misread); the fewest such changes that close it are taken.
+    Stretches that close are "confirmed"; ones that can't be checked (gold,
+    XP or shop unread, or spanning two rounds) keep their unit actions
+    unconfirmed; ones that can't be closed are "unexplained".
+ 3. The state frame of an action is the last row before its result showed
+    (the input the model gets); frame is the first row showing it.
+"""
+
+from collections import Counter, defaultdict
+from itertools import combinations
+
+import numpy as np
+from scipy.optimize import linear_sum_assignment
+
+from src.state.events import _shop, purchases
+from src.state.units import sell_panel
+
+REROLL_COST, XP_COST, XP_PER_BUY = 2, 4, 4
+WEIGHT = {1: 1, 2: 3, 3: 9, 4: 27}
+NOT_UNITS = {"_unknown", "_none", "_wrong_frame"}
+MAX_FIX = 2                    # most buys turned gains / sells dropped to close a stretch
+MAX_EXTEND = 4                 # a stretch that does not close may run over this many more gold readings
+LAG_S = 4                      # ... within this many seconds
+MAX_ROLLS_PER_TURN = 3         # rerolls per shop change seen (fast rolling: several between two frames)
+MAX_GOLD = 300                 # gold above this is a misread (digits from beside the number)
+SPIKE = 15                     # a gold reading this far from both neighbours that agree with each other
+
+
+def sell_value(cost: int, star: int) -> int:
+    """Gold back for a unit: full cost at 1 star; higher stars one less than their copies (1-costs: full)."""
+    n = WEIGHT.get(star or 1, 1)
+    return cost * n - (1 if n > 1 and cost > 1 else 0)
+
+
+def _pos(u: dict) -> tuple:
+    return ("h", int(u["hex"][0]), int(u["hex"][1])) if u.get("hex") is not None else ("s", int(u["slot"]))
+
+
+def _snapshot(row: dict, skip: set) -> tuple:
+    out = []
+    for u in (row.get("board") or []) + (row.get("bench") or []):
+        name = u.get("name")
+        if not name or name in skip or u.get("temporary"):
+            continue
+        out.append((name, int(u.get("star") or 1), _pos(u)))
+    return tuple(sorted(out))
+
+
+def _dist(a: tuple, b: tuple) -> float:
+    if a[0] != b[0]:
+        return 5.0
+    if a[0] == "s":
+        return abs(a[1] - b[1])
+    return abs(a[1] - b[1]) + abs(a[2] - b[2])
+
+
+def diff_units(a: tuple, b: tuple) -> tuple[list, list, list]:
+    """(moves [(name, star, from, to)], vanished [(name, star, pos)], appeared [...]) from set a to set b."""
+    ca, cb = Counter(a), Counter(b)
+    va, vb = list((ca - cb).elements()), list((cb - ca).elements())
+    moves, vanished, appeared = [], [], []
+    keys = {(n, s) for n, s, _ in va} | {(n, s) for n, s, _ in vb}
+    for key in sorted(keys):
+        old = [p for n, s, p in va if (n, s) == key]
+        new = [p for n, s, p in vb if (n, s) == key]
+        if old and new:
+            cost = np.array([[_dist(o, q) for q in new] for o in old])
+            r, c = linear_sum_assignment(cost)
+            pairs = list(zip(r, c))
+            moves += [(key[0], key[1], old[i], new[j]) for i, j in pairs]
+            used_o, used_n = {i for i, _ in pairs}, {j for _, j in pairs}
+            vanished += [(key[0], key[1], old[i]) for i in range(len(old)) if i not in used_o]
+            appeared += [(key[0], key[1], new[j]) for j in range(len(new)) if j not in used_n]
+        else:
+            vanished += [(key[0], key[1], p) for p in old]
+            appeared += [(key[0], key[1], p) for p in new]
+    return moves, vanished, appeared
+
+
+def _move_kind(a: tuple, b: tuple) -> str:
+    return {("s", "h"): "to_board", ("h", "s"): "to_bench", ("h", "h"): "move_board",
+            ("s", "s"): "move_bench"}[(a[0], b[0])]
+
+
+def _xp_table(rows: list[dict]) -> dict[int, int]:
+    """XP needed per level, as read (most common reading)."""
+    seen = defaultdict(Counter)
+    for r in rows:
+        if r.get("level") and r.get("xp_needed"):
+            seen[int(r["level"])][int(r["xp_needed"])] += 1
+    return {lv: c.most_common(1)[0][0] for lv, c in seen.items()}
+
+
+def _xp_gain(a: dict, b: dict, need: dict) -> int | None:
+    la, lb, xa, xb = a.get("level"), b.get("level"), a.get("xp_current"), b.get("xp_current")
+    if la is None or lb is None:
+        return None
+    la, lb = int(la), int(lb)
+    if lb < la or lb - la > 3:
+        return None
+    if la == lb:
+        if la >= 10:
+            return 0
+        return None if xa is None or xb is None else int(xb - xa)
+    if xa is None or xb is None and lb < 10:
+        return None
+    gain = need.get(la, 0) - int(xa) + (int(xb) if xb is not None else 0)
+    for lv in range(la + 1, lb):
+        if lv not in need:
+            return None
+        gain += need[lv]
+    return gain if need.get(la) else None
+
+
+def steady_gold(rows: list[dict]) -> list[int | None]:
+    """Gold per row where it can be trusted: read with the shop bar, plausible, not a one-row spike."""
+    g = [int(r["gold"]) if r.get("gold") is not None and r.get("shop_visible") and 0 <= r["gold"] <= MAX_GOLD
+         else None for r in rows]
+    read = [i for i, v in enumerate(g) if v is not None]
+    out = list(g)
+    for k in range(1, len(read) - 1):
+        a, i, b = g[read[k - 1]], g[read[k]], g[read[k + 1]]
+        if abs(i - a) >= SPIKE and abs(i - b) >= SPIKE and abs(a - b) < SPIKE:
+            out[read[k]] = None
+    return out
+
+
+def _round(r: dict):
+    s, n = r.get("stage"), r.get("round_num")
+    return None if s is None or n is None else (int(s), int(n))
+
+
+def _rerolled(a: list | None, b: list | None) -> bool | None:
+    """True when shop b is a new shop (2+ cards changed into other cards), None if either is unread."""
+    if a is None or b is None:
+        return None
+    return sum(1 for x, y in zip(a, b) if x and y and x != y) >= 2
+
+
+def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[list[dict], dict]:
+    """
+    One game's cleaned rows (frame order) -> (actions, stats). Each action:
+    {"kind", "state_frame", "frame", ... kind's fields ..., "confirmed": bool, "stretch": id}.
+    """
+    skip = NOT_UNITS | set(game.extra_units)
+    try:
+        from src.vision.unit_classifier import BENCH_OBJECTS
+        skip |= set(BENCH_OBJECTS)
+    except Exception:
+        pass
+    stats = Counter()
+    n = len(rows)
+    # only his own board's planning frames are evidence: a unit in the hand (the sell panel replaces
+    # the shop) is read where it hovers; the augment choice, carousel and loading screens hide the
+    # bench; mid-fight the game hides bench bars on and off, so units seem to move or vanish
+    # (units bought in combat show up at the next planning frame; the shop dates the purchase)
+    snaps = [None if sell_panel(r) or not r.get("home_board") or not r.get("planning") else _snapshot(r, skip)
+             for r in rows]
+    ok = [i for i in range(n) if snaps[i] is not None]
+    nxt = {i: j for i, j in zip(ok, ok[1:])}
+
+    # 1. settled unit sets: (first row, last row, set)
+    settled = []
+    for i in ok:
+        if i in nxt and snaps[i] != snaps[nxt[i]] and not (settled and settled[-1][2] == snaps[i]):
+            continue                                        # shown on one row only: in the hand / misread
+        if settled and settled[-1][2] == snaps[i]:
+            settled[-1][1] = i
+        else:
+            settled.append([i, i, snaps[i]])
+    in_settled = {}
+    for k, (s, e, _) in enumerate(settled):
+        for i in range(s, e + 1):
+            if snaps[i] == settled[k][2]:
+                in_settled[i] = k
+
+    # unit changes between consecutive settled sets
+    changes = []                                            # one per settled-set change
+    for k in range(1, len(settled)):
+        a, b = settled[k - 1], settled[k]
+        moves, vanished, appeared = diff_units(a[2], b[2])
+        ev = []
+        # swaps: two moves trading places
+        ends = {(m[2], m[3]) for m in moves}
+        for name, star, p, q in moves:
+            ev.append({"kind": _move_kind(p, q), "name": name, "star": star, "from": list(p), "to": list(q),
+                       **({"swap": True} if (q, p) in ends else {})})
+        by_name = defaultdict(lambda: ([], []))
+        for u in vanished:
+            by_name[u[0]][0].append(u)
+        for u in appeared:
+            by_name[u[0]][1].append(u)
+        for name, (gone, new) in by_name.items():
+            top = max((s for _, s, _ in new), default=0)
+            absorbed = [u for u in gone if u[1] < top]
+            sold = [u for u in gone if u[1] >= top]
+            copies = sum(WEIGHT[s] for _, s, _ in new) - sum(WEIGHT[s] for _, s, _ in absorbed)
+            for u in new:
+                if absorbed or u[1] > 1:
+                    ev.append({"kind": "star_up", "name": name, "star": u[1], "to": list(u[2]),
+                               "from": [list(x[2]) for x in absorbed]})
+            for _ in range(max(0, copies)):
+                where = next((u[2] for u in new if u[1] == 1 and not absorbed), new[0][2] if new else None)
+                ev.append({"kind": "buy", "name": name, "to": list(where) if where else None})
+            if copies < 0:                                 # more copies gone than the new star holds
+                stats["odd_star_up"] += 1
+            for u in sold:
+                ev.append({"kind": "sell", "name": name, "star": u[1], "from": list(u[2])})
+        for e in ev:
+            e["state_frame"], e["frame"] = rows[a[1]]["frame"], rows[b[0]]["frame"]
+            e["_row"], e["_srow"] = b[0], a[1]
+        changes.append(ev)
+    unit_events = [e for ev in changes for e in ev]
+
+    # shop purchases (slot known): matched to unit buys of that champion nearby
+    shop_buys = purchases(rows, game)
+
+    # 2. gold check over stretches between checkpoints
+    need = _xp_table(rows)
+    shops = [_shop(r) for r in rows]
+    gold = steady_gold(rows)
+    # gold is checked on every frame with gold; on planning frames only where the units are
+    # settled (elsewhere the unit set is taken as the last settled one: units are not read there)
+    # The shop must be readable there too (not the sell panel), so rerolls can be told from buys.
+    # And not inside a unit's change window within a round (between the last planning frame
+    # before it and the first after: when he scouts, that can be a minute): the gold check then
+    # covers the whole window (knB6dE8Rbgg/game_04 23910 -> 24101: Lillia bought while scouting).
+    blocked = set()
+    for e in unit_events:
+        if e["kind"] in ("buy", "sell") and _round(rows[e["_srow"]]) == _round(rows[e["_row"]]):
+            blocked.update(range(e["_srow"] + 1, e["_row"]))
+    checkpoints = [i for i in range(n) if gold[i] is not None and _round(rows[i]) is not None
+                   and shops[i] is not None and (snaps[i] is None or i in in_settled) and i not in blocked]
+    actions = []
+
+    def solve(a: int, b: int, fixes_max: int):
+        """The gold check over rows a..b: None if it can't be closed (fixes_max 0), else the outcome."""
+        ra, rb = rows[a], rows[b]
+        ev = [e for e in unit_events if a < e["_row"] <= b]
+        dg = gold[b] - gold[a]
+        max_r = 4 + 4 * max(1, (rb["frame"] - ra["frame"]) // 2)     # 2 frames a second; a few rolls a second at most
+        xp = _xp_gain(ra, rb, need)
+        seen = [i for i in range(a, b + 1) if shops[i] is not None]
+        turns = sum(_rerolled(shops[i], shops[j]) for i, j in zip(seen, seen[1:]))
+        shop_new = turns > 0
+        shop_known = len(seen) >= 2 and seen[0] == a and seen[-1] == b
+        buys = [e for e in ev if e["kind"] == "buy"]
+        sells = [e for e in ev if e["kind"] == "sell"]
+        # shop cards bought here whose unit never showed (bench unread, merged away)
+        left = Counter(e["name"] for e in buys)
+        extra = []
+        for p in (p for p in shop_buys if a < p["row"] <= b):
+            if left[p["name"]] > 0:
+                left[p["name"]] -= 1
+                e = next((e for e in buys if e["name"] == p["name"] and e.get("slot") in (None, p["slot"])), None)
+                if e is not None:
+                    e["slot"] = p["slot"]
+            else:
+                extra.append({"kind": "buy", "name": p["name"], "slot": p["slot"], "unit_unseen": True,
+                              "state_frame": rows[max(a, p["row"] - 1)]["frame"], "frame": p["frame"],
+                              "_row": p["row"]})
+        buys = buys + extra
+        if xp is None or xp < 0 or xp % XP_PER_BUY or xp // XP_PER_BUY > max_r:
+            if not fixes_max:
+                return None
+            return {"status": "xp_unread" if xp is None else "xp_odd", "ev": ev + extra}
+        X = xp // XP_PER_BUY
+        cost = {id(e): game.cost(e["name"]) for e in buys}
+        val = {id(e): sell_value(game.cost(e["name"]), e.get("star", 1)) for e in sells}
+        for fixes in range(fixes_max + 1):
+            for k_gain in range(min(fixes, len(buys)) + 1):
+                k_drop = fixes - k_gain
+                if k_drop > len(sells):
+                    continue
+                # a unit whose card the shop showed bought was paid for (ZXj0GIXDaV0/game_03 7409: Vi
+                # from slot 2 while gold rose 6, a sale unseen): never made free to close the gold
+                for gains in combinations([e for e in buys if not e.get("unit_unseen") and e.get("slot") is None],
+                                          k_gain):
+                    for drops in combinations(sells, k_drop):
+                        g, d = {id(e) for e in gains}, {id(e) for e in drops}
+                        resid = (dg - sum(v for k, v in val.items() if k not in d)
+                                 + sum(v for k, v in cost.items() if k not in g) + XP_COST * X)
+                        if resid > 0 or resid % REROLL_COST:
+                            continue
+                        R = -resid // REROLL_COST
+                        # every reroll shows a new shop; between two readings a few can pass unseen
+                        if R > max_r or (shop_known and (R > 0) != shop_new) or R > MAX_ROLLS_PER_TURN * turns:
+                            continue
+                        return {"status": "confirmed" if not fixes else "confirmed_fixed", "ev": ev + extra,
+                                "g": g, "d": d, "R": R, "X": X, "cost": cost, "val": val}
+        if fixes_max:
+            # gold that came from no action of his: round-win gold, orbs, augments, traits
+            resid = dg - sum(val.values()) + sum(cost.values()) + XP_COST * X
+            if resid > 0 and not (shop_known and shop_new):
+                return {"status": "income", "ev": ev + extra, "g": set(), "d": set(), "R": 0, "X": X,
+                        "cost": cost, "val": val, "income": resid}
+            # the shop turned over and no gold went: free rerolls (augments, items, traits)
+            if resid == 0 and shop_known and shop_new:
+                return {"status": "free_reroll", "ev": ev + extra, "g": set(), "d": set(), "R": 0, "X": X,
+                        "cost": cost, "val": val, "free": True}
+        if fixes_max and debug is not None:
+            debug.append({"a": a, "b": b, "dg": dg, "X": X, "buys": [(e["name"], cost[id(e)]) for e in buys],
+                          "sells": [(e["name"], e.get("star"), val[id(e)]) for e in sells],
+                          "shop_new": shop_new, "shop_known": shop_known, "planning": rb.get("planning")})
+        return {"status": "unexplained", "ev": ev + extra} if fixes_max else None
+
+    # stretches: from one gold checkpoint to the next of the same round; one that does not close
+    # exactly is extended over the next checkpoints (the gold counter updates a moment after a
+    # sale or buy shows: 4U1ElMhf6m8/game_00 frames 1555 -> 1558), else closed with fixes
+    events_by_stretch, status_of = {}, {}
+    k, sid = 0, 0
+    while k < len(checkpoints) - 1:
+        a = checkpoints[k]
+        found, m = None, k + 1
+        for mm in range(k + 1, min(len(checkpoints), k + 1 + MAX_EXTEND)):
+            b = checkpoints[mm]
+            if _round(rows[b]) != _round(rows[a]) or (mm > k + 1 and rows[b]["frame"] - rows[a]["frame"] > 2 * LAG_S):
+                break
+            found = solve(a, b, 0)
+            if found:
+                m = mm
+                break
+        b = checkpoints[m]
+        if found is None:
+            if _round(rows[b]) != _round(rows[a]):
+                # between rounds income lands, so gold can't check. Units that appear here are
+                # mostly free (augment rounds 2-1 / 3-2 / 4-2, carousels x-4, PvE orbs 1-3 / x-7):
+                # a gain unless the shop showed its card bought here
+                ev = [e for e in unit_events if a < e["_row"] <= b]
+                bought = [p for p in shop_buys if a < p["row"] <= b]
+                for e in ev:
+                    if e["kind"] == "buy":
+                        p = next((p for p in bought if p["name"] == e["name"]), None)
+                        if p is not None:
+                            bought.remove(p)
+                            e.update(slot=p["slot"], frame=p["frame"], state_frame=rows[max(a, p["row"] - 1)]["frame"])
+                        else:
+                            e["kind"], e["source"] = "gain", "between_rounds"
+                found = {"status": "rounds", "ev": ev}
+            else:
+                found = solve(a, b, MAX_FIX)
+        status_of[sid] = found["status"]
+        ev = found["ev"]
+        if "R" in found:
+            g, d, R, X = found["g"], found["d"], found["R"], found["X"]
+            for e in ev:
+                if id(e) in g:
+                    e["kind"] = "gain"
+                elif id(e) in d:
+                    e["kind"] = "vanished"
+                elif e["kind"] == "buy":
+                    e["cost"] = found["cost"][id(e)]
+                elif e["kind"] == "sell":
+                    e["value"] = found["val"][id(e)]
+                e["confirmed"] = True
+            seen = [i for i in range(a, b + 1) if shops[i] is not None]
+            turns = [j for i, j in zip(seen, seen[1:]) if _rerolled(shops[i], shops[j])]
+            if found.get("free"):
+                R = len(turns)
+            if found.get("income"):
+                ev.append({"kind": "income", "gold": found["income"], "state_frame": rows[a]["frame"],
+                           "frame": rows[b]["frame"], "_row": b, "confirmed": True})
+            for q in range(R):                 # rerolls where the shop turned over
+                j = turns[q] if q < len(turns) else (turns[-1] if turns else b)
+                ev.append({"kind": "reroll", "state_frame": rows[max(a, j - 1)]["frame"], "frame": rows[j]["frame"],
+                           "_row": j, "confirmed": True, **({"burst": True} if q >= len(turns) else {}),
+                           **({"free": True} if found.get("free") else {})})
+            xp_rows = [i for i in range(a + 1, b + 1) if rows[i].get("level") is not None
+                       and (rows[i].get("xp_current"), rows[i].get("level"))
+                       != (rows[i - 1].get("xp_current"), rows[i - 1].get("level"))]
+            for q in range(X):                 # XP buys where XP or the level rose
+                j = xp_rows[q] if q < len(xp_rows) else (xp_rows[-1] if xp_rows else b)
+                ev.append({"kind": "buy_xp", "level": rows[b].get("level"), "state_frame": rows[max(a, j - 1)]["frame"],
+                           "frame": rows[j]["frame"], "_row": j, "confirmed": True})
+        events_by_stretch[sid] = ev
+        k, sid = m, sid + 1
+    # 3. units read only in planning: a card bought mid-fight is a buy found by the shop whose unit
+    # shows up at the next planning frame (linked, not bought twice); a unit gone at the next
+    # planning frame whose sell value came in as unexplained gold during the fight was sold then
+    every = [e for ev in events_by_stretch.values() for e in ev]
+    unseen = [e for e in every if e["kind"] == "buy" and e.get("unit_unseen")]
+    income = [e for e in every if e["kind"] == "income"]
+    drop = set()
+    for e in unit_events:
+        if e.get("confirmed") or "_srow" not in e:
+            continue
+        if e["kind"] in ("buy", "gain"):
+            p = next((p for p in unseen if p["name"] == e["name"] and e["_srow"] < p["_row"] <= e["_row"]), None)
+            if p is not None:
+                unseen.remove(p)
+                p.pop("unit_unseen", None)
+                p["to"], p["unit_frame"] = e.get("to"), e["frame"]
+                drop.add(id(e))
+                stats["linked_buy"] += 1
+        elif e["kind"] in ("sell", "vanished"):
+            value = sell_value(game.cost(e["name"]), e.get("star", 1))
+            g = next((g for g in income if g["gold"] == value and e["_srow"] < g["_row"] <= e["_row"]), None)
+            if g is not None:
+                income.remove(g)
+                g.update(kind="sell", name=e["name"], star=e.get("star", 1), value=value, unit_frame=e["frame"],
+                         **{"from": e["from"]})
+                g.pop("gold", None)
+                drop.add(id(e))
+                stats["linked_sell"] += 1
+    for sid in list(events_by_stretch):
+        events_by_stretch[sid] = [e for e in events_by_stretch[sid] if id(e) not in drop]
+    placed = {id(e) for ev in events_by_stretch.values() for e in ev}
+    loose = [e for e in unit_events if id(e) not in placed and id(e) not in drop]      # before the first / after the last gold reading
+    if loose:
+        events_by_stretch[None] = loose
+
+    # one champion turning into another at the same spot, with no gold to show a sale and a
+    # purchase, is a reading change (Lg5Nucgkfqo/game_04 18154: bench slot 6 Leona -> Rakan)
+    for ev in events_by_stretch.values():
+        gone = [e for e in ev if e["kind"] == "vanished" or (e["kind"] == "sell" and not e.get("confirmed"))]
+        new_ = [e for e in ev if e["kind"] == "gain" or (e["kind"] == "buy" and not e.get("confirmed"))]
+        for x in gone:
+            y = next((y for y in new_ if y.get("to") == x.get("from") and y["frame"] == x["frame"]
+                      and y["kind"] != "reread"), None)
+            if y is not None:
+                for e in (x, y):
+                    e["kind"], e["confirmed"] = "reread", False
+                    e.pop("value", None), e.pop("cost", None)
+    for st in status_of.values():
+        stats[f"stretch_{st}"] += 1
+    for sid, ev in events_by_stretch.items():
+        st = status_of.get(sid, "no_gold") if sid is not None else "no_gold"
+        for e in ev:
+            e.setdefault("confirmed", False)
+            e["stretch"] = sid
+            e["check"] = st
+            actions.append(e)
+    order = {"sell": 0, "buy": 1, "gain": 1, "star_up": 2, "reroll": 3, "buy_xp": 4}
+    actions.sort(key=lambda e: (e["_row"], order.get(e["kind"], 5)))
+    for e in actions:
+        e.pop("_row", None), e.pop("_srow", None)
+        stats[e["kind"]] += 1
+        if e["confirmed"]:
+            stats[f"{e['kind']}_confirmed"] += 1
+    stats["stretches"] = len(status_of)
+    stats["settled_sets"] = len(settled)
+    return actions, stats
