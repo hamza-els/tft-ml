@@ -25,9 +25,10 @@ def _kinds(actions):
     return [(a["kind"], a.get("name")) for a in actions if a["kind"] not in ("income",)]
 
 
-def test_sell_values():
-    assert sell_value(1, 1) == 1 and sell_value(1, 2) == 3 and sell_value(1, 3) == 9
-    assert sell_value(3, 1) == 3 and sell_value(3, 2) == 8 and sell_value(2, 2) == 5 and sell_value(4, 2) == 11
+def test_sell_values_match_the_published_table():
+    table = {1: [1, 2, 3, 4, 5], 2: [3, 5, 8, 11, 14], 3: [9, 17, 26, 35, 44]}
+    for star, prices in table.items():
+        assert [sell_value(cost, star) for cost in range(1, 6)] == prices
 
 
 def test_diff_units_moves_and_swaps():
