@@ -64,8 +64,9 @@ def sell_value(cost: int, star: int) -> int:
     cost, except 1-costs (full). By cost 1-5: 1 star 1/2/3/4/5, 2 stars 3/5/8/11/14,
     3 stars 9/17/26/35/44. Public (wiki.leagueoflegends.com/en-us/TFT:Gold, the fandom TFT
     champion page) and checked on footage 2026-12-01: the game's own "Sell for Ng" panel,
-    read on 488 drags of known units in the 11 re-read VODs, gave these prices for every
-    cost/star seen (1-5 cost 1-2 stars, 1-3 cost 3 stars; 4-5 cost 3 stars never seen).
+    read on 345 drags of known units in the 11 re-read VODs, gave these prices for every
+    cost/star seen (1-5 cost 1-2 stars, 1-3 cost 3 stars; 2-cost 2 stars and 5-costs only
+    1-2 readings each; 4-5 cost 3 stars never seen).
     """
     n = WEIGHT.get(star or 1, 1)
     return cost * n - (1 if n > 1 and cost > 1 else 0)
