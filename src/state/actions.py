@@ -62,8 +62,10 @@ REROLL_COST, XP_COST, XP_PER_BUY = 2, 4, 4
 WEIGHT = {1: 1, 2: 3, 3: 9, 4: 27}
 NOT_UNITS = {"_unknown", "_none", "_wrong_frame"}
 MAX_FIX = 2                    # most buys turned gains / sells dropped to close a stretch
-MAX_EXTEND = 4                 # a stretch that does not close may run over this many more gold readings
-LAG_S = 4                      # ... within this many seconds
+MAX_EXTEND = 6                 # a stretch that does not close may run over this many more gold readings
+LAG_S = 8                      # ... within this many seconds (2026-12-04: 4 s / 4 readings -> 8 s / 6: the counter
+                               # can lag a buy 4 s+ mid-fight; unexplained stretches 527 -> 448 on 79 games,
+                               # confirmed buys +73, sells +72, while rerolls, gains and "vanished" fell)
 MAX_ROLLS_PER_TURN = 3         # rerolls per shop change seen (fast rolling: several between two frames)
 MAX_GOLD = 300                 # gold above this is a misread (digits from beside the number)
 SPIKE = 15                     # a gold reading this far from both neighbours that agree with each other
@@ -452,7 +454,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
                 return {"status": "free_reroll", "ev": ev + extra, "g": set(), "d": set(), "R": 0, "X": X,
                         "cost": cost, "val": val, "free": True}
         if fixes_max and debug is not None:
-            debug.append({"a": a, "b": b, "dg": dg, "X": X, "buys": [(e["name"], cost[id(e)]) for e in buys],
+            debug.append({"a": a, "b": b, "dg": dg, "X": X, "buys": [(e.get("name", "special"), cost[id(e)]) for e in buys],
                           "sells": [(e["name"], e.get("star"), val[id(e)]) for e in sells],
                           "shop_new": shop_new, "shop_known": shop_known, "planning": rb.get("planning")})
         return {"status": "unexplained", "ev": ev + extra} if fixes_max else None
