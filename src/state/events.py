@@ -4,7 +4,8 @@ model's actions (Hamza, 2026-11-24).
 
 purchases(rows): champions bought from the shop. A card is bought when its
 slot turns empty while the other cards stay as they were (a reroll changes
-them all), stays empty on the next shop reading, and, where gold is read
+them all), stays empty on the next shop reading (or that reading is a new
+shop: a reroll right after the buy), and, where gold is read
 before and after, gold dropped by exactly the cost of the cards bought
 there. The shop showing no card at all is not read as purchases: that is
 the sell panel (a unit being dragged) or a hidden shop.
@@ -42,7 +43,11 @@ def purchases(rows: list[dict], game) -> list[dict]:
     out = []
     for n in range(1, len(shops) - 1):
         (i0, a), (i1, b), (_, c) = shops[n - 1], shops[n], shops[n + 1]
-        gone = [k for k in range(5) if a[k] and b[k] is None and c[k] is None]
+        # the slot stays empty on the next shop reading, or the next reading is a new shop (a reroll
+        # or the next round's shop: 3+ slots changed or refilled); a card bought right before a reroll
+        # was dropped before (SZZrxLQq_gI/game_01 5963: Azir bought, gold 74 -> 71, rerolled next frame)
+        new_shop = sum(1 for k in range(5) if c[k] and c[k] != b[k]) >= 3
+        gone = [k for k in range(5) if a[k] and b[k] is None and (c[k] is None or new_shop)]
         if not gone:
             continue
         if any(a[k] != b[k] for k in range(5) if k not in gone and a[k] and b[k]):
