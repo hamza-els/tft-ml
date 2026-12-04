@@ -13,6 +13,7 @@ the sell panel (a unit being dragged) or a hidden shop.
 from collections import Counter
 
 GOLD_LOOK = 4          # rows either side searched for a gold reading
+GOLD_LAG = 8           # frames (4 s): the gold counter can drop this late after the card empties
 
 
 def _shop(row: dict) -> list | None:
@@ -54,9 +55,30 @@ def purchases(rows: list[dict], game) -> list[dict]:
         before, after = _gold_near(rows, i0, -1), _gold_near(rows, i1, 1)
         confirmed = before is not None and after is not None and before - after == cost
         if before is not None and after is not None and not confirmed and before - after < cost:
-            continue                                       # gold didn't drop enough: not bought
+            # the gold counter can lag the card (knB6dE8Rbgg/game_07 37907: one Gromp card empty,
+            # gold 7; next frame the second card empty and gold 3): kept if it drops enough soon after
+            late = [r["gold"] for r in rows[i1 + 1:i1 + 1 + 4 * GOLD_LAG]
+                    if r["frame"] - rows[i1]["frame"] <= GOLD_LAG and r.get("gold") is not None and r.get("shop_visible")]
+            if not any(before - g >= cost for g in late):
+                continue                                   # gold didn't drop enough: not bought
         for k, nm in zip(gone, names):
-            out.append({"row": i1, "frame": rows[i1]["frame"], "name": nm, "slot": k, "confirmed": confirmed})
+            out.append({"row": i1, "frame": rows[i1]["frame"], "name": nm, "slot": k, "confirmed": confirmed,
+                        "_i0": i0, "_cost": game.cost(nm)})
+    # cards bought a moment apart whose gold dropped as one (the counter lagging): confirmed together
+    for a in range(len(out)):
+        if out[a]["confirmed"]:
+            continue
+        for b in range(a + 1, len(out)):
+            if out[b]["frame"] - out[a]["frame"] > GOLD_LAG:
+                break
+            group = out[a:b + 1]
+            before, after = _gold_near(rows, out[a]["_i0"], -1), _gold_near(rows, out[b]["row"], 1)
+            if before is not None and after is not None and before - after == sum(p["_cost"] for p in group):
+                for p in group:
+                    p["confirmed"] = True
+                break
+    for p in out:
+        p.pop("_i0"), p.pop("_cost")
     return out
 
 

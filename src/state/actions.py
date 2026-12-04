@@ -9,7 +9,9 @@ are out of scope for now.
   buy_xp     4 XP for 4 gold (level reached)
   to_board / to_bench / move_board / move_bench   a unit moved (from, to; swaps marked)
   gain       a unit that came for free (loot, augment, trait); not his choice
-  star_up    copies combined into a higher star; follows a buy, not an action itself
+  star_up    copies combined into a higher star; follows a buy, not an action itself. A bought
+             copy that merged has "into" (the star-up's spot) instead of "to" (Hamza 2026-12-04:
+             it never stands anywhere; with copies on the board the merged unit stands there)
   income     gold from no action of his (round-win gold, orbs, augments, traits), within a round
   vanished   a unit gone from the readings with no gold back: not sold (misread, hidden)
   reread     a champion read as another at the same spot, no gold to show a sale and buy (not an action)
@@ -23,7 +25,13 @@ How:
     spot with the fewest, shortest moves; left over = vanished / appeared.
     An appeared unit of a higher star absorbs vanished lower-star copies
     (weights 1 / 3 / 9 one-star copies): what it needs beyond them was bought;
-    a vanished unit no higher star absorbed was sold.
+    a vanished unit no higher star absorbed was sold. Bought copies go first to the new
+    one-star units that appeared; the rest merged into the star-up.
+    A change whose window spans frames where units aren't read (a fight, scouting) is
+    matched to the shop's purchases inside it: the purchase dates the buy (Hamza 2026-12-04:
+    he bought two Gromps mid-fight and the 2-star showed at the next planning frame; it was
+    counted from the shop and again from the units), and a star-up all of whose buys the shop
+    dated is dated at the last of them.
  2. Gold check: between two gold readings of the same round where the units
     are settled, the gold change must be
         sells - buys - 2 x rerolls - 4 x XP buys
@@ -236,12 +244,18 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
             sold = [u for u in gone if u[1] >= top]
             copies = sum(WEIGHT[s] for _, s, _ in new) - sum(WEIGHT[s] for _, s, _ in absorbed)
             for u in new:
-                if absorbed or u[1] > 1:
+                if u[1] > 1:
                     ev.append({"kind": "star_up", "name": name, "star": u[1], "to": list(u[2]),
                                "from": [list(x[2]) for x in absorbed]})
-            for _ in range(max(0, copies)):
-                where = next((u[2] for u in new if u[1] == 1 and not absorbed), new[0][2] if new else None)
-                ev.append({"kind": "buy", "name": name, "to": list(where) if where else None})
+            standing = [u[2] for u in new if u[1] == 1]     # one bought copy stands on each
+            merged_into = next((u[2] for u in new if u[1] == top and top > 1), None)
+            for q in range(max(0, copies)):
+                if q < len(standing):
+                    ev.append({"kind": "buy", "name": name, "to": list(standing[q])})
+                elif merged_into is not None:
+                    ev.append({"kind": "buy", "name": name, "into": list(merged_into)})
+                else:
+                    ev.append({"kind": "buy", "name": name, "to": None})
             if copies < 0:                                 # more copies gone than the new star holds
                 stats["odd_star_up"] += 1
             for u in sold:
@@ -254,6 +268,51 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
 
     # shop purchases (slot known): matched to unit buys of that champion nearby
     shop_buys = purchases(rows, game)
+    # a unit change over frames where units aren't read (a fight, scouting): its buys happened in
+    # there and the shop dates them. Each such unit buy takes the first purchase of that champion
+    # inside its window; the purchase then stands for it (with where it went) and the unit buy is
+    # dropped, so it isn't priced twice in the gold check nor dated at the next planning frame.
+    linked = {}                                             # id(purchase) -> the unit buy
+    for ev in changes:
+        for e in ev:
+            # a unit gone over a fight was sold in there (its gold came in then, as income) or not
+            # at all: not priced at the next planning frame, where the gold didn't move (it closed
+            # there with "fixes" as vanished). Step 3 links it to the income of its sell value.
+            # (the sell panel shown while he drags a unit to sell it doesn't count: that's the sale itself)
+            if e["kind"] == "sell" and any(not rows[i].get("planning") or not rows[i].get("home_board")
+                                           for i in range(e["_srow"] + 1, e["_row"])):
+                e["_late"] = True
+            if e["kind"] != "buy" or all(snaps[i] is not None for i in range(e["_srow"] + 1, e["_row"])):
+                continue
+            p = next((p for p in shop_buys if id(p) not in linked and p["name"] == e["name"]
+                      and e["_srow"] < p["row"] <= e["_row"]), None)
+            if p is not None:
+                linked[id(p)] = e
+        mine_of = {id(e) for e in linked.values()}
+        for st in (e for e in ev if e["kind"] == "star_up"):
+            mine = [e for e in ev if e["kind"] == "buy" and e["name"] == st["name"]]
+            ps = [p for p in shop_buys if id(p) in linked and id(linked[id(p)]) in {id(e) for e in mine}]
+            if mine and all(id(e) in mine_of for e in mine) and len(ps) == len(mine):
+                last = max(ps, key=lambda p: p["row"])
+                st["unit_frame"] = st["frame"]
+                st["_row"], st["_srow"] = last["row"], max(0, last["row"] - 1)
+                st["frame"], st["state_frame"] = last["frame"], rows[st["_srow"]]["frame"]
+                stats["star_up_dated_by_shop"] += 1
+    dropped_buys = {id(e) for e in linked.values()}
+    unit_events = [e for e in unit_events if id(e) not in dropped_buys]
+    stats["buy_linked_to_shop"] += len(linked)
+
+    def shop_event(p: dict, a: int) -> dict:
+        """A shop purchase as a buy action (with the unit's spot when a unit change was linked to it)."""
+        e = {"kind": "buy", "name": p["name"], "slot": p["slot"],
+             "state_frame": rows[max(a, p["row"] - 1)]["frame"], "frame": p["frame"], "_row": p["row"]}
+        u = linked.get(id(p))
+        if u is None:
+            e["unit_unseen"] = True
+        else:
+            e.update({k: u[k] for k in ("to", "into") if k in u})
+            e["unit_frame"] = u["frame"]
+        return e
 
     # 2. gold check over stretches between checkpoints
     need = _xp_table(rows)
@@ -267,7 +326,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
     # covers the whole window (knB6dE8Rbgg/game_04 23910 -> 24101: Lillia bought while scouting).
     blocked = set()
     for e in unit_events:
-        if e["kind"] in ("buy", "sell") and _round(rows[e["_srow"]]) == _round(rows[e["_row"]]):
+        if e["kind"] in ("buy", "sell") and not e.get("_late") and _round(rows[e["_srow"]]) == _round(rows[e["_row"]]):
             blocked.update(range(e["_srow"] + 1, e["_row"]))
     checkpoints = [i for i in range(n) if gold[i] is not None and _round(rows[i]) is not None
                    and shops[i] is not None and (snaps[i] is None or i in in_settled) and i not in blocked]
@@ -285,20 +344,20 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
         shop_new = turns > 0
         shop_known = len(seen) >= 2 and seen[0] == a and seen[-1] == b
         buys = [e for e in ev if e["kind"] == "buy"]
-        sells = [e for e in ev if e["kind"] == "sell"]
+        sells = [e for e in ev if e["kind"] == "sell" and not e.get("_late")]
         # shop cards bought here whose unit never showed (bench unread, merged away)
         left = Counter(e["name"] for e in buys)
         extra = []
         for p in (p for p in shop_buys if a < p["row"] <= b):
-            if left[p["name"]] > 0:
+            if id(p) in linked:
+                extra.append(shop_event(p, a))
+            elif left[p["name"]] > 0:
                 left[p["name"]] -= 1
                 e = next((e for e in buys if e["name"] == p["name"] and e.get("slot") in (None, p["slot"])), None)
                 if e is not None:
                     e["slot"] = p["slot"]
             else:
-                extra.append({"kind": "buy", "name": p["name"], "slot": p["slot"], "unit_unseen": True,
-                              "state_frame": rows[max(a, p["row"] - 1)]["frame"], "frame": p["frame"],
-                              "_row": p["row"]})
+                extra.append(shop_event(p, a))
         buys = buys + extra
         if xp is None or xp < 0 or xp % XP_PER_BUY or xp // XP_PER_BUY > max_r:
             if not fixes_max:
@@ -367,9 +426,10 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
                 # mostly free (augment rounds 2-1 / 3-2 / 4-2, carousels x-4, PvE orbs 1-3 / x-7):
                 # a gain unless the shop showed its card bought here
                 ev = [e for e in unit_events if a < e["_row"] <= b]
-                bought = [p for p in shop_buys if a < p["row"] <= b]
+                ev += [shop_event(p, a) for p in shop_buys if a < p["row"] <= b and id(p) in linked]
+                bought = [p for p in shop_buys if a < p["row"] <= b and id(p) not in linked]
                 for e in ev:
-                    if e["kind"] == "buy":
+                    if e["kind"] == "buy" and "slot" not in e:
                         p = next((p for p in bought if p["name"] == e["name"]), None)
                         if p is not None:
                             bought.remove(p)
@@ -384,6 +444,8 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
         if "R" in found:
             g, d, R, X = found["g"], found["d"], found["R"], found["X"]
             for e in ev:
+                if e.get("_late"):
+                    continue
                 if id(e) in g:
                     e["kind"] = "gain"
                 elif id(e) in d:
@@ -473,7 +535,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
     order = {"sell": 0, "buy": 1, "gain": 1, "star_up": 2, "reroll": 3, "buy_xp": 4}
     actions.sort(key=lambda e: (e["_row"], order.get(e["kind"], 5)))
     for e in actions:
-        e.pop("_row", None), e.pop("_srow", None)
+        e.pop("_row", None), e.pop("_srow", None), e.pop("_late", None)
         stats[e["kind"]] += 1
         if e["confirmed"]:
             stats[f"{e['kind']}_confirmed"] += 1

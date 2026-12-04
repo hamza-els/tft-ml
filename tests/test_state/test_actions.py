@@ -98,3 +98,55 @@ def test_three_copies_become_a_two_star():
     kinds = _kinds(actions)
     assert ("buy", "Yorick") in kinds and ("star_up", "Yorick") in kinds and ("sell", "Yorick") not in kinds
     assert all(a["confirmed"] for a in actions)
+
+
+def test_bought_copy_that_merged_has_no_spot_of_its_own():
+    # SZZrxLQq_gI/game_04 18693: Cinderling on the board + one on the bench, a third bought:
+    # the 2-star stands on the board copy's hex, the bought copy never stood anywhere (Hamza 2026-12-04)
+    shop = ["Yorick", "Karma", "Rakan", "Akali", "Cinderling"]
+    bought = shop[:4] + [None]
+    before = dict(bench=[("Cinderling", 1, 1)], board=[("Cinderling", 1, (3, 0))])
+    after = dict(board=[("Cinderling", 2, (3, 0))])
+    rows = [_row(10, 9, shop, **before), _row(11, 9, shop, **before),
+            _row(12, 8, bought, **after), _row(13, 8, bought, **after)]
+    actions, _ = derive_actions(rows, GAME)
+    buy = next(a for a in actions if a["kind"] == "buy")
+    up = next(a for a in actions if a["kind"] == "star_up")
+    assert buy.get("to") is None and buy["into"] == ["h", 3, 0] and buy["confirmed"]
+    assert up["to"] == ["h", 3, 0] and up["star"] == 2
+
+
+def test_cards_bought_mid_fight_count_once_and_date_the_star_up():
+    # knB6dE8Rbgg/game_07 37905-37949: two Gromps bought mid-fight with one on the board, the gold
+    # counter a frame late; the 2-star shows at the next planning frame (Hamza 2026-12-04)
+    shop = ["Gromp", "Gromp", "Karma", "Rakan", "Akali"]
+    one = dict(board=[("Gromp", 1, (3, 1))])
+    two = dict(board=[("Gromp", 2, (3, 1))])
+    fight = dict(planning=False, **one)
+    rows = [_row(10, 7, shop, **one), _row(11, 7, shop, **one),
+            _row(12, 7, shop, **fight),
+            _row(13, 7, [None] + shop[1:], **fight), _row(14, 3, [None, None] + shop[2:], **fight),
+            _row(15, 3, [None, None] + shop[2:], **fight),
+            _row(16, 3, [None, None] + shop[2:], **two), _row(17, 3, [None, None] + shop[2:], **two)]
+    actions, _ = derive_actions(rows, GAME)
+    buys = [a for a in actions if a["kind"] == "buy"]
+    assert [(b["name"], b["slot"]) for b in buys] == [("Gromp", 0), ("Gromp", 1)]
+    assert all(b["into"] == ["h", 3, 1] and b["confirmed"] for b in buys)
+    ups = [a for a in actions if a["kind"] == "star_up"]
+    assert len(ups) == 1 and ups[0]["frame"] == 14 and ups[0]["unit_frame"] == 16
+    assert not [a for a in actions if a["kind"] == "income"]
+
+
+def test_unit_sold_mid_fight_is_dated_by_its_gold():
+    # knB6dE8Rbgg/game_07 37918-37949: two Rakans sold during the fight (gold +1, +1); at the next
+    # planning frame the gold had not moved, so pricing them there called them vanished
+    bench = dict(bench=[("Azir", 1, 0)])
+    fight = dict(planning=False, **bench)
+    rows = [_row(10, 5, SHOP_A, **bench), _row(11, 5, SHOP_A, **bench),
+            _row(12, 5, SHOP_A, **fight), _row(13, 5, SHOP_A, **fight),
+            _row(14, 8, SHOP_A, **fight), _row(15, 8, SHOP_A, **fight),
+            _row(16, 8, SHOP_A), _row(17, 8, SHOP_A)]
+    actions, _ = derive_actions(rows, GAME)
+    assert _kinds(actions) == [("sell", "Azir")]
+    sell = actions[0]
+    assert sell["confirmed"] and sell["value"] == 3 and sell["frame"] == 14 and sell["unit_frame"] == 16
