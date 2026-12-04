@@ -144,7 +144,7 @@ def test_unit_sold_mid_fight_is_dated_by_its_gold():
     fight = dict(planning=False, **bench)
     rows = [_row(10, 5, SHOP_A, **bench), _row(11, 5, SHOP_A, **bench),
             _row(12, 5, SHOP_A, **fight), _row(13, 5, SHOP_A, **fight),
-            _row(14, 8, SHOP_A, **fight), _row(15, 8, SHOP_A, **fight),
+            _row(14, 8, SHOP_A, planning=False), _row(15, 8, SHOP_A, planning=False),      # sold: no longer read
             _row(16, 8, SHOP_A), _row(17, 8, SHOP_A)]
     actions, _ = derive_actions(rows, GAME)
     assert _kinds(actions) == [("sell", "Azir")]
