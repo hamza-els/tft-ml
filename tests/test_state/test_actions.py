@@ -150,3 +150,14 @@ def test_unit_sold_mid_fight_is_dated_by_its_gold():
     assert _kinds(actions) == [("sell", "Azir")]
     sell = actions[0]
     assert sell["confirmed"] and sell["value"] == 3 and sell["frame"] == 14 and sell["unit_frame"] == 16
+
+
+def test_special_shop_card_bought():
+    # ZXj0GIXDaV0/game_08 40216: a Set 18 Wisp (Petrified Dummy, 2g) in slot 5 reads as empty; bought,
+    # gold 4 -> 2, then the slot refills with a champion (Caitlyn) while the other cards stay
+    shop = ["Karma", "Rakan", "Akali", "Kobuko", None]
+    rows = [_row(10, 4, shop), _row(11, 4, shop), _row(12, 2, shop), _row(13, 2, shop),
+            _row(14, 2, shop[:4] + ["Varus"]), _row(15, 2, shop[:4] + ["Varus"])]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a["cost"], a["slot"]) for a in actions] == [("buy_special", 2, 4)]
+    assert actions[0]["confirmed"] and actions[0]["frame"] == 12

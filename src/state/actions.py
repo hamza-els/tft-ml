@@ -12,6 +12,9 @@ are out of scope for now.
   star_up    copies combined into a higher star; follows a buy, not an action itself. A bought
              copy that merged has "into" (the star-up's spot) instead of "to" (Hamza 2026-12-04:
              it never stands anywhere; with copies on the board the merged unit stands there)
+  buy_special  a shop card that isn't a champion (Set 18: Wisps, e.g. Bronze Spoon 3g = 4 XP,
+             All Twos 1g = a shop of 2-costs); not read by name: the slot reads empty, gold drops,
+             the slot refills with a champion (cost = the gold drop; "xp": 4 when XP rose with it)
   income     gold from no action of his (round-win gold, orbs, augments, traits), within a round
   vanished   a unit gone from the readings with no gold back: not sold (misread, hidden)
   reread     a champion read as another at the same spot, no gold to show a sale and buy (not an action)
@@ -158,6 +161,49 @@ def _xp_gain(a: dict, b: dict, need: dict) -> int | None:
             return None
         gain += need[lv]
     return gain if need.get(la) else None
+
+
+SPECIAL_MAX_COST = 4             # a special card costs at most this (found: 1-3g mostly; 5-6g drops looked like noise)
+SPECIAL_LOOK = 12                # frames (6 s) back from the slot's refill to its gold drop
+
+
+def special_cards(rows: list[dict], shops: list, gold: list, need: dict) -> list[dict]:
+    """
+    Non-champion shop cards bought (Set 18's Wisps; Hamza 2026-12-04: a generic rule, not read by
+    name, since the next set has none). The shop reader knows only champion names, so such a card
+    reads as an empty slot; bought, gold drops and the slot refills with a champion while the other
+    cards stay (ZXj0GIXDaV0/game_08 40216: Petrified Dummy 2g, gold 4 -> 2, then Caitlyn). The gold
+    drop is the last steady-gold fall within SPECIAL_LOOK frames before the refill, with the other
+    cards and XP unchanged across it (not a champion buy, a reroll or an XP buy); XP rising by
+    exactly 4 with a drop other than 4 is a card that gives XP (Bronze Spoon).
+    [{"row", "slot", "cost", "xp"}]
+    """
+    out, used = [], set()
+    seen = [i for i in range(len(rows)) if shops[i] is not None]
+    for i0, i1 in zip(seen, seen[1:]):
+        a, b = shops[i0], shops[i1]
+        for k in range(5):
+            if a[k] is not None or not b[k] or any(a[j] != b[j] for j in range(5) if j != k and a[j] and b[j]):
+                continue
+            f1 = rows[i1]["frame"]
+            back = [j for j in range(i1, -1, -1) if f1 - rows[j]["frame"] <= SPECIAL_LOOK and gold[j] is not None]
+            drop = next(((j, jp) for j, jp in zip(back, back[1:]) if gold[jp] > gold[j]), None)
+            if drop is None or drop[0] in used:
+                continue
+            j, jp = drop
+            c = gold[jp] - gold[j]
+            if not 1 <= c <= SPECIAL_MAX_COST:
+                continue
+            between = [shops[q] for q in range(jp, i1 + 1) if shops[q] is not None]
+            if any(sh[k] is not None for sh in between[:-1]) or any(
+                    sh[q] != b[q] for sh in between for q in range(5) if q != k and sh[q] and b[q]):
+                continue
+            xp = _xp_gain(rows[jp], rows[j], need)
+            if xp and (xp != XP_PER_BUY or c == XP_COST):
+                continue                                         # XP bought, not a card
+            used.add(j)
+            out.append({"row": j, "slot": k, "cost": c, "xp": xp or 0})
+    return out
 
 
 def steady_gold(rows: list[dict]) -> list[int | None]:
@@ -318,6 +364,8 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
     need = _xp_table(rows)
     shops = [_shop(r) for r in rows]
     gold = steady_gold(rows)
+    specials = special_cards(rows, shops, gold, need)
+    stats["buy_special_found"] += len(specials)
     # gold is checked on every frame with gold; on planning frames only where the units are
     # settled (elsewhere the unit set is taken as the last settled one: units are not read there)
     # The shop must be readable there too (not the sell panel), so rerolls can be told from buys.
@@ -358,13 +406,19 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
                     e["slot"] = p["slot"]
             else:
                 extra.append(shop_event(p, a))
+        for sp in (sp for sp in specials if a < sp["row"] <= b):
+            extra.append({"kind": "buy_special", "slot": sp["slot"], "cost": sp["cost"],
+                          "state_frame": rows[max(a, sp["row"] - 1)]["frame"], "frame": rows[sp["row"]]["frame"],
+                          "_row": sp["row"], **({"xp": sp["xp"]} if sp["xp"] else {})})
+            if xp is not None:
+                xp -= sp["xp"]                                   # XP that came with the card, not bought
         buys = buys + extra
         if xp is None or xp < 0 or xp % XP_PER_BUY or xp // XP_PER_BUY > max_r:
             if not fixes_max:
                 return None
             return {"status": "xp_unread" if xp is None else "xp_odd", "ev": ev + extra}
         X = xp // XP_PER_BUY
-        cost = {id(e): game.cost(e["name"]) for e in buys}
+        cost = {id(e): e["cost"] if e["kind"] == "buy_special" else game.cost(e["name"]) for e in buys}
         val = {id(e): sell_value(game.cost(e["name"]), e.get("star", 1)) for e in sells}
         for fixes in range(fixes_max + 1):
             for k_gain in range(min(fixes, len(buys)) + 1):
@@ -532,7 +586,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
             e["stretch"] = sid
             e["check"] = st
             actions.append(e)
-    order = {"sell": 0, "buy": 1, "gain": 1, "star_up": 2, "reroll": 3, "buy_xp": 4}
+    order = {"sell": 0, "buy": 1, "gain": 1, "buy_special": 1, "star_up": 2, "reroll": 3, "buy_xp": 4}
     actions.sort(key=lambda e: (e["_row"], order.get(e["kind"], 5)))
     for e in actions:
         e.pop("_row", None), e.pop("_srow", None), e.pop("_late", None)
