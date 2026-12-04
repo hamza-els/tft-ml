@@ -130,6 +130,17 @@ def diff_units(a: tuple, b: tuple) -> tuple[list, list, list]:
     return moves, vanished, appeared
 
 
+SELL_FROM_LAST_SEEN = True     # 79 games: confirmed sells 2,705 -> 2,760, unconfirmed 920 -> 850 (with every
+                               # cleaned sighting, filled-in ones too: 2,206, mid-fight sales misdated)
+
+
+def _stands(row: dict, name: str, pos: list) -> bool:
+    """The cleaned row shows this champion at this spot as read there (not filled in or carried by cleaning)."""
+    us = ([u for u in row.get("board") or [] if list(u.get("hex") or []) == [pos[1], pos[2]]] if pos[0] == "h"
+          else [u for u in row.get("bench") or [] if u.get("slot") == pos[1]])
+    return any(u.get("name") == name and not u.get("filled") and not u.get("carried") for u in us)
+
+
 def _move_kind(a: tuple, b: tuple) -> str:
     return {("s", "h"): "to_board", ("h", "s"): "to_bench", ("h", "h"): "move_board",
             ("s", "s"): "move_bench"}[(a[0], b[0])]
@@ -327,6 +338,14 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
             # at all: not priced at the next planning frame, where the gold didn't move (it closed
             # there with "fixes" as vanished). Step 3 links it to the income of its sell value.
             # (the sell panel shown while he drags a unit to sell it doesn't count: that's the sale itself)
+            # The window starts at the last row whose cleaned units still show it at its spot: a unit
+            # sold at the start of the next planning phase is priced there, not taken for a fight sale
+            # (eUOJYk4MKaY/game_06 31115: two Cinderlings sold at 5-6's start, linked to a stray +1 mid-fight).
+            if e["kind"] == "sell" and SELL_FROM_LAST_SEEN:
+                last = next((q for q in range(e["_row"] - 1, e["_srow"], -1)
+                             if _stands(rows[q], e["name"], e["from"])), None)
+                if last is not None:
+                    e["_srow"], e["state_frame"] = last, rows[last]["frame"]
             if e["kind"] == "sell" and any(not rows[i].get("planning") or not rows[i].get("home_board")
                                            for i in range(e["_srow"] + 1, e["_row"])):
                 e["_late"] = True
