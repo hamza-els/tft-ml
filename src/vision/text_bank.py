@@ -14,6 +14,14 @@ with no text even at grey DIM: an empty (bought) slot.
 
 Held out by VOD (2026-11-23, 14 full-frame VODs, 150 frames a game, scored
 against OCR): answered 75-96% of crops per field, 99.85-100% the same as OCR.
+
+Rebuilt 2026-12-03 from the 11 re-read VODs (gold cut from the gold icon), plus the
+player list: hp_own (the own row's big number; the row it matches on, one of 8, is the
+own row) and hp_row (another player's number), used by ocr_pipeline.hp_from_bank.
+Held out by VOD against the stored readings: stage/gold/level/streak/xp/shop answered
+77/87/96/88/80/78%, 1 wrong in 54k answers; hp_own 57% (99.85%), hp_row 59% (99.92%; the
+12 disagreements looked at were all the stored OCR's misreads). read_hp on 120 held-out
+round-start frames: 126 -> 73 ms, 118 the same as OCR only.
 """
 
 from pathlib import Path

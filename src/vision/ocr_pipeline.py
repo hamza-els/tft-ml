@@ -288,8 +288,12 @@ def read_hp(frame: np.ndarray) -> tuple[float | None, list[float]]:
     if hp_panel_open(frame):
         boxes = _read_boxes(frame, tuple(_OCR_CFG["hp_top_band"]), _ALLOWLIST["default"], scale=2)
         return pick_hp(boxes)[0], []
-    boxes = _read_boxes(frame, tuple(_OCR_CFG["hp_strip"]), _ALLOWLIST["default"], scale=2)
-    own, others = pick_hp(boxes, rows=True)
+    banked = hp_from_bank(frame)        # by picture; the whole-strip OCR only when the own number isn't known
+    if banked is not None:
+        own, others = banked
+    else:
+        boxes = _read_boxes(frame, tuple(_OCR_CFG["hp_strip"]), _ALLOWLIST["default"], scale=2)
+        own, others = pick_hp(boxes, rows=True)
     return (own[2] if own else None), [v for _, v in sorted(fill_hp_rows(frame, own, others))]
 
 
@@ -297,6 +301,55 @@ def read_hp(frame: np.ndarray) -> tuple[float | None, list[float]]:
 # row is taller and pushes the rows below it down by OWN_ROW_EXTRA. Measured on the 14 full-frame VODs.
 HP_ROW0, HP_ROW_PITCH, OWN_ROW_EXTRA = 193, 80, 10
 HP_ROW_BOX = (1820, -6, 44, 26)      # one row's number: x, y offset from the row, w, h
+HP_OWN_BOX = (1779, 0, 44, 24)       # the own row's big number (centred in its arrow box; his ring starts at 1824)
+HP_ROW_BANK_BOX = (1822, -3, 36, 20)  # another row's number for the text bank: the number only (HP_ROW_BOX
+                                      # takes in the portrait's edge, whose bright pixels spoil the masks)
+
+
+def hp_row_y(i: int, own_i: int) -> int:
+    """Top of player-list row i (0-7) when the own row is own_i."""
+    return HP_ROW0 + HP_ROW_PITCH * i + (OWN_ROW_EXTRA if i > own_i else 0)
+
+
+def hp_from_bank(frame: np.ndarray):
+    """
+    The player list read from the text bank (src/vision/text_bank.py): the own row is the one row
+    whose big-number box the bank knows (exactly one), then each other row's number. Returns
+    ((h, y, own value), [(y, value), ...]) in pick_hp's row format, or None (the own number not
+    known: OCR reads the list). Rows the bank doesn't know are left out (fill_hp_rows reads them);
+    a list out of HP order (rows sliding at a re-sort) is None.
+    """
+    bank = text_bank()
+    if bank is None or "hp_own" not in bank.fields or "hp_row" not in bank.fields:
+        return None
+    gray = cv2.cvtColor(crop_region(frame, tuple(_OCR_CFG["hp_strip"])), cv2.COLOR_BGR2GRAY)
+    sx, sy = _OCR_CFG["hp_strip"][:2]
+
+    def cut(box, y):
+        x, dy, w, h = box
+        return gray[y + dy - sy:y + dy - sy + h, x - sx:x - sx + w]
+
+    found = []
+    for i in range(8):
+        v = bank.lookup("hp_own", cut(HP_OWN_BOX, HP_ROW0 + HP_ROW_PITCH * i))
+        if v:
+            found.append((i, float(v)))
+    if len(found) != 1:
+        return None
+    own_i, own_v = found[0]
+    own_y = HP_ROW0 + HP_ROW_PITCH * own_i + HP_OWN_BOX[1]
+    others = []
+    for i in range(8):
+        if i == own_i:
+            continue
+        y = hp_row_y(i, own_i)
+        v = bank.lookup("hp_row", cut(HP_ROW_BANK_BOX, y))
+        if v:
+            others.append((y, float(v)))
+    listed = sorted(others + [(own_y, own_v)])
+    if any(a[1] < b[1] for a, b in zip(listed, listed[1:])):
+        return None
+    return (HP_OWN_BOX[3], own_y, own_v), others
 
 
 def fill_hp_rows(frame: np.ndarray, own, others: list[tuple[int, float]]) -> list[tuple[int, float]]:
