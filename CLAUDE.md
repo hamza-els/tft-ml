@@ -1,5 +1,9 @@
 # TFT ML project
 
+## Current priority (Hamza, 2026-12-04): a highly accurate action reader
+
+A new TFT set has started, so the champion reader will be retrained for it anyway (not improved further on Set 18), and there won't be enough new-set games to train on for about a week. Until then the goal is a really accurate action reader (`src/state/actions.py`, `derive_actions.py`), developed on the 11 Set 18 full-frame VODs. **Keep those frames** (step 6 is on hold: they are the action reader's test bed). The plan below is paused at 5c(4); remind him of it when the action work is done or the new-set data arrives.
+
 ## Plan before the next batch (Hamza, 2026-11-23) — keep to this order, and remind him when work drifts off it
 
 1. **Fix the unit reader.** Retrain with the new labels, find the weak champions (held-out check per champion), label them. On 2026-11-23: bench 97.5%, board 92.5% first guess; Rammus and Lillia got ~200 labels each that day, then retrained on 6,990 crops (saved model 2026-11-23): 95.2% / 98.6% top 3 on held-out game_02 (1,113 crops; Rammus 78/83, Lillia 65/68); weakest Lux 8/12, `_unknown` 16/24, Ezreal 15/19, Big Furry Friend 1/3, Taric 5/7, Murkwolf 6/8. Hamza then labelled Lux / Ezreal / Taric / Murkwolf and Camille-vs-Elise queues (queues: unlabelled crops with the champion in the model's top 3) and it was retrained again (8,146 crops, saved): 96.3% / 99.1% top 3 on held-out game_02 (1,281 crops); Camille 27/27, Elise 39/41, Lux 34/34, Ezreal 61/62, Taric 53/55, Murkwolf 41/41, Rammus 79/83, Lillia 64/68; weakest `_unknown` 14/25 and Big Furry Friend 1/3. Lux stays one label for all 9 forms (Hamza: the model can learn the looks; the form's trait is then not counted). **Units are not re-read after each retrain** (Hamza, 2026-11-23): one re-read of the 14 full-frame VODs (`read_units.py`, it also stores the frame model's `combat_p`) after steps 1, 2 and 4, before step 6.
