@@ -17,7 +17,9 @@ Recomputed per row (the frames must still be on disk):
 
 Everything else read by OCR (gold, level, shop, ...) is left as it is.
 With --augments-only just the two augment bars are read again (after a
-change to src/vision/augments.py).
+change to src/vision/augments.py). With --planning-only just the planning flag is
+checked again, on rows where it is False (after a change to arena.is_planning that only
+frees frames, e.g. the nameplate rule of 2026-12-05); then `read_units.py --missing`.
 """
 
 import sys
@@ -42,6 +44,8 @@ def main():
     parser.add_argument("--reread-hp", action="store_true",
                         help="Re-read HP where it is missing or a panel covers the player list")
     parser.add_argument("--augments-only", action="store_true", help="Only read the augment bars again")
+    parser.add_argument("--planning-only", action="store_true",
+                        help="Only check the planning flag again, on rows where it is False")
     args = parser.parse_args()
 
     augments, items = AugmentReader(), ItemColumnReader()
@@ -49,11 +53,25 @@ def main():
         from src.vision.ocr_pipeline import hp_panel_open, read_hp
     vod_dir = Path(args.frames).expanduser()
 
-    for states in sorted(Path(args.states).glob("game_*.jsonl")):
+    for states in sorted(Path(args.states).glob("game_??.jsonl")):
         if states.name.endswith(".clean.jsonl"):
             continue
         rows = [json.loads(line) for line in states.read_text(encoding="utf-8").splitlines() if line]
         missing = reread = 0
+        if args.planning_only:
+            freed = 0
+            for row in rows:
+                if not row.get("in_game") or row.get("planning"):
+                    continue
+                frame = cv2.imread(str(vod_dir / states.stem / f"frame_{row['frame']:06d}.jpg"))
+                if frame is None:
+                    missing += 1
+                elif is_planning(frame):
+                    row["planning"] = True
+                    freed += 1
+            states.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+            print(f"  {states.name}: {freed} rows now planning, {missing} frames missing", flush=True)
+            continue
         for row in tqdm(rows, desc=states.stem, unit="row", dynamic_ncols=True,
                         smoothing=0, mininterval=1.0):
             if not row.get("in_game"):

@@ -34,8 +34,7 @@ def main():
     parser.add_argument("--states", required=True, help="Folder of game_XX.jsonl files")
     args = parser.parse_args()
 
-    files = sorted(p for p in Path(args.states).glob("game_*.jsonl")
-                   if not p.name.endswith(".clean.jsonl"))
+    files = sorted(Path(args.states).glob("game_??.jsonl"))       # not .clean / .actions
     if not files:
         sys.exit(f"No game_*.jsonl files in {args.states}")
 

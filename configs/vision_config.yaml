@@ -305,6 +305,11 @@ arena:
   # half; real bars and effects stay under ~2,000): from this many on, only bar-shaped green counts
   # (blobs <= 8 px tall, >= 15 wide). Not used below it: crowded bars in a fight merge into blobs.
   grass_green_pixels: 3000
+  # The Little Legend's nameplate bar (a solid green block ~98x13 under its name) is not an enemy bar:
+  # green blobs this wide and tall, at least this solid, are left out of the far-half count.
+  nameplate_w: [85, 115]
+  nameplate_h: [9, 15]
+  nameplate_fill: 0.8
   combat_veto: 0.3                     # frame classifier's combat probability at or above which a "planning" frame is a fight,
                                        # unless the units/team-size counter was read (arena.combat_vetoed)
   # Round timer bar under the stage bar: drains as the clock runs down and

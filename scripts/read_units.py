@@ -21,6 +21,8 @@ and so do fights on someone else's board (the player's own bench is still at the
 when he is the visitor), marked `bench_away: true`; cleaning uses those only where they
 agree with his own bench (a fight he is only watching shows someone else's).
 --bench-only redoes just the bench readings of frames without units_raw (no board re-read).
+--missing reads only own-board planning frames that have no units_raw yet (frames freed by a
+change to the planning rules); every other row is left as it is.
 
 These are single-frame readings. scripts/clean_states.py turns them into the
 cleaned `board` / `bench` of every frame (noise smoothed out over time,
@@ -79,7 +81,8 @@ def _frame_clf():
 
 
 def process_game(states_path: str, vod_dir_path: str, light: bool, progress: bool = True,
-                 bench_pass: bool = False, fit_only: bool = False, refit_bench: bool = False) -> str:
+                 bench_pass: bool = False, fit_only: bool = False, refit_bench: bool = False,
+                 only_missing: bool = False) -> str:
     """Read (or with light, refresh) the units of one game's state file; returns a summary line."""
     states, vod_dir = Path(states_path), Path(vod_dir_path)
     reader = _reader() if not fit_only else None
@@ -154,6 +157,8 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
         states.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
         return f"  {states.name}: bench only on {benched} frames ({missing} missing)"
     for row in bar:
+        if only_missing and (row.get("units_raw") is not None or row["frame"] not in wanted):
+            continue
         row.pop("units_raw", None)
         row.pop("board_counter", None)
         row.pop("bench_raw", None)
@@ -204,6 +209,22 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
         row["units_raw"] = reader.read(frame)
         row["board_counter"] = counter
         read += 1
+    # frames that failed on the picture (far-half bars, banner, veto) between a planning frame
+    # and a later sure one of their round are planning after all (arena._lift_bracketed_vetoes):
+    # only known once the later frame's counter is read, so read them now
+    plans_now = planning_rows(in_game)
+    lifted = {r["frame"] for r, home, plan in zip(in_game, homes, plans_now)
+              if home and plan and r.get("units_raw") is None}
+    for row in rows:
+        if row["frame"] not in lifted:
+            continue
+        frame = cv2.imread(str(vod_dir / states.stem / f"frame_{row['frame']:06d}.jpg"))
+        if frame is None:
+            continue
+        row.pop("bench_raw", None)
+        row.pop("bench_away", None)
+        row["units_raw"] = reader.read(frame)
+        read += 1
     states.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     return f"  {states.name}: {len(rows)} rows, units read on {read}, bench only on {benched}, {missing} frames missing"
 
@@ -221,21 +242,23 @@ def main():
                         help="Only fit each game's bench geometry (game_XX.bench.json), no reading")
     parser.add_argument("--refit-bench", action="store_true",
                         help="Measure each game's bench geometry again instead of reusing game_XX.bench.json")
+    parser.add_argument("--missing", action="store_true",
+                        help="Only read own-board planning frames that have no units_raw yet")
     parser.add_argument("--jobs", type=int, default=1,
                         help="Games read in parallel, one worker process each (models load per worker)")
     args = parser.parse_args()
 
     vod_dir = str(Path(args.frames).expanduser())
-    games = [str(p) for p in sorted(Path(args.states).glob("game_*.jsonl")) if not p.name.endswith(".clean.jsonl")]
+    games = [str(p) for p in sorted(Path(args.states).glob("game_??.jsonl"))]
     if args.jobs <= 1:
         for g in games:
             print(process_game(g, vod_dir, args.light, bench_pass=args.bench_only, fit_only=args.fit_only,
-                               refit_bench=args.refit_bench))
+                               refit_bench=args.refit_bench, only_missing=args.missing))
         return
     # Whole games per worker: each file is read and written by one process only.
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
         futures = [pool.submit(process_game, g, vod_dir, args.light, False, args.bench_only, args.fit_only,
-                               args.refit_bench) for g in games]
+                               args.refit_bench, args.missing) for g in games]
         for f in futures:
             print(f.result(), flush=True)
 

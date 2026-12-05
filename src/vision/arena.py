@@ -133,7 +133,7 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
     cfg = cfg or vision_cfg["arena"]
     refill = float(cfg["timer_refill"])
     empty = float(cfg["timer_empty"])
-    out = []
+    out, vetoes = [], []
     current_round, last_fill, in_combat = None, None, False
     for row in rows:
         key = (row.get("stage"), row.get("round_num"))
@@ -162,9 +162,48 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
         counted = isinstance(counter, (list, tuple)) and len(counter) > 1 and counter[1] is not None
         flag = bool(row.get("planning")) or (pve_round(*key) and (pve_candidates or counted))
         out.append(flag and not in_combat and not ending and None not in key and not vetoed)
+        # failed only on the frame itself (far-half bars, banner, veto), not on the timer
+        vetoes.append(not out[-1] and not in_combat and not ending and None not in key)
+    _lift_bracketed_vetoes(rows, out, vetoes)
     if not landing:
         return out
     return [p and not land for p, land in zip(out, landing_rows(rows, out, cfg))]
+
+
+def _sure_planning(row: dict, planning: bool) -> bool:
+    """A planning frame showing the "units / team size" counter, drawn only in planning."""
+    counter = row.get("board_counter")
+    return planning and isinstance(counter, (list, tuple)) and len(counter) > 1 and counter[1] is not None
+
+
+def _lift_bracketed_vetoes(rows: list[dict], out: list[bool], vetoes: list[bool]) -> None:
+    """
+    A frame that failed only on the picture (the far-half bar rule, the "Combat" banner or the
+    frame model's veto; not on the timer) between a planning frame and a later sure planning
+    frame (counter read) of
+    the same round is planning: a round is planning, then the fight, never planning again, and
+    the later sure frame being planning means the timer did not refill in between (the earlier
+    one guards against the previous fight's last frames carrying the new round's number; it
+    needn't show the counter: Cu-Mg0jpCSs/game_01 6239 read 4 units, no team size). Hamza's round review
+    (2026-12-05, Cu-Mg0jpCSs/game_01 2-3, frames 6243-6255): the frame model said combat
+    (0.81-0.999) while his Little Legend stood high on the board, its nameplate over the
+    counter, between counter-read planning frames 6239 and 6256 with the timer running down;
+    and 6259, a buy's sparkle lighting the opponent's green bench pads in the far half.
+    In place.
+    """
+    planned = set()                                   # rounds with a planning frame seen so far
+    pending = []
+    for i, row in enumerate(rows):
+        key = (row.get("stage"), row.get("round_num"))
+        if _sure_planning(row, out[i]):
+            for j in pending:
+                if (rows[j].get("stage"), rows[j].get("round_num")) == key:
+                    out[j] = True
+            pending = []
+        elif vetoes[i] and key in planned:
+            pending.append(i)
+        if out[i]:
+            planned.add(key)
 
 
 def landing_rows(rows: list[dict], planning: list[bool], cfg: dict | None = None) -> list[bool]:
@@ -255,16 +294,28 @@ def far_half_bar_pixels(crop: np.ndarray, cfg: dict | None = None) -> tuple[int,
     arena.grass_green_pixels (a grass arena: TRYn_hEfx7Y had planning on 24% of frames and units
     read on 4.4%, other VODs 28-46%), only green in bar-shaped blobs counts. On 150 frames each
     of 5 normal games 0-4 changed; on TRYn's 41-53% changed, all checked by eye planning.
+    The Little Legend's nameplate bar is never counted (Hamza's round review, 2026-12-05:
+    Cu-Mg0jpCSs/game_01 2-3, frames 6243-6255 lost as planning while his Little Legend stood
+    high on the board, its nameplate's 98x13 solid green block in the far half): a green blob of
+    its shape (arena.nameplate_w / nameplate_h, >= nameplate_fill solid). Unit bars are 3-6 px
+    tall and at most ~68 wide, each with its star badge (not green) on the left.
     """
     cfg = cfg or vision_cfg["arena"]
     green, red = health_bar_pixels(crop)
+    if not green:
+        return green, red
+    px = crop.astype(np.int16)
+    mask = ((px[..., 1] > 150) & (px[..., 2] < 120) & (px[..., 0] < 120)).astype(np.uint8)
+    _, _, st, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    st = st[1:]
+    w, h, area = st[:, cv2.CC_STAT_WIDTH], st[:, cv2.CC_STAT_HEIGHT], st[:, cv2.CC_STAT_AREA]
+    (wlo, whi), (hlo, hhi) = cfg.get("nameplate_w", (85, 115)), cfg.get("nameplate_h", (9, 15))
+    plate = ((w >= wlo) & (w <= whi) & (h >= hlo) & (h <= hhi)
+             & (area >= float(cfg.get("nameplate_fill", 0.8)) * w * h))
     if green >= int(cfg.get("grass_green_pixels", 10 ** 9)):
-        px = crop.astype(np.int16)
-        mask = ((px[..., 1] > 150) & (px[..., 2] < 120) & (px[..., 0] < 120)).astype(np.uint8)
-        _, _, st, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
-        keep = (st[1:, cv2.CC_STAT_HEIGHT] <= 8) & (st[1:, cv2.CC_STAT_WIDTH] >= 15)
-        green = int(st[1:, cv2.CC_STAT_AREA][keep].sum())
-    return green, red
+        keep = (h <= 8) & (w >= 15)
+        return int(area[keep & ~plate].sum()), red
+    return green - int(area[plate].sum()), red
 
 
 def is_planning(frame: np.ndarray, cfg: dict | None = None, pve: bool = False) -> bool:
