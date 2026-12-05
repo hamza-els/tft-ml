@@ -133,13 +133,18 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
     cfg = cfg or vision_cfg["arena"]
     refill = float(cfg["timer_refill"])
     empty = float(cfg["timer_empty"])
-    out, vetoes = [], []
-    current_round, last_fill, in_combat = None, None, False
-    for row in rows:
+    out, vetoes, stretches = [], [], []
+    current_round, last_fill, in_combat, stretch = None, None, False, 0
+    noise = _timer_noise(rows, refill, empty)
+    for row, noisy in zip(rows, noise):
         key = (row.get("stage"), row.get("round_num"))
         fill = row.get("timer_fill")
+        # a new round, or the stage unread: the timer is followed afresh. (Following rounds on the
+        # filtered stage sequence instead, across unread stages, was tried 2026-12-05: it caught a
+        # few fights whose stage went unread for a moment (Lg5Nucgkfqo/game_04 4-1) but lost
+        # planning in ~15 rounds to timer noise, most around augment choices.)
         if key != current_round:
-            current_round, last_fill, in_combat = key, None, False
+            current_round, last_fill, in_combat, stretch = key, None, False, stretch + 1
         # An empty timer is the instant planning ends: units are already
         # turning to face the enemy.
         ending = fill is not None and fill <= empty
@@ -150,7 +155,7 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
         # is lost (86 of 254 x-2 rounds had no planning frame). A real combat
         # start still shows: the timer drains gradually, so the jump from its
         # last visible value (e.g. 0.10 -> 0.52) is a refill.
-        if fill is not None and not ending:
+        if fill is not None and not ending and not noisy:
             if last_fill is not None and fill - last_fill >= refill:
                 in_combat = True
             last_fill = fill
@@ -162,48 +167,78 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
         counted = isinstance(counter, (list, tuple)) and len(counter) > 1 and counter[1] is not None
         flag = bool(row.get("planning")) or (pve_round(*key) and (pve_candidates or counted))
         out.append(flag and not in_combat and not ending and None not in key and not vetoed)
-        # failed only on the frame itself (far-half bars, banner, veto), not on the timer
-        vetoes.append(not out[-1] and not in_combat and not ending and None not in key)
-    _lift_bracketed_vetoes(rows, out, vetoes)
+        # failed only on the frame itself (far-half bars, banner, veto, or the timer hidden at
+        # zero), not on a timer refill
+        vetoes.append(not out[-1] and not in_combat and None not in key)
+        stretches.append(stretch)
+    _lift_bracketed(rows, stretches, out, vetoes)
     if not landing:
         return out
     return [p and not land for p, land in zip(out, landing_rows(rows, out, cfg))]
+
+
+def _timer_noise(rows: list[dict], refill: float, empty: float) -> list[bool]:
+    """
+    True on a timer reading that dips by a refill below the readings either side of it (same
+    round), so that the next one would look like a refill. Seen while an augment choice covers
+    the HUD: eUOJYk4MKaY/game_01 2-1 1.0, 0.48, 0.846, planning throughout (counter 3/3). The
+    reading after must still be below the one before (the timer kept draining across the dip);
+    at a fight start it is above (last planning 0.5, 0.1, then the fight's 0.52). On the
+    11 full-frame VODs (2026-12-05) ~950 planning frames freed, most checked by eye planning
+    (counter shown, units dragged). Not in stage 1, where kept frames are 5 s apart and planning
+    is short: a real last reading (ev6dfSvJuJ8/game_00 1-2: 0.699, 0.09, 0.699 = the fight)
+    looks the same. Not on a frame showing the counter (drawn in planning only). A jump up
+    followed by a low reading is not noise either: the fight's first countdown drains in a few
+    seconds (ev6dfSvJuJ8/game_00 3-5: "Combat" at 0.846, 0.053 four seconds later).
+    """
+    read = [i for i, r in enumerate(rows) if r.get("timer_fill") is not None and r["timer_fill"] > empty]
+    key = lambda i: (rows[i].get("stage"), rows[i].get("round_num"))
+    out = [False] * len(rows)
+    for a, i, b in zip(read, read[1:], read[2:]):
+        if key(a) == key(i) == key(b) and (rows[i].get("stage") or 0) >= 2 and not _sure_planning(rows[i], True):
+            before, fill, after = (rows[k]["timer_fill"] for k in (a, i, b))
+            out[i] = before - fill >= refill and after - fill >= refill and after < before
+    return out
+
+
+def _lift_bracketed(rows: list[dict], stretches: list[int], out: list[bool], vetoes: list[bool]) -> None:
+    """
+    A frame that failed only on the picture (the far-half bar rule, the "Combat" banner, the
+    frame model's veto) or on a timer read at zero, not on a timer refill, between two planning
+    frames of one stretch of the same round (stage read throughout, `stretches`) is planning: a
+    round is planning, then the fight, never planning again, and a later planning frame of the
+    round means the timer did not refill in between. (Across an unread stage the timer is
+    followed afresh, so a fight's frames after it could pass as planning: Lg5Nucgkfqo/game_04
+    4-1, frames 20190-20214. Across one, only a later planning frame showing the counter (drawn
+    in planning only) lifts: augment choices hide the stage at 2-1, 3-2 and 4-2.)
+    Hamza's round review (2026-12-05, Cu-Mg0jpCSs/game_01 2-3, frames 6243-6259: his Little
+    Legend's nameplate over the counter, the frame model saying combat; a buy's sparkle on the
+    far bench pads). On the 11 full-frame VODs (2026-12-05) 273 such runs were one or two frames
+    inside planning, every one of 16 looked at planning by eye: units dragged (hex grid shown),
+    the sell panel, augment cards (the timer hidden: read 0), emotes and spell effects. Until
+    then the later frame also had to show the counter, which it did for 38 of 298 runs.
+    In place.
+    """
+    key = lambda i: (rows[i].get("stage"), rows[i].get("round_num"))
+    planned, planned_rounds = set(), set()           # stretches / rounds with a planning frame so far
+    pending = []
+    for i, stretch in enumerate(stretches):
+        if out[i]:
+            sure = _sure_planning(rows[i], True)
+            for j, after_planning in pending:
+                if (after_planning and stretches[j] == stretch) or (sure and key(j) == key(i)):
+                    out[j] = True
+            pending = []
+            planned.add(stretch)
+            planned_rounds.add(key(i))
+        elif vetoes[i] and (stretch in planned or key(i) in planned_rounds):
+            pending.append((i, stretch in planned))
 
 
 def _sure_planning(row: dict, planning: bool) -> bool:
     """A planning frame showing the "units / team size" counter, drawn only in planning."""
     counter = row.get("board_counter")
     return planning and isinstance(counter, (list, tuple)) and len(counter) > 1 and counter[1] is not None
-
-
-def _lift_bracketed_vetoes(rows: list[dict], out: list[bool], vetoes: list[bool]) -> None:
-    """
-    A frame that failed only on the picture (the far-half bar rule, the "Combat" banner or the
-    frame model's veto; not on the timer) between a planning frame and a later sure planning
-    frame (counter read) of
-    the same round is planning: a round is planning, then the fight, never planning again, and
-    the later sure frame being planning means the timer did not refill in between (the earlier
-    one guards against the previous fight's last frames carrying the new round's number; it
-    needn't show the counter: Cu-Mg0jpCSs/game_01 6239 read 4 units, no team size). Hamza's round review
-    (2026-12-05, Cu-Mg0jpCSs/game_01 2-3, frames 6243-6255): the frame model said combat
-    (0.81-0.999) while his Little Legend stood high on the board, its nameplate over the
-    counter, between counter-read planning frames 6239 and 6256 with the timer running down;
-    and 6259, a buy's sparkle lighting the opponent's green bench pads in the far half.
-    In place.
-    """
-    planned = set()                                   # rounds with a planning frame seen so far
-    pending = []
-    for i, row in enumerate(rows):
-        key = (row.get("stage"), row.get("round_num"))
-        if _sure_planning(row, out[i]):
-            for j in pending:
-                if (rows[j].get("stage"), rows[j].get("round_num")) == key:
-                    out[j] = True
-            pending = []
-        elif vetoes[i] and key in planned:
-            pending.append(i)
-        if out[i]:
-            planned.add(key)
 
 
 def landing_rows(rows: list[dict], planning: list[bool], cfg: dict | None = None) -> list[bool]:

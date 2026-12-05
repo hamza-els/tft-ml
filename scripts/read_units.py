@@ -209,9 +209,9 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
         row["units_raw"] = reader.read(frame)
         row["board_counter"] = counter
         read += 1
-    # frames that failed on the picture (far-half bars, banner, veto) between a planning frame
-    # and a later sure one of their round are planning after all (arena._lift_bracketed_vetoes):
-    # only known once the later frame's counter is read, so read them now
+    # frames that failed on the picture (far-half bars, banner, veto) between two planning frames
+    # of their round are planning after all (arena._lift_bracketed); the frame model's veto and
+    # the counter are only known once read above, so frames freed by them are read now
     plans_now = planning_rows(in_game)
     lifted = {r["frame"] for r, home, plan in zip(in_game, homes, plans_now)
               if home and plan and r.get("units_raw") is None}

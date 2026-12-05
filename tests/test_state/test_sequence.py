@@ -166,10 +166,11 @@ def test_planning_ends_at_first_timer_refill_in_a_round():
              0.8, 0.4, 0.1]                    # round 3-2: planning again
     for i, (row, fill) in enumerate(zip(rows, fills)):
         row.update(timer_fill=fill, planning=True, frame=10 * i)    # 5 s apart: past the landing instant
-    rows[7]["planning"] = False               # health bars on the far side: not planning
+    rows[7]["planning"] = False               # health bars on the far side, but between two planning
+    # frames of its round with no refill: planning (arena._lift_bracketed, 2026-12-05)
     # (each round's first planning frame: units landing, test_round_starts_with_units_landing)
     assert _col(clean_game(rows), "planning") == [False, True, True, False, False, False,
-                                                  False, False, True]
+                                                  False, True, True]
 
 
 def test_round_starts_with_units_landing():
@@ -189,8 +190,9 @@ def test_hidden_timer_at_round_start_is_not_a_refill():
     fills = [0.0, 0.85, 0.0, 0.77, 0.5, 0.1, 0.01, 0.52]
     for i, (row, fill) in enumerate(zip(rows, fills)):
         row.update(timer_fill=fill, planning=True, frame=10 * i)
-    # the first planning frame (index 1) is the units landing; 3-5 stay planning
-    assert _col(clean_game(rows), "planning") == [False, False, False, True, True, True, False, False]
+    # the first planning frame (index 1) is the units landing; 2 (timer hidden, between planning
+    # frames) and 3-5 are planning
+    assert _col(clean_game(rows), "planning") == [False, False, True, True, True, True, False, False]
 
 
 # ── own_span: his own game only ───────────────────────────────────────────────
