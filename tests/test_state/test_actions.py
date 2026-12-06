@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from src.state.actions import derive_actions, diff_units, sell_value, steady_gold  # noqa: E402
+from src.state.actions import _xp_gain, derive_actions, diff_units, sell_value, steady_gold  # noqa: E402
 from src.state.game_data import load_game_data  # noqa: E402
 
 GAME = load_game_data()
@@ -161,3 +161,46 @@ def test_special_shop_card_bought():
     actions, _ = derive_actions(rows, GAME)
     assert [(a["kind"], a["cost"], a["slot"]) for a in actions] == [("buy_special", 2, 4)]
     assert actions[0]["confirmed"] and actions[0]["frame"] == 12
+
+
+# --- helpers (test-coverage pass, 2026-12-05) ---------------------------------------------------
+
+NEED = {3: 6, 4: 10, 5: 20}      # XP needed per level, as read off the XP bar
+
+
+def test_xp_gain_same_level():
+    # same level: XP gained is the difference of the two readings
+    assert _xp_gain({"level": 4, "xp_current": 2}, {"level": 4, "xp_current": 6}, NEED) == 4
+
+
+def test_xp_gain_across_levels():
+    # level 4 (2/10) -> level 6 (3/..): 8 to finish level 4, all 20 of level 5, 3 into level 6
+    assert _xp_gain({"level": 4, "xp_current": 2}, {"level": 6, "xp_current": 3}, NEED) == 31
+
+
+def test_xp_gain_unknown_cases():
+    # level 10 has no XP bar: nothing to gain
+    assert _xp_gain({"level": 10, "xp_current": None}, {"level": 10, "xp_current": None}, NEED) == 0
+    # the level never goes down: a lower reading is a misread
+    assert _xp_gain({"level": 5, "xp_current": 1}, {"level": 4, "xp_current": 1}, NEED) is None
+    # more than 3 levels between two readings is a misread too
+    assert _xp_gain({"level": 3, "xp_current": 0}, {"level": 7, "xp_current": 0}, NEED) is None
+    # XP unread on one side
+    assert _xp_gain({"level": 4, "xp_current": None}, {"level": 4, "xp_current": 6}, NEED) is None
+
+
+def test_steady_gold_distrusts_hidden_shop_and_huge_values():
+    # gold read beside the hidden shop bar, or above 300 (digits from beside the number), is not trusted
+    hidden = _row(12, 20, SHOP_A)
+    hidden["shop_visible"] = False
+    assert steady_gold([_row(10, 20, SHOP_A), _row(11, 400, SHOP_A), hidden]) == [20, None, None]
+
+
+def test_sell_value_of_two_and_three_star_units():
+    # a 2-star 2-cost sells for 5 (two 2-costs' worth of copies, minus 1); a 3-star 3-cost for 26
+    assert sell_value(2, 2) == 5 and sell_value(3, 3) == 26
+    rows = [_row(10, 5, SHOP_A, bench=[("Shen", 2, 0)]), _row(11, 5, SHOP_A, bench=[("Shen", 2, 0)]),
+            _row(12, 10, SHOP_A), _row(13, 10, SHOP_A)]
+    actions, _ = derive_actions(rows, GAME)
+    assert _kinds(actions) == [("sell", "Shen")]
+    assert actions[0]["confirmed"] and actions[0]["star"] == 2 and actions[0]["value"] == 5
