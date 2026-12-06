@@ -269,16 +269,17 @@ def test_unit_that_came_free_is_a_gain():
 
 
 def test_buy_seen_in_the_shop_is_never_made_free():
-    # ZXj0GIXDaV0/game_03 7409: a card seen bought (Karma, slot 1, gold 10 -> 9) while he scouts; a sale
-    # unseen brings the gold back to 10. Making Karma free would close the gold, but its card was paid for.
+    # ZXj0GIXDaV0/game_03 7409: Karma's card seen bought (slot 1, gold 10 -> 9) while the bench readings
+    # flicker (no settled set: no gold checkpoint there); a sale unseen brings the gold back to 10.
+    # Over the stretch the gold is flat, so "Karma came free" would close it, but its card was paid for.
     bought = [SHOP_A[0], None] + SHOP_A[2:]
-    away = dict(home_board=False)
     rows = [_row(10, 10, SHOP_A), _row(11, 10, SHOP_A),
-            {**_row(12, 9, bought), **away}, {**_row(13, 10, bought), **away}, {**_row(14, 10, bought), **away},
-            _row(15, 10, bought, bench=[("Karma", 1, 0)]), _row(16, 10, bought, bench=[("Karma", 1, 0)])]
+            _row(12, 9, bought, bench=[("Karma", 1, 0)]), _row(13, 10, bought, bench=[("Karma", 1, 1)]),
+            _row(14, 10, bought, bench=[("Karma", 1, 0)]), _row(15, 10, bought, bench=[("Karma", 1, 0)])]
     actions, _ = derive_actions(rows, GAME)
     karma = [a for a in actions if a.get("name") == "Karma"]
     assert [(a["kind"], a.get("slot")) for a in karma] == [("buy", 1)]
+    assert [(a["kind"], a.get("gold")) for a in actions if a["kind"] == "income"] == [("income", 1)]
 
 
 def test_unit_gone_without_gold_is_vanished():
@@ -328,6 +329,18 @@ def test_same_price_change_with_the_card_unseen_stays_sell_and_buy():
     actions, _ = derive_actions(rows, GAME)
     assert _kinds(actions) == [("sell", "Azir"), ("buy", "Diana")]
     assert all(a["confirmed"] for a in actions)
+
+
+def test_different_price_change_with_gold_moving_stays_sell_and_buy():
+    # Azir (3g) -> Karma (1g) at slot 0, gold 10 -> 12: the trade explains the gold. Even with Karma's
+    # card still shown, calling it a reread would leave 2 gold unexplained in a "confirmed" stretch.
+    rows = [_row(10, 10, SHOP_A, bench=[("Azir", 1, 0)]), _row(11, 10, SHOP_A, bench=[("Azir", 1, 0)]),
+            _row(12, 12, SHOP_A, bench=[("Karma", 1, 0)]), _row(13, 12, SHOP_A, bench=[("Karma", 1, 0)])]
+    actions, _ = derive_actions(rows, GAME)
+    assert _kinds(actions) == [("sell", "Azir"), ("buy", "Karma")]
+    assert all(a["confirmed"] for a in actions)
+
+
 
 def test_two_units_trading_places_are_swaps():
     before = dict(board=[("Azir", 1, (3, 3)), ("Karma", 1, (3, 4))])
