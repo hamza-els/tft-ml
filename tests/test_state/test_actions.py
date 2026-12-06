@@ -204,3 +204,54 @@ def test_sell_value_of_two_and_three_star_units():
     actions, _ = derive_actions(rows, GAME)
     assert _kinds(actions) == [("sell", "Shen")]
     assert actions[0]["confirmed"] and actions[0]["star"] == 2 and actions[0]["value"] == 5
+
+
+# --- gold check outcomes -------------------------------------------------------------------------
+
+def test_three_rerolls_between_two_readings():
+    # fast rolling: three rerolls (6 gold) pass between two readings, only one new shop seen
+    rows = [_row(10, 20, SHOP_A), _row(11, 20, SHOP_A), _row(12, 14, SHOP_B), _row(13, 14, SHOP_B)]
+    actions, _ = derive_actions(rows, GAME)
+    assert _kinds(actions) == [("reroll", None)] * 3
+    assert all(a["confirmed"] for a in actions)
+    assert sum(1 for a in actions if a.get("burst")) >= 2
+
+
+def test_rerolls_capped_per_shop_change_seen():
+    # 8 gold gone with one new shop seen: four rerolls is more than one shop change allows (3)
+    rows = [_row(10, 20, SHOP_A), _row(11, 20, SHOP_A), _row(12, 12, SHOP_B), _row(13, 12, SHOP_B)]
+    actions, stats = derive_actions(rows, GAME)
+    assert not [a for a in actions if a["kind"] == "reroll"]
+    assert stats["stretch_unexplained"] == 1
+
+
+def test_gold_down_two_with_same_shop_is_no_reroll():
+    # every reroll shows a new shop: 2 gold gone with the same cards is not a reroll
+    rows = [_row(10, 20, SHOP_A), _row(11, 20, SHOP_A), _row(12, 18, SHOP_A), _row(13, 18, SHOP_A)]
+    actions, stats = derive_actions(rows, GAME)
+    assert not [a for a in actions if a["kind"] == "reroll"]
+    assert stats["stretch_unexplained"] == 1
+
+
+def test_free_reroll_when_shop_turns_over_without_gold():
+    # a new shop and no gold spent: a free reroll (augments, items, traits)
+    rows = [_row(10, 20, SHOP_A), _row(11, 20, SHOP_A), _row(12, 20, SHOP_B), _row(13, 20, SHOP_B)]
+    actions, _ = derive_actions(rows, GAME)
+    assert _kinds(actions) == [("reroll", None)]
+    assert actions[0]["free"] and actions[0]["check"] == "free_reroll"
+
+
+def test_income_within_a_round():
+    # gold up with nothing bought, sold or rerolled: income (round-win gold, orbs, augments)
+    rows = [_row(10, 10, SHOP_A), _row(11, 10, SHOP_A), _row(12, 13, SHOP_A), _row(13, 13, SHOP_A)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a.get("gold")) for a in actions] == [("income", 3)]
+    assert actions[0]["confirmed"]
+
+
+def test_new_shop_with_gold_up_is_not_income():
+    # gold up while the shop turned over: something of his happened (a sale unseen, a free reroll),
+    # so the rise is not taken as income
+    rows = [_row(10, 10, SHOP_A), _row(11, 10, SHOP_A), _row(12, 13, SHOP_B), _row(13, 13, SHOP_B)]
+    actions, _ = derive_actions(rows, GAME)
+    assert not [a for a in actions if a["kind"] == "income"]
