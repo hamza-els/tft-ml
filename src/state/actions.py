@@ -587,14 +587,31 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
         events_by_stretch[None] = loose
 
     # one champion turning into another at the same spot, with no gold to show a sale and a
-    # purchase, is a reading change (Lg5Nucgkfqo/game_04 18154: bench slot 6 Leona -> Rakan)
+    # purchase, is a reading change (Lg5Nucgkfqo/game_04 18154: bench slot 6 Leona -> Rakan).
+    # Also when the two cost the same, so a sale and a buy close the gold: if the shop shows the same
+    # cards before and after, the "bought" champion's card among them, nothing was bought (test-coverage
+    # pass, 2026-12-05; knB6dE8Rbgg/game_08 44549: Lux -> Draven at 0 gold, Draven's card still there).
+    # The card must be in view: an unread slot and an empty one both read None (vzUwGQ4GxFQ/game_03 18621:
+    # the cursor hid Ahri's card, then Ahri bought with Soraka's gold)
+    def no_card_bought(y: dict) -> bool:
+        if y.get("slot") is not None or "_srow" not in y:
+            return False
+        before, after = shops[y["_srow"]], shops[y["_row"]]
+        return before is not None and before == after and y["name"] in before
+
     for ev in events_by_stretch.values():
-        gone = [e for e in ev if e["kind"] == "vanished" or (e["kind"] == "sell" and not e.get("confirmed"))]
-        new_ = [e for e in ev if e["kind"] == "gain" or (e["kind"] == "buy" and not e.get("confirmed"))]
+        gone = [e for e in ev if e["kind"] in ("vanished", "sell")]
+        new_ = [e for e in ev if e["kind"] in ("gain", "buy")]
         for x in gone:
             y = next((y for y in new_ if y.get("to") == x.get("from") and y["frame"] == x["frame"]
-                      and y["kind"] != "reread"), None)
+                      and y["kind"] != "reread"
+                      and ((x["kind"] == "vanished" or not x.get("confirmed"))
+                           and (y["kind"] == "gain" or not y.get("confirmed"))
+                           or (x["kind"] == "sell" and y["kind"] == "buy" and x.get("value") is not None
+                               and x.get("value") == y.get("cost") and no_card_bought(y)))), None)
             if y is not None:
+                if x["kind"] == "sell" and x.get("confirmed"):
+                    stats["reread_shop_unchanged"] += 1
                 for e in (x, y):
                     e["kind"], e["confirmed"] = "reread", False
                     e.pop("value", None), e.pop("cost", None)

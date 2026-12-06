@@ -255,3 +255,112 @@ def test_new_shop_with_gold_up_is_not_income():
     rows = [_row(10, 10, SHOP_A), _row(11, 10, SHOP_A), _row(12, 13, SHOP_B), _row(13, 13, SHOP_B)]
     actions, _ = derive_actions(rows, GAME)
     assert not [a for a in actions if a["kind"] == "income"]
+
+
+# --- fixes and unit-set rules --------------------------------------------------------------------
+
+def test_unit_that_came_free_is_a_gain():
+    # Azir shows up with no card of it in the shop and no gold spent: it came free (loot, augment)
+    rows = [_row(10, 10, SHOP_A), _row(11, 10, SHOP_A),
+            _row(12, 10, SHOP_A, bench=[("Azir", 1, 0)]), _row(13, 10, SHOP_A, bench=[("Azir", 1, 0)])]
+    actions, _ = derive_actions(rows, GAME)
+    assert _kinds(actions) == [("gain", "Azir")]
+    assert actions[0]["check"] == "confirmed_fixed"
+
+
+def test_buy_seen_in_the_shop_is_never_made_free():
+    # ZXj0GIXDaV0/game_03 7409: a card seen bought (Karma, slot 1, gold 10 -> 9) while he scouts; a sale
+    # unseen brings the gold back to 10. Making Karma free would close the gold, but its card was paid for.
+    bought = [SHOP_A[0], None] + SHOP_A[2:]
+    away = dict(home_board=False)
+    rows = [_row(10, 10, SHOP_A), _row(11, 10, SHOP_A),
+            {**_row(12, 9, bought), **away}, {**_row(13, 10, bought), **away}, {**_row(14, 10, bought), **away},
+            _row(15, 10, bought, bench=[("Karma", 1, 0)]), _row(16, 10, bought, bench=[("Karma", 1, 0)])]
+    actions, _ = derive_actions(rows, GAME)
+    karma = [a for a in actions if a.get("name") == "Karma"]
+    assert [(a["kind"], a.get("slot")) for a in karma] == [("buy", 1)]
+
+
+def test_unit_gone_without_gold_is_vanished():
+    # Azir no longer read, no gold back: not sold (misread, hidden)
+    rows = [_row(10, 10, SHOP_A, bench=[("Azir", 1, 0)]), _row(11, 10, SHOP_A, bench=[("Azir", 1, 0)]),
+            _row(12, 10, SHOP_A), _row(13, 10, SHOP_A)]
+    actions, _ = derive_actions(rows, GAME)
+    assert _kinds(actions) == [("vanished", "Azir")]
+
+
+def test_champion_change_at_one_spot_without_gold_is_reread():
+    # Lg5Nucgkfqo/game_04 18154: bench slot 0 reads Leona, then Rakan; no gold moves: a reading change
+    rows = [_row(10, 10, SHOP_A, bench=[("Leona", 1, 0)]), _row(11, 10, SHOP_A, bench=[("Leona", 1, 0)]),
+            _row(12, 10, SHOP_A, bench=[("Rakan", 1, 0)]), _row(13, 10, SHOP_A, bench=[("Rakan", 1, 0)])]
+    actions, _ = derive_actions(rows, GAME)
+    assert sorted(_kinds(actions)) == [("reread", "Leona"), ("reread", "Rakan")]
+    assert not any(a["confirmed"] for a in actions)
+
+
+
+def test_champion_change_of_another_price_without_gold_is_reread():
+    # same, Leona (1g) -> Azir (3g): only "Azir free + Leona not sold" closes the gold: a reading change
+    rows = [_row(10, 10, SHOP_A, bench=[("Leona", 1, 0)]), _row(11, 10, SHOP_A, bench=[("Leona", 1, 0)]),
+            _row(12, 10, SHOP_A, bench=[("Azir", 1, 0)]), _row(13, 10, SHOP_A, bench=[("Azir", 1, 0)])]
+    actions, _ = derive_actions(rows, GAME)
+    assert sorted(_kinds(actions)) == [("reread", "Azir"), ("reread", "Leona")]
+    assert not any(a["confirmed"] for a in actions)
+
+def test_champion_change_with_gold_is_sell_and_buy():
+    # slot 0 Azir -> Karma, Karma's card empties, gold 10 -> 12 (Azir +3, Karma -1): a real sale and buy
+    bought = [SHOP_A[0], None] + SHOP_A[2:]
+    rows = [_row(10, 10, SHOP_A, bench=[("Azir", 1, 0)]), _row(11, 10, SHOP_A, bench=[("Azir", 1, 0)]),
+            _row(12, 12, bought, bench=[("Karma", 1, 0)]), _row(13, 12, bought, bench=[("Karma", 1, 0)])]
+    actions, _ = derive_actions(rows, GAME)
+    assert _kinds(actions) == [("sell", "Azir"), ("buy", "Karma")]
+    assert all(a["confirmed"] for a in actions)
+
+
+
+def test_same_price_change_with_the_card_unseen_stays_sell_and_buy():
+    # vzUwGQ4GxFQ/game_03 18619 -> 18621: Soraka -> Ahri (same price), gold unchanged; the cursor hid
+    # Ahri's card, then the slot was empty: an unread slot and an empty one both read None, so the
+    # shop only looks unchanged. A same-price change is a reread only when the card stays in view.
+    shop = ["Yorick", None, "Rakan", "Akali", "Kobuko"]
+    rows = [_row(10, 10, shop, bench=[("Azir", 1, 0)]), _row(11, 10, shop, bench=[("Azir", 1, 0)]),
+            _row(12, 10, shop, bench=[("Diana", 1, 0)]), _row(13, 10, shop, bench=[("Diana", 1, 0)])]
+    actions, _ = derive_actions(rows, GAME)
+    assert _kinds(actions) == [("sell", "Azir"), ("buy", "Diana")]
+    assert all(a["confirmed"] for a in actions)
+
+def test_two_units_trading_places_are_swaps():
+    before = dict(board=[("Azir", 1, (3, 3)), ("Karma", 1, (3, 4))])
+    after = dict(board=[("Azir", 1, (3, 4)), ("Karma", 1, (3, 3))])
+    rows = [_row(10, 10, SHOP_A, **before), _row(11, 10, SHOP_A, **before),
+            _row(12, 10, SHOP_A, **after), _row(13, 10, SHOP_A, **after)]
+    actions, _ = derive_actions(rows, GAME)
+    assert sorted(_kinds(actions)) == [("move_board", "Azir"), ("move_board", "Karma")]
+    assert all(a.get("swap") for a in actions)
+
+
+def test_temporary_unknown_and_trait_units_make_no_actions():
+    # a temporary unit (Hireling: no slot, not bought), an unreadable unit and a trait unit (Lifebloom)
+    # coming and going are not his actions
+    def with_units(frame):
+        r = _row(frame, 10, SHOP_A, board=[("_unknown", 1, (3, 1)), ("Lifebloom", 1, (3, 2))])
+        r["board"].append({"name": "Camille", "star": 3, "hex": [3, 3], "temporary": True})
+        return r
+    rows = [_row(10, 10, SHOP_A), _row(11, 10, SHOP_A), with_units(12), with_units(13),
+            _row(14, 10, SHOP_A), _row(15, 10, SHOP_A)]
+    actions, _ = derive_actions(rows, GAME)
+    assert actions == []
+
+
+def test_three_two_stars_become_a_three_star():
+    # two 2-star Yoricks and two 1-stars on the bench, a third 1-star bought: 9 copies = a 3-star
+    before = dict(bench=[("Yorick", 2, 0), ("Yorick", 2, 1), ("Yorick", 1, 2), ("Yorick", 1, 3)])
+    after = dict(bench=[("Yorick", 3, 0)])
+    bought = [None] + SHOP_A[1:]
+    rows = [_row(10, 10, SHOP_A, **before), _row(11, 10, SHOP_A, **before),
+            _row(12, 9, bought, **after), _row(13, 9, bought, **after)]
+    actions, _ = derive_actions(rows, GAME)
+    kinds = _kinds(actions)
+    assert ("buy", "Yorick") in kinds and ("sell", "Yorick") not in kinds
+    assert [a["star"] for a in actions if a["kind"] == "star_up"] == [3]
+    assert all(a["confirmed"] for a in actions if a["kind"] == "buy")
