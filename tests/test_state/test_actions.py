@@ -364,3 +364,56 @@ def test_three_two_stars_become_a_three_star():
     assert ("buy", "Yorick") in kinds and ("sell", "Yorick") not in kinds
     assert [a["star"] for a in actions if a["kind"] == "star_up"] == [3]
     assert all(a["confirmed"] for a in actions if a["kind"] == "buy")
+
+
+# --- round boundaries, XP level-ups, special cards -----------------------------------------------
+
+def test_between_rounds_unit_without_shop_card_is_a_gain():
+    # a unit that appears across a round change with no card bought: mostly free (augment rounds,
+    # carousels, PvE orbs), so a gain
+    rows = [_row(10, 10, SHOP_A), _row(11, 10, SHOP_A),
+            _row(12, 15, SHOP_B, bench=[("Azir", 1, 0)], round_num=4),
+            _row(13, 15, SHOP_B, bench=[("Azir", 1, 0)], round_num=4)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a["name"], a.get("source")) for a in actions] == [("gain", "Azir", "between_rounds")]
+
+
+def test_between_rounds_unit_with_shop_card_is_a_buy():
+    # same, but the shop showed Karma's card bought (slot 1 empties, gold 10 -> 9): a buy with its slot
+    bought = [SHOP_A[0], None] + SHOP_A[2:]
+    rows = [_row(10, 10, SHOP_A), _row(11, 10, SHOP_A),
+            _row(12, 9, bought, bench=[("Karma", 1, 0)], round_num=4),
+            _row(13, 9, bought, bench=[("Karma", 1, 0)], round_num=4)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a["name"], a.get("slot")) for a in actions] == [("buy", "Karma", 1)]
+
+
+def test_xp_buy_that_levels_up():
+    # level 4 at 8/10 + 4 XP = level 5 at 2/20: one XP buy (4 gold), the level reached kept
+    rows = [_row(10, 20, SHOP_A, level=4, xp=8, need=10), _row(11, 20, SHOP_A, level=4, xp=8, need=10),
+            _row(12, 16, SHOP_A, level=5, xp=2, need=20), _row(13, 16, SHOP_A, level=5, xp=2, need=20)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a.get("level")) for a in actions] == [("buy_xp", 5)]
+    assert actions[0]["confirmed"]
+
+
+def test_special_card_that_gives_xp():
+    # Set 18's Bronze Spoon (3 gold, 4 XP): slot 5 reads empty, gold 10 -> 7 with XP +4, then the slot
+    # refills with a champion. The 4 XP came with the card: no XP was bought.
+    shop = ["Karma", "Rakan", "Akali", "Kobuko", None]
+    refilled = shop[:4] + ["Varus"]
+    rows = [_row(10, 10, shop), _row(11, 10, shop), _row(12, 7, shop, xp=4), _row(13, 7, shop, xp=4),
+            _row(14, 7, refilled, xp=4), _row(15, 7, refilled, xp=4)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a.get("cost"), a.get("xp")) for a in actions] == [("buy_special", 3, 4)]
+    assert actions[0]["confirmed"]
+
+
+def test_gold_drop_over_four_is_not_a_special_card():
+    # as test_special_shop_card_bought, but gold 9 -> 3: special cards cost at most 4, so 6 gold gone
+    # is something else
+    shop = ["Karma", "Rakan", "Akali", "Kobuko", None]
+    rows = [_row(10, 9, shop), _row(11, 9, shop), _row(12, 3, shop), _row(13, 3, shop),
+            _row(14, 3, shop[:4] + ["Varus"]), _row(15, 3, shop[:4] + ["Varus"])]
+    actions, _ = derive_actions(rows, GAME)
+    assert not [a for a in actions if a["kind"] == "buy_special"]
