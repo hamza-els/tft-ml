@@ -35,7 +35,7 @@ from src.utils.config import vision_cfg
 from src.vision.unit_bar import (Bar, UnitItemReader, bench_bar, board_bar, expected_left, green_bars_at,
                                  is_unit_bar, prefetch_star_scores,
                                  star_level, star_scores)
-from src.vision.unit_classifier import BENCH_OBJECTS, UnitClassifier
+from src.vision.unit_classifier import BENCH_OBJECTS, SLOT_WEIGHTS, UnitClassifier
 
 NONE = "_none"
 COVERED = "_covered"      # label: the crop is hidden behind a tooltip
@@ -44,9 +44,16 @@ UNKNOWN = "_unknown"          # label: a unit, but which one can't be told
 
 
 class UnitReader:
+    """
+    Two models (Hamza, 2026-12-23): `classifier` reads the units found by their health bar, `slot_classifier`
+    every bench slot, bar or not (read_slots; trained with bar-less bench crops, a little worse on units with
+    a bar). None when its file isn't there: the bench is then read by the bars alone.
+    """
+
     def __init__(self, classifier: UnitClassifier | None = None):
         self.board, self.bench = BoardHexes(), BenchSlots()
         self.classifier = classifier or UnitClassifier()
+        self.slot_classifier = UnitClassifier(SLOT_WEIGHTS) if SLOT_WEIGHTS.exists() else None
         self.items = UnitItemReader()
         self.counter = BoardCounter()
 
@@ -79,8 +86,8 @@ class UnitReader:
         windows = [self.bench.window(i) for i in range(self.bench.slots)]
         hidden = [panel_in_crop(c) or bool(boxes) and covered_share(boxes, (x + dx, y, w, h)) >= share
                   for c, (x, y, w, h) in zip(crops, windows)]
-        probs = self.classifier.probabilities(crops)
-        return [None if hid else [self.classifier.classes[int(np.argmax(p))], round(float(np.max(p)), 3)]
+        probs = self.slot_classifier.probabilities(crops)
+        return [None if hid else [self.slot_classifier.classes[int(np.argmax(p))], round(float(np.max(p)), 3)]
                 for hid, p in zip(hidden, probs)]
 
     def read(self, frame: np.ndarray, bench_only: bool = False) -> list[dict]:

@@ -22,7 +22,15 @@ when he is the visitor), marked `bench_away: true`; cleaning uses those only whe
 agree with his own bench (a fight he is only watching shows someone else's).
 --bench-only redoes just the bench readings of frames without units_raw (no board re-read).
 --missing reads only own-board planning frames that have no units_raw yet (frames freed by a
-change to the planning rules); every other row is left as it is.
+change to the planning rules); the other rows keep their units.
+
+Every row with a unit reading then also gets the bench read by slot, health bar or not (the
+game hides most bench bars mid-fight), by its own model (assets/bench_slot_classifier.pt;
+train_unit_classifier.py --auto-bench; without the file this step is skipped):
+
+    bench_slots: [["Ashe", 0.98], ["_none", 1.0], null, ...]   one per slot, null = under a tooltip
+
+--slots-only does just that.
 
 These are single-frame readings. scripts/clean_states.py turns them into the
 cleaned `board` / `bench` of every frame (noise smoothed out over time,
@@ -124,7 +132,7 @@ def read_slots_pass(rows: list[dict], load, reader) -> int:
         for q in sorted({round(i * (len(run) - 1) / (AWAY_PICKS - 1)) for i in range(AWAY_PICKS)}):
             frame = load(run[q]["frame"])
             if frame is not None:
-                dx, share = align_slots([frame], known, reader.bench, reader.classifier)
+                dx, share = align_slots([frame], known, reader.bench, reader.slot_classifier)
                 if share >= SLOT_AGREE:
                     anchors.append((share, q, dx))
         # best first; the others for the looks of the arena it doesn't cover (the "Combat" banner darkens it)
@@ -184,6 +192,8 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
         return cv2.imread(str(vod_dir / states.stem / f"frame_{f:06d}.jpg"))
 
     if slots_only:
+        if reader.slot_classifier is None:
+            return f"  {states.name}: no bench-slot model (assets/bench_slot_classifier.pt), nothing read"
         n = read_slots_pass(rows, load, reader)
         states.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
         return f"  {states.name}: bench read by slot on {n} frames"
@@ -299,8 +309,11 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
         if row.get("board_counter") is None:       # not read above on a frame that failed the far-half rule
             row["board_counter"] = reader.read_counter(frame)
         read += 1
+    # the whole game, also after --missing: an away fight is lined up with the bench read before it
+    slots = read_slots_pass(rows, load, reader) if reader.slot_classifier is not None else 0
     states.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
-    return f"  {states.name}: {len(rows)} rows, units read on {read}, bench only on {benched}, {missing} frames missing"
+    return (f"  {states.name}: {len(rows)} rows, units read on {read}, bench only on {benched}, "
+            f"bench by slot on {slots}, {missing} frames missing")
 
 
 def main():

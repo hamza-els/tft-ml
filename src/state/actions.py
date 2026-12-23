@@ -47,6 +47,10 @@ How:
     unconfirmed; ones that can't be closed are "unexplained".
  3. The state frame of an action is the last row before its result showed
     (the input the model gets); frame is the first row showing it.
+ 4. What the gold alone can't settle is settled by other evidence where there is some ("linked"): a unit's own
+    price coming in as it leaves, the sell panel's and the cards' printed prices, the round income by the
+    game's rules (src/state/economy.py), the carousel round (x-4), champions the shop never offered.
+    proven() is the strict count: no assumed income, no sale without a name.
 """
 
 from collections import Counter, defaultdict
