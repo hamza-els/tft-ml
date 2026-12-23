@@ -113,3 +113,69 @@ def test_a_single_dipping_timer_reading_is_not_a_refill():
     counted = [_row(0.699), _row(0.09, counter=[2, 2]), _row(0.699), _row(0.579)]
     assert planning_rows(counted, CFG, landing=False) == [True, True, False, False]
     assert planning_rows([_row(f) for f in (0.10, 0.846, 0.053, 0.03)], CFG, landing=False) == [True, False, False, False]
+
+
+def _timed(sec, fill, stage=3, rnd=3, planning=True, combat_p=None):
+    return {"stage": stage, "round_num": rnd, "timer_fill": fill, "planning": planning, "combat_p": combat_p,
+            "board_counter": None, "frame": int(sec * 2), "time_sec": sec}
+
+
+def _round_before():
+    """The end of the round before (3-2, mid-fight), so that 3-3 starts with its label changing."""
+    return [_timed(90, 0.4, rnd=2), _timed(92, 0.9, rnd=2), _timed(98, 0.6, rnd=2)]
+
+
+def test_round_start_to_the_fight_is_planning_whatever_the_picture_says():
+    """vzUwGQ4GxFQ/game_02 4-3 (11289-11438): his own tall front row reached into the far half, so
+    every planning frame failed the far-half rule and the round had none. A round starts with
+    planning, and the timer refilling is the fight: everything before it is planning."""
+    rows = _round_before() + [_timed(100, 0.95, planning=False), _timed(110, 0.6, planning=False),
+                              _timed(120, 0.2, planning=False), _timed(125, 0.95, planning=False),
+                              _timed(130, 0.8, planning=False)]
+    assert planning_rows(rows, CFG, landing=False)[3:] == [True, True, True, False, False]
+
+
+def test_round_without_a_refill_is_not_lifted():
+    """No refill seen: it can't be told where the fight starts, so the picture's word stands."""
+    rows = _round_before() + [_timed(100, 0.95, planning=False), _timed(110, 0.6, planning=False)]
+    assert planning_rows(rows, CFG, landing=False)[3:] == [False, False]
+
+
+def test_empty_timer_right_before_the_fight_stays_out():
+    """Timer at zero right before the refill: units are already turning to the enemy."""
+    rows = _round_before() + [_timed(100, 0.9, planning=False), _timed(105, 0.0, planning=False),
+                              _timed(110, 0.5, planning=False), _timed(125, 0.0, planning=False),
+                              _timed(126, 0.95, planning=False)]
+    assert planning_rows(rows, CFG, landing=False)[3:] == [True, True, True, False, False]
+
+
+def test_refill_right_after_the_round_starts_is_the_planning_timer():
+    """Cu-Mg0jpCSs/game_02 2-1 (10405): a short countdown runs out just after the round's label
+    changes, then the planning timer starts (0.25 -> 0.98): not the fight; the next refill is."""
+    rows = _round_before() + [_timed(100, 0.27), _timed(101, 0.25), _timed(103, 0.98), _timed(115, 0.5),
+                              _timed(130, 0.1), _timed(132, 0.95)]
+    assert planning_rows(rows, CFG, landing=False)[3:] == [True, True, True, True, True, False]
+
+
+def test_early_refill_counts_as_the_fight_when_the_round_start_was_not_seen():
+    """The label appearing after unread frames, or coming back after a misread, may be mid-round."""
+    tail = [_timed(100, 0.3), _timed(103, 0.95), _timed(110, 0.7)]
+    unread = _round_before() + [_timed(99, 0.5, stage=None, rnd=None)] + tail
+    assert planning_rows(unread, CFG, landing=False)[4:] == [True, False, False]
+    back = [_timed(80, 0.9), _timed(98, 0.5, rnd=2)] + tail            # 3-3, misread 3-2, 3-3 again
+    assert planning_rows(back, CFG, landing=False)[2:] == [True, False, False]
+
+
+def test_carousel_round_is_never_lifted():
+    """x-4 is the carousel: no planning to find."""
+    rows = [_timed(98, 0.6)] + [_timed(100, 0.9, rnd=4, planning=False), _timed(120, 0.2, rnd=4, planning=False),
+                                _timed(125, 0.95, rnd=4, planning=False)]
+    assert planning_rows(rows, CFG, landing=False)[1:] == [False, False, False]
+
+
+def test_nearly_empty_timer_before_the_fight_is_not_lifted():
+    """knB6dE8Rbgg/game_04 21464 (Hamza's wrong-frame label): the timer still read 0.041 on the
+    fight's first frame, the frame model said combat. The last moments are left to the picture."""
+    rows = _round_before() + [_timed(100, 0.9), _timed(125, 0.12, planning=False), _timed(128, 0.041, combat_p=1.0),
+                              _timed(131, 0.8, planning=False)]
+    assert planning_rows(rows, CFG, landing=False)[3:] == [True, True, False, False]

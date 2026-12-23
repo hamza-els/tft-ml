@@ -180,13 +180,14 @@ SPECIAL_MAX_COST = 4             # a special card costs at most this (found: 1-3
 SPECIAL_LOOK = 12                # frames (6 s) back from the slot's refill to its gold drop
 
 
-def special_cards(rows: list[dict], shops: list, gold: list, need: dict) -> list[dict]:
+def special_cards(rows: list[dict], shops: list, gold: list, need: dict, bought_rows: tuple = ()) -> list[dict]:
     """
     Non-champion shop cards bought (Set 18's Wisps; Hamza 2026-12-04: a generic rule, not read by
     name, since the next set has none). The shop reader knows only champion names, so such a card
     reads as an empty slot; bought, gold drops and the slot refills with a champion while the other
     cards stay (ZXj0GIXDaV0/game_08 40216: Petrified Dummy 2g, gold 4 -> 2, then Caitlyn). The gold
-    drop is the last steady-gold fall within SPECIAL_LOOK frames before the refill, with the other
+    drop is the last steady-gold fall within SPECIAL_LOOK frames before the refill at which no champion
+    was bought (bought_rows: rows of events.purchases), with the other
     cards and XP unchanged across it (not a champion buy, a reroll or an XP buy); XP rising by
     exactly 4 with a drop other than 4 is a card that gives XP (Bronze Spoon).
     [{"row", "slot", "cost", "xp"}]
@@ -200,7 +201,10 @@ def special_cards(rows: list[dict], shops: list, gold: list, need: dict) -> list
                 continue
             f1 = rows[i1]["frame"]
             back = [j for j in range(i1, -1, -1) if f1 - rows[j]["frame"] <= SPECIAL_LOOK and gold[j] is not None]
-            drop = next(((j, jp) for j, jp in zip(back, back[1:]) if gold[jp] > gold[j]), None)
+            # drops going back from the refill; one at which a champion was bought is that champion's
+            # (SZZrxLQq_gI/game_01 7845: a 2g Wisp, then Alune for 5g just as the slot refilled)
+            drop = next(((j, jp) for j, jp in zip(back, back[1:]) if gold[jp] > gold[j]
+                         and not any(jp < q <= j for q in bought_rows)), None)
             if drop is None or drop[0] in used:
                 continue
             j, jp = drop
@@ -238,10 +242,15 @@ def _round(r: dict):
 
 
 def _rerolled(a: list | None, b: list | None) -> bool | None:
-    """True when shop b is a new shop (2+ cards changed into other cards), None if either is unread."""
+    """
+    True when shop b is a new shop, None if either is unread: 2+ cards changed into other cards, or
+    one did and 3+ cards are new counting the empty slots that filled (kLX5YxRApcc/game_01 10172:
+    three cards bought, then a reroll). Filled slots alone are not enough: a covered shop coming back.
+    """
     if a is None or b is None:
         return None
-    return sum(1 for x, y in zip(a, b) if x and y and x != y) >= 2
+    changed = sum(1 for x, y in zip(a, b) if x and y and x != y)
+    return changed >= 2 or (changed == 1 and sum(1 for x, y in zip(a, b) if y and x != y) >= 3)
 
 
 def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[list[dict], dict]:
@@ -319,6 +328,19 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
                 stats["odd_star_up"] += 1
             for u in sold:
                 ev.append({"kind": "sell", "name": name, "star": u[1], "from": list(u[2])})
+        # a 2+ star unit turning into another of the same star at one spot, all its copies new at once
+        # and no card of it in the shop in between: read as another champion, before any gold is
+        # counted (4U1ElMhf6m8/game_04 20767: Kennen in another look read as Varus at 0.2-0.5: a sale and
+        # three buys). A star-up made of standing copies, or with its card in the shop, stays.
+        cards = {nm for i in range(a[1], b[0] + 1) for nm in (_shop(rows[i]) or []) if nm}
+        for st in [e for e in ev if e["kind"] == "star_up" and not e["from"] and e["name"] not in cards]:
+            copies = [e for e in ev if e["kind"] == "buy" and e["name"] == st["name"]]
+            x = next((e for e in ev if e["kind"] == "sell" and e["from"] == st["to"] and e["star"] == st["star"]), None)
+            if x is not None and all(e.get("into") == st["to"] for e in copies):
+                x["kind"] = st["kind"] = "reread"
+                gone_ids = {id(e) for e in copies}
+                ev = [e for e in ev if id(e) not in gone_ids]
+                stats["reread_star"] += 1
         for e in ev:
             e["state_frame"], e["frame"] = rows[a[1]]["frame"], rows[b[0]]["frame"]
             e["_row"], e["_srow"] = b[0], a[1]
@@ -385,7 +407,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
     need = _xp_table(rows)
     shops = [_shop(r) for r in rows]
     gold = steady_gold(rows)
-    specials = special_cards(rows, shops, gold, need)
+    specials = special_cards(rows, shops, gold, need, tuple(p["row"] for p in shop_buys))
     stats["buy_special_found"] += len(specials)
     # gold is checked on every frame with gold; on planning frames only where the units are
     # settled (elsewhere the unit set is taken as the last settled one: units are not read there)
@@ -411,6 +433,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
         seen = [i for i in range(a, b + 1) if shops[i] is not None]
         turns = sum(_rerolled(shops[i], shops[j]) for i, j in zip(seen, seen[1:]))
         shop_new = turns > 0
+        rolled_away = {nm for i, j in zip(seen, seen[1:]) if _rerolled(shops[i], shops[j]) for nm in shops[i] if nm}
         shop_known = len(seen) >= 2 and seen[0] == a and seen[-1] == b
         buys = [e for e in ev if e["kind"] == "buy"]
         sells = [e for e in ev if e["kind"] == "sell" and not e.get("_late")]
@@ -448,8 +471,10 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
                     continue
                 # a unit whose card the shop showed bought was paid for (ZXj0GIXDaV0/game_03 7409: Vi
                 # from slot 2 while gold rose 6, a sale unseen): never made free to close the gold
-                for gains in combinations([e for e in buys if not e.get("unit_unseen") and e.get("slot") is None],
-                                          k_gain):
+                # nor one whose card stood in the shop a reroll replaced (QLRxiF-_y_4/game_01 8989: Murkwolf
+                # bought and rerolled between two readings: the reroll was the free one)
+                for gains in combinations([e for e in buys if not e.get("unit_unseen") and e.get("slot") is None
+                                           and e.get("name") not in rolled_away], k_gain):
                     for drops in combinations(sells, k_drop):
                         g, d = {id(e) for e in gains}, {id(e) for e in drops}
                         resid = (dg - sum(v for k, v in val.items() if k not in d)
@@ -463,6 +488,26 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
                         return {"status": "confirmed" if not fixes else "confirmed_fixed", "ev": ev + extra,
                                 "g": g, "d": d, "R": R, "X": X, "cost": cost, "val": val}
         if fixes_max:
+            # units whose card was in no shop shown around their appearance were not bought, however
+            # many (back in view after a tooltip, a landing...; 4U1ElMhf6m8/game_04 20260: Zyra bought,
+            # seven others "bought" with 32 gold of invented income)
+            def unsold(e: dict) -> bool:
+                if e["kind"] != "buy" or e.get("unit_unseen") or e.get("slot") is not None:
+                    return False
+                around = [shops[i] for i in range(min(a, e.get("_srow", a)), max(b, e["_row"]) + 1) if shops[i]]
+                return bool(around) and not any(e["name"] in sh for sh in around)
+            never = {id(e) for e in buys if unsold(e)}
+            if never:
+                resid = dg - sum(val.values()) + sum(v for k, v in cost.items() if k not in never) + XP_COST * X
+                R = -resid // REROLL_COST
+                out = {"ev": ev + extra, "g": never, "d": set(), "X": X, "cost": cost, "val": val}
+                if (resid <= 0 and resid % REROLL_COST == 0 and R <= max_r and not (shop_known and (R > 0) != shop_new)
+                        and R <= MAX_ROLLS_PER_TURN * turns):
+                    return {"status": "confirmed_fixed", "R": R, **out}
+                if resid > 0 and not (shop_known and shop_new):
+                    return {"status": "income", "R": 0, "income": resid, **out}
+                if resid == 0 and shop_known and shop_new:
+                    return {"status": "free_reroll", "R": 0, "free": True, **out}
             # gold that came from no action of his: round-win gold, orbs, augments, traits
             resid = dg - sum(val.values()) + sum(cost.values()) + XP_COST * X
             if resid > 0 and not (shop_known and shop_new):
@@ -519,7 +564,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
         if "R" in found:
             g, d, R, X = found["g"], found["d"], found["R"], found["X"]
             for e in ev:
-                if e.get("_late"):
+                if e.get("_late") or e["kind"] == "reread":
                     continue
                 if id(e) in g:
                     e["kind"] = "gain"

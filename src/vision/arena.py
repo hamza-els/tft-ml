@@ -133,8 +133,9 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
     cfg = cfg or vision_cfg["arena"]
     refill = float(cfg["timer_refill"])
     empty = float(cfg["timer_empty"])
-    out, vetoes, stretches = [], [], []
+    out, vetoes, stretches, fights = [], [], [], []
     current_round, last_fill, in_combat, stretch = None, None, False, 0
+    started, seen_rounds, whole = None, set(), set()  # the round's start (s); stretches seen from their start
     noise = _timer_noise(rows, refill, empty)
     for row, noisy in zip(rows, noise):
         key = (row.get("stage"), row.get("round_num"))
@@ -144,7 +145,11 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
         # few fights whose stage went unread for a moment (Lg5Nucgkfqo/game_04 4-1) but lost
         # planning in ~15 rounds to timer noise, most around augment choices.)
         if key != current_round:
+            started = _row_sec(row) if _next_round(current_round, key) and key not in seen_rounds else None
             current_round, last_fill, in_combat, stretch = key, None, False, stretch + 1
+            seen_rounds.add(key)
+            if started is not None:
+                whole.add(stretch)
         # An empty timer is the instant planning ends: units are already
         # turning to face the enemy.
         ending = fill is not None and fill <= empty
@@ -157,7 +162,10 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
         # last visible value (e.g. 0.10 -> 0.52) is a refill.
         if fill is not None and not ending and not noisy:
             if last_fill is not None and fill - last_fill >= refill:
-                in_combat = True
+                # just after the round changed, a short countdown runs out and the planning timer
+                # starts: not the fight (see _lift_from_round_start)
+                if started is None or _row_sec(row) - started >= MIN_PLANNING_S:
+                    in_combat = True
             last_fill = fill
         # the frame classifier's veto (src/vision/frame_classifier.py, stored by read_units.py):
         # a fight that passed the rules for an instant
@@ -171,10 +179,59 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
         # zero), not on a timer refill
         vetoes.append(not out[-1] and not in_combat and None not in key)
         stretches.append(stretch)
+        fights.append(in_combat)
+    _lift_from_round_start(rows, stretches, whole, fights, out, vetoes, empty)
     _lift_bracketed(rows, stretches, out, vetoes)
     if not landing:
         return out
     return [p and not land for p, land in zip(out, landing_rows(rows, out, cfg))]
+
+
+# A fight never starts this soon after its round does: on the 11 full-frame VODs (2026-12-22) the
+# timer's first refill comes 14 s+ after the label changes in 1,862 of 2,035 rounds; the earlier
+# ones are the countdown before planning running out (Cu-Mg0jpCSs/game_02 2-1: 0.25 -> 0.98).
+MIN_PLANNING_S = 12.0
+# At or below this fill (~2.5 s left) before the refill, a frame is left to the picture: the fight's
+# first frames can still read 0.04-0.05 (6 of Hamza's 19 wrong-frame labels, e.g. knB6dE8Rbgg/game_04 21464).
+LAST_PLANNING_FILL = 0.08
+
+
+def _row_sec(row: dict) -> float | None:
+    return row.get("time_sec", row["frame"] / 2 if "frame" in row else None)
+
+
+def _next_round(a: tuple | None, b: tuple) -> bool:
+    """b is the round right after a, both read, from stage 2 on, and not a carousel (x-4: no planning)."""
+    if a is None or None in a or None in b or b[0] < 2 or b[1] == 4:
+        return False
+    return (b[0] == a[0] and b[1] == a[1] + 1) or (b[0] == a[0] + 1 and b[1] == 1)
+
+
+def _lift_from_round_start(rows: list[dict], stretches: list[int], whole: set, fights: list[bool],
+                           out: list[bool], vetoes: list[bool], empty: float) -> None:
+    """
+    A round is planning, then the fight, and the timer refills in between: in a round seen from
+    its start (`whole`: its label came right after the round before's) and whose refill was seen,
+    every frame before the refill is planning, whatever the picture says. The far-half rule fails
+    on his own late boards, whose tall front-row units (Big Furry Friend) reach into the far half,
+    for the whole round, so _lift_bracketed had no planning frame to start from: on the 11
+    full-frame VODs (2026-12-22) 210 of 1,918 rounds (carousels aside) had no planning frame, 800
+    of his actions in the ones lost to the picture (vzUwGQ4GxFQ/game_02 4-3, Lg5Nucgkfqo/game_07
+    4-7). Not the frames with the timer (nearly) run out right before the refill
+    (LAST_PLANNING_FILL): units are turning to fight. In place.
+    """
+    by_stretch: dict[int, list[int]] = {}
+    for i, stretch in enumerate(stretches):
+        if stretch in whole:
+            by_stretch.setdefault(stretch, []).append(i)
+    for idx in by_stretch.values():
+        before = [i for i in idx if not fights[i]]
+        if len(before) == len(idx):
+            continue                                       # no refill seen
+        running = [i for i in before if (rows[i].get("timer_fill") or 0) > max(empty, LAST_PLANNING_FILL)]
+        for i in before:
+            if running and i <= running[-1] and vetoes[i]:
+                out[i] = True
 
 
 def _timer_noise(rows: list[dict], refill: float, empty: float) -> list[bool]:

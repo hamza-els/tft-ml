@@ -224,6 +224,8 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
         row.pop("bench_raw", None)
         row.pop("bench_away", None)
         row["units_raw"] = reader.read(frame)
+        if row.get("board_counter") is None:       # not read above on a frame that failed the far-half rule
+            row["board_counter"] = reader.read_counter(frame)
         read += 1
     states.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     return f"  {states.name}: {len(rows)} rows, units read on {read}, bench only on {benched}, {missing} frames missing"

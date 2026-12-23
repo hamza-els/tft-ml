@@ -430,3 +430,83 @@ def test_gold_drop_over_four_is_not_a_special_card():
             _row(14, 3, shop[:4] + ["Varus"]), _row(15, 3, shop[:4] + ["Varus"])]
     actions, _ = derive_actions(rows, GAME)
     assert not [a for a in actions if a["kind"] == "buy_special"]
+
+
+# --- found looking at the unexplained gold (2026-12-22) ------------------------------------------
+
+def test_reroll_after_most_of_the_shop_was_bought():
+    # kLX5YxRApcc/game_01 10172: three cards bought, then a reroll: only one card is seen turning into
+    # another (Warwick -> Caitlyn, slot 5 now a Wisp), the empty slots fill up: a new shop all the same
+    left = [SHOP_A[0], None, None, None, SHOP_A[4]]
+    new = SHOP_B[:4] + [None]
+    rows = [_row(10, 3, left), _row(11, 3, left), _row(12, 1, new), _row(13, 1, new)]
+    actions, _ = derive_actions(rows, GAME)
+    assert _kinds(actions) == [("reroll", None)]
+    assert actions[0]["confirmed"] and not actions[0].get("free")
+
+
+def test_cards_hidden_for_a_moment_are_no_reroll():
+    # kLX5YxRApcc/game_00 5523: something covers most of the shop, then the same cards are back
+    hidden = [None, None, SHOP_A[2], None, None]
+    rows = [_row(10, 10, SHOP_A), _row(11, 10, SHOP_A), _row(12, 10, hidden), _row(13, 10, SHOP_A), _row(14, 10, SHOP_A)]
+    actions, _ = derive_actions(rows, GAME)
+    assert not [a for a in actions if a["kind"] == "reroll"]
+
+
+def test_special_card_bought_right_before_a_champion():
+    # SZZrxLQq_gI/game_01 7845: a 2g Wisp from slot 5, a second later Alune (5g), and the slot refills
+    # in the same reading: the gold drop right before the refill is the champion's, the Wisp's the one before
+    shop = ["Karma", "Rakan", "Akali", "Alune", None]
+    after = ["Karma", "Rakan", "Akali", None, "Varus"]
+    rows = [_row(10, 7, shop), _row(11, 7, shop), _row(12, 5, shop), _row(13, 0, after), _row(14, 0, after)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a.get("name"), a["cost"]) for a in actions] == [("buy_special", None, 2), ("buy", "Alune", 5)]
+    assert all(a["confirmed"] for a in actions)
+
+
+def test_card_in_the_shop_right_before_a_reroll_was_bought_not_free():
+    # QLRxiF-_y_4/game_01 8989: Murkwolf's card in the shop, the next reading is a new shop, 2 gold down,
+    # Murkwolf on the bench: bought, and the reroll was free; not a free Murkwolf and a paid reroll
+    shop = ["Karma", "Rakan", "Akali", "Kobuko", "Shen"]
+    rows = [_row(10, 23, shop), _row(11, 23, shop), _row(12, 21, SHOP_B, bench=[("Shen", 1, 0)]),
+            _row(13, 21, SHOP_B, bench=[("Shen", 1, 0)])]
+    actions, _ = derive_actions(rows, GAME)
+    assert _kinds(actions) == [("buy", "Shen"), ("reroll", None)]
+    assert actions[1]["free"]
+
+
+def test_two_star_turning_into_another_two_star_is_reread():
+    # 4U1ElMhf6m8/game_04 20764-20767: a 2-star Kennen shown in another look read as Varus for two
+    # frames: a 2-star sold and three copies of a 2-star bought at one spot in one step, no gold for it
+    shop = ["Karma", "Akali", "Kobuko", "Varus", "Shen"]              # no Rakan card: he can't have been bought
+    a, b = [("Leona", 2, (3, 5))], [("Rakan", 2, (3, 5))]
+    rows = [_row(10, 9, shop, board=a), _row(11, 9, shop, board=a),
+            _row(12, 9, shop, board=b), _row(13, 9, shop, board=b)]
+    actions, _ = derive_actions(rows, GAME)
+    assert {a["kind"] for a in actions} == {"reread"}
+    assert sorted(a["name"] for a in actions) == ["Leona", "Rakan"]
+    assert not any(a["confirmed"] for a in actions)
+
+
+def test_two_star_made_from_standing_copies_is_no_reread():
+    # a unit sold off the spot where another's third copy lands: a real sale, buy and star-up
+    shop = ["Karma", "Rakan", "Akali", "Kobuko", "Varus"]
+    a = [("Leona", 2, (3, 5)), ("Rakan", 1, (2, 1)), ("Rakan", 1, (2, 2))]
+    rows = [_row(10, 9, shop, board=a), _row(11, 9, shop, board=a),
+            _row(12, 11, ["Karma", None] + shop[2:], board=[("Rakan", 2, (3, 5))]),
+            _row(13, 11, ["Karma", None] + shop[2:], board=[("Rakan", 2, (3, 5))])]
+    actions, _ = derive_actions(rows, GAME)
+    assert sorted(k for k, _ in _kinds(actions)) == ["buy", "sell", "star_up"]
+
+
+def test_units_appearing_without_their_card_in_the_shop_were_not_bought():
+    # 4U1ElMhf6m8/game_04 20260-20263: Zyra bought (4 gold gone) while seven units came back into view
+    # (not one of their cards in the shop): eight buys paid for with 32 gold of invented income
+    shop = ["Karma", "Rakan", "Akali", "Kobuko", "Varus"]
+    seen = [("Karma", 1, 0), ("Azir", 1, 1), ("Diana", 1, 2), ("Shen", 1, 3), ("Leona", 1, 4)]
+    rows = [_row(10, 10, shop), _row(11, 10, shop), _row(12, 9, [None] + shop[1:], bench=seen),
+            _row(13, 9, [None] + shop[1:], bench=seen)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["name"], a["slot"]) for a in actions if a["kind"] == "buy"] == [("Karma", 0)]
+    assert sorted(a["name"] for a in actions if a["kind"] == "gain") == ["Azir", "Diana", "Leona", "Shen"]
+    assert not [a for a in actions if a["kind"] == "income"]
