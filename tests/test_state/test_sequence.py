@@ -60,6 +60,13 @@ def test_level_never_goes_down():
     assert _col(clean_game(rows), "level") == [4, 4, 4, 5, 5, 5, 5, 5, 5, 6, 6, 6]
 
 
+def test_gold_of_a_sale_spent_at_once_is_kept():
+    # a unit sold and a card bought for the same gold on the next frame: 31 of the 32 one-frame readings
+    # dropped in 6 games were on the screen (2026-12-23; 4U1ElMhf6m8/game_04 18850: 52, 56, 52)
+    rows = _rows(gold=[52, 52, 56, 52, 52, 49, 46, 49, 49])
+    assert _col(clean_game(rows), "gold") == [52, 52, 56, 52, 52, 49, 46, 49, 49]
+
+
 def test_gold_spike_removed_but_real_changes_kept():
     rows = _rows(gold=[10, 10, 70, 10, 10, 14, 14, 4, 6])
     assert _col(clean_game(rows), "gold") == [10, 10, 10, 10, 10, 14, 14, 4, 6]
