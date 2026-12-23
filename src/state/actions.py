@@ -1509,11 +1509,28 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
                     e["kind"], e["confirmed"] = "reread", False
                     e.pop("value", None), e.pop("cost", None)
     def rolled_as_shown(e: dict) -> bool:
-        """The shop turned over at this reroll, and the button says it was free (its count fell) or paid (0 left)."""
-        i = next((q for q in range(e["_row"] - 1, -1, -1) if shops[q] is not None), None)
-        if i is None or shops[e["_row"]] is None or not new_shop(i, e["_row"]) or button[i] is None or button[e["_row"]] is None:
+        """
+        The shop turned over at this reroll, and the button says it was free (its count fell) or paid (0 left);
+        with the button covered, the gold right around it does: standing still over this and the next reading,
+        or down by exactly a reroll.
+        """
+        j = e["_row"]
+        i = next((q for q in range(j - 1, -1, -1) if shops[q] is not None), None)
+        if i is None or shops[j] is None or not new_shop(i, j):
             return False
-        return button[e["_row"]] < button[i] if e.get("free") else button[i] == 0
+        if button[i] is not None and button[j] is not None:
+            return button[j] < button[i] if e.get("free") else button[i] == 0
+        k = next((q for q in range(j + 1, min(n, j + 4)) if gold[q] is not None), None)
+        if k is None or gold[i] is None or gold[j] is None or _round(rows[i]) != _round(rows[k]):
+            return False
+        return gold[i] == gold[j] == gold[k] if e.get("free") else gold[i] - gold[j] == REROLL_COST
+
+    def xp_as_shown(e: dict) -> bool:
+        """The XP rose by one purchase at this row, not at a round's start, as gold went down."""
+        j = e["_row"]
+        i = next((q for q in range(j - 1, -1, -1) if gold[q] is not None and rows[q].get("level") is not None), None)
+        return (i is not None and gold[j] is not None and gold[j] < gold[i] and _round(rows[i]) == _round(rows[j])
+                and _xp_gain(rows[i], rows[j], need) == XP_PER_BUY)
 
     for st in status_of.values():
         stats[f"stretch_{st}"] += 1
@@ -1526,6 +1543,7 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
             # unit that came while the shop never offered it
             if not (e["confirmed"] and st in ("confirmed", "confirmed_fixed")) and (
                     (e["kind"] == "buy" and e.get("_shop_seen")) or (e["kind"] == "reroll" and rolled_as_shown(e))
+                    or (e["kind"] == "buy_xp" and xp_as_shown(e))
                     or (e["kind"] == "gain" and "_srow" in e and never_offered(rows, shops, e["name"], e["_srow"], e["_row"]))):
                 e["confirmed"] = e["linked"] = True
                 if e["kind"] == "gain":

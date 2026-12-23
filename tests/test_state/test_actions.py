@@ -241,7 +241,7 @@ def test_free_reroll_when_shop_turns_over_without_gold():
     rows = [_row(10, 20, SHOP_A), _row(11, 20, SHOP_A), _row(12, 20, SHOP_B), _row(13, 20, SHOP_B)]
     actions, _ = derive_actions(rows, GAME)
     assert _kinds(actions) == [("reroll", None)]
-    assert actions[0]["free"] and actions[0]["check"] == "free_reroll"
+    assert actions[0]["free"] and actions[0]["check"] == "linked"
 
 
 def test_income_within_a_round():
@@ -1152,3 +1152,25 @@ def test_sale_whose_gold_shows_a_reading_before_the_unit_is_gone():
     got = derive_actions(rows, GAME)[0]
     assert sorted((a["name"], a["value"], a["frame"]) for a in got if a["kind"] == "sell") == [("Azir", 3, 22), ("Diana", 3, 22)]
     assert all(proven(a) for a in got if a["kind"] == "sell")
+
+
+def test_reroll_is_proven_by_the_gold_around_its_own_new_shop():
+    # the button is covered: gold standing still over a new shop is a free reroll, 2 gold less a paid one,
+    # whatever 3 gold from nowhere do elsewhere in the same stretch
+    shop_c = ["Vi", "Lux", "Sett", "Ahri", "Taric"]
+    free = [_row(10, 20, SHOP_A), _row(11, 20, SHOP_A), _row(12, 20, SHOP_B), _row(13, 20, SHOP_B)]
+    assert [(a["kind"], a.get("free"), proven(a)) for a in derive_actions(free, GAME)[0]] == [("reroll", True, True)]
+    # the gold falls a moment after the shop turned: not known yet on the frame itself
+    late = [_row(10, 20, SHOP_A), _row(11, 20, SHOP_A), _row(12, 20, SHOP_B), _row(13, 18, SHOP_B), _row(14, 18, SHOP_B)]
+    assert [(a["kind"], a.get("free"), proven(a)) for a in derive_actions(late, GAME)[0]] == [("reroll", None, True)]
+
+
+def test_xp_bought_while_gold_came_in_is_proven_by_the_xp():
+    # 4 XP on one reading and gold down by 3: XP bought (4 gold) and 1 gold from the fight
+    rows = [_row(10, 20, SHOP_A, planning=False), _row(11, 20, SHOP_A, planning=False),
+            _row(12, 17, SHOP_A, xp=4, planning=False), _row(13, 17, SHOP_A, xp=4, planning=False)]
+    got = [a for a in derive_actions(rows, GAME)[0] if a["kind"] == "buy_xp"]
+    assert [(a["frame"], proven(a)) for a in got] == [(12, True)]
+    # XP that came with no gold spent (Slow Study) is not bought
+    rows = [dict(r, gold=20) for r in rows]
+    assert not [a for a in derive_actions(rows, GAME)[0] if a["kind"] == "buy_xp" and proven(a)]
