@@ -397,6 +397,7 @@ SLOT_EMPTY_AWAY = 0.7     # emptied slot often ~0.45); higher on away boards, wh
                           # slots with a unit and 441 of 9,129 empty ones; away 21 of 1,836 and 186 of 4,233
 
 
+STANDING_MISS = 0.2        # ... unless at most this share of his last known bench (or one unit) is missing on it
 TRAVEL_S = 6              # own-board fight frames this close to an away-fight frame: the bench is on its way
 
 
@@ -406,20 +407,30 @@ def drop_travelling(rows: list[dict]) -> list[dict]:
     is the visitor his army and bench teleport to the other arena, so his own board stands empty for
     2-3 s before the camera follows, and the bench there until they land (4U1ElMhf6m8/game_04 18563: six
     units "sold" and back 2 s later). Left out: own-board fight frames within TRAVEL_S of an away-fight
-    frame, and away frames on which no slot shows a unit.
+    frame that don't show his last known bench standing (one unit may be missing, or a fifth), and away frames on which no slot shows a unit.
     """
     away = [r["frame"] for r in rows if r.get("bench_away")]
-    out = []
+    out, known = [], {}
+
+    def standing(slots: list) -> dict[int, str]:
+        return {k: s[0] for k, s in enumerate(slots) if s and s[0] != "_none" and s[0] not in BENCH_OBJECTS}
     for r in rows:
+        if r.get("units_raw") is not None:                     # planning: his bench by its bars
+            known = {int(u["at"][1:]): u["name"] for u in r["units_raw"] if u["at"][0] == "s" and u.get("name")}
         slots = r.get("bench_slots")
         if slots is not None and r.get("units_raw") is None:
             if r.get("bench_away"):
                 gone = not any(s and s[0] != "_none" and s[0] not in BENCH_OBJECTS for s in slots)
             else:
                 k = bisect_left(away, r["frame"])
-                gone = any(abs(f - r["frame"]) <= TRAVEL_S * FPS for f in away[max(0, k - 1):k + 1])
+                here = standing(slots)
+                there = sum(here.get(k) == nm for k, nm in known.items())
+                gone = (any(abs(f - r["frame"]) <= TRAVEL_S * FPS for f in away[max(0, k - 1):k + 1])
+                        and not (there >= 2 and there >= len(known) - max(1, STANDING_MISS * len(known))))
             if gone:
                 r = {k: v for k, v in r.items() if k != "bench_slots"}
+            else:
+                known = standing(slots)
         out.append(r)
     return out
 

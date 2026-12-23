@@ -86,6 +86,9 @@ def sell_value(cost: int, star: int) -> int:
     return cost * n - (1 if n > 1 and cost > 1 else 0)
 
 
+USUAL_PRICES = {sell_value(cost, star) for cost in range(1, 6) for star in (1, 2, 3)}
+
+
 def _pos(u: dict) -> tuple:
     return ("h", int(u["hex"][0]), int(u["hex"][1])) if u.get("hex") is not None else ("s", int(u["slot"]))
 
@@ -357,6 +360,7 @@ def _rerolled(a: list | None, b: list | None) -> bool | None:
 
 
 FIGHT_BENCH = True             # use the bench read by slot during fights (fight_snaps)
+PANEL_LOOK = 8                 # frames (4 s) after the sell panel within which its price must come in
 LEFT_LOOK = 8                  # frames (4 s) either side of a gold rise searched for the unit leaving the bench
 SALES_AT_ONCE = 4              # most units sold between two gold readings of a fight
 STARS = (1, 2, 3, 4)
@@ -530,6 +534,32 @@ def fight_snaps(snaps: list, rows: list[dict], skip: set, bought: tuple = ()) ->
     return out
 
 
+def panel_sales(rows: list[dict], gold: list) -> list[tuple[int, int, int]]:
+    """
+    Sales the sell panel proves: it showed a price (`sell_price`, src/vision/sell_price.py) and the gold then
+    rose by exactly that. [(row of the last panel frame, row of the first reading with the gold in, price)].
+    """
+    out, i, n = [], 0, len(rows)
+    while i < n:
+        price = rows[i].get("sell_price")
+        if price is None:
+            i += 1
+            continue
+        j = i
+        while j + 1 < n and rows[j + 1].get("sell_price") == price:
+            j += 1
+        before = next((gold[q] for q in range(i, max(-1, i - PANEL_LOOK), -1) if gold[q] is not None), None)
+        for q in range(i, min(n, j + PANEL_LOOK + 1)):
+            if rows[q]["frame"] - rows[j]["frame"] > PANEL_LOOK or _round(rows[q]) != _round(rows[i]):
+                break
+            if gold[q] is not None and gold[q] != before:
+                if before is not None and gold[q] - before == price:
+                    out.append((min(j, max(i, q - 1)), q, price))
+                break
+        i = j + 1
+    return out
+
+
 def free_counts(rows: list[dict]) -> list[int | None]:
     """
     Free rerolls left per row, as the reroll button shows them (src/vision/reroll_button.py; 0 = the
@@ -558,8 +588,8 @@ def free_left(counts: list[int | None]) -> list[bool]:
 
 
 def proven(a: dict) -> bool:
-    """The gold around this action adds up exactly, without assumed income."""
-    return bool(a["confirmed"]) and a["check"] in ("confirmed", "confirmed_fixed", "linked")
+    """The gold around this action adds up exactly, without assumed income (and a sale's unit is known)."""
+    return bool(a["confirmed"]) and not (a["kind"] == "sell" and a.get("name") is None) and a["check"] in ("confirmed", "confirmed_fixed", "linked")
 
 
 def doubt(actions: list[dict]) -> int:
@@ -739,7 +769,8 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
             # (eUOJYk4MKaY/game_06 31115: two Cinderlings sold at 5-6's start, linked to a stray +1 mid-fight).
             if e["kind"] == "sell" and SELL_FROM_LAST_SEEN:
                 last = next((q for q in range(e["_row"] - 1, e["_srow"], -1)
-                             if _stands(rows[q], e["name"], e["from"])), None)
+                             if (rows[q].get("bench_read") or rows[q].get("planning"))
+                             and _stands(rows[q], e["name"], e["from"])), None)
                 if last is not None:
                     e["_srow"], e["state_frame"] = last, rows[last]["frame"]
             if e["kind"] == "sell" and any((snaps[i] is None or e.get("_wide"))
@@ -806,6 +837,16 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
     need = _xp_table(rows)
     gold = steady_gold(rows)
     held = slot_memory(rows, shops)
+    panels = [i for i in range(n) if rows[i].get("sell_price") is not None]
+
+    def price_of(e: dict) -> int:
+        """
+        What a sold unit brought: the usual price, or twice that when the sell panel showed so (10, 16 and 22
+        in 26 games: prices no unit normally has; a doubled 1 can't be told from another unit's 2).
+        """
+        usual = sell_value(game.cost(e["name"]), e.get("star", 1))
+        shown = {rows[i]["sell_price"] for i in panels if e["_srow"] <= i <= e["_row"]}
+        return 2 * usual if 2 * usual in shown - USUAL_PRICES else usual
     button = free_counts(rows)
     has_free = free_left(button)
     specials = special_cards(rows, shops, gold, need, tuple((p["row"], game.cost(p["name"])) for p in shop_buys))
@@ -930,7 +971,7 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
         X = xp // XP_PER_BUY
         cost = {id(e): e["cost"] if e["kind"] == "buy_special" else game.cost(e["name"]) * WEIGHT[e.get("star", 1)]
                 for e in buys}
-        val = {id(e): sell_value(game.cost(e["name"]), e.get("star", 1)) for e in sells}
+        val = {id(e): price_of(e) for e in sells}
         effects = ([(e.get("_srow", e["_row"] - 1), e["_row"], -cost[id(e)], id(e)) for e in buys]
                    + [(e["_srow"], e["_row"], val[id(e)], id(e)) for e in sells]
                    + [(a, b, -XP_COST, 0)] * X + [(a, b, -REROLL_COST, 0)] * turns)
@@ -1186,7 +1227,7 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
             if after is not None and copies_at(after, p["name"]) <= copies_at(before, p["name"]):
                 late.append({"kind": "sell", "name": p["name"], "star": 1, "from": None, "frame": rows[after]["frame"],
                              "state_frame": p["frame"], "_srow": p["_row"], "_row": after})
-    worth = {id(e): sell_value(game.cost(e["name"]), e.get("star", 1)) for e in late}
+    worth = {id(e): price_of(e) for e in late}
 
     def could_sell_at(e: dict, j: int) -> bool:
         """Whether gold that came in at row j can be this unit's: a unit on the board can't be sold while it fights."""
@@ -1246,6 +1287,52 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
         g["_seen"] = bool(seen)
         return [sold for d, sold in seen if d == min(x for x, _ in seen)] or out
 
+    # sales the sell panel proves that no sale above accounts for: taken out of the assumed income
+    facts = panel_sales(rows, gold) if panels else []
+    sold_at = [(e["value"], row_of[e["state_frame"]], e["_row"]) for e in every if e["kind"] == "sell" and e.get("value")]
+    for f in list(facts):
+        i, q, price = f
+        x = next((x for x in sold_at if x[0] == price and x[1] <= q and x[2] >= i - 1), None)
+        if x is not None:
+            sold_at.remove(x), facts.remove(f)
+
+    def held_unit(i: int, q: int, price: int) -> dict | None:
+        """The unit in the hand at row i, gone by row q: a unit gone later at that price, or one only glimpsed."""
+        may = [e for e in late if id(e) not in drop and worth[id(e)] == price and could_sell_at(e, q)]
+        g = {"state_frame": rows[max(0, i - 1)]["frame"], "_row": q}
+        may = [e for e in may if e["from"] is None or e["from"][0] != "s" or left_bench(e["name"], g) != []]
+        seen = [e for e in may if e["from"] is not None and e["from"][0] == "s" and left_bench(e["name"], g)]
+        if len({e["name"] for e in seen}) == 1:
+            return seen[0]
+        after, last = Counter(u["name"] for u in rows[q].get("bench") or []), {}
+        for k in range(max(0, i - PANEL_LOOK), q):
+            if rows[i]["frame"] - rows[k]["frame"] > PANEL_LOOK:
+                continue
+            for u, c in Counter(u["name"] for u in rows[k].get("bench") or [] if u.get("star") in (None, 1)).items():
+                if c > after[u] and u not in skip and sell_value(game.cost(u), 1) == price:
+                    last[u] = k
+        late_by = {e["name"]: e for e in may}
+        best = [u for u, k in last.items() if k == max(last.values())]
+        if len(best) == 1:
+            return late_by.get(best[0]) or {"name": best[0], "star": 1, "from": None}
+        return may[0] if len(late_by) == 1 else None
+
+    for i, q, price in facts:
+        g = next((g for g in income if row_of[g["state_frame"]] <= q <= g["_row"] and g["gold"] >= price), None)
+        if g is None:
+            continue
+        e = held_unit(i, q, price) or {"name": None, "from": None}
+        home = next(ev for ev in events_by_stretch.values() if any(x is g for x in ev))
+        home.append({"kind": "sell", "name": e["name"], "star": e.get("star"), "value": price, "from": e["from"],
+                     "state_frame": rows[max(0, i - 1)]["frame"], "frame": rows[q]["frame"], "_row": q, "confirmed": True,
+                     "linked": True, "source": "sell_panel"})
+        if "_srow" in e:
+            home[-1].update(unit_frame=e["frame"], unit_state_frame=e["state_frame"])
+            drop.add(id(e))
+        stats["panel_sell"] += 1
+        g["gold"] -= price
+        if not g["gold"]:
+            income.remove(g), home.remove(g)
     # gold rises and the units that may explain them, in groups that share units: when a group's rises use
     # up all its units, each was sold, even if equal prices leave open which came first
     groups = []
@@ -1285,7 +1372,7 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
     # bought with its gold at the same moment (4U1ElMhf6m8/game_04 18851: Aphelios for Ahri)
     for sid, ev in events_by_stretch.items():
         if status_of.get(sid) == "income" and not any(e["kind"] == "income" and not e.get("source") for e in ev):
-            if all(e.get("linked") for e in ev if any(e is x for _, x, _ in found_sales)):
+            if all(e.get("linked") for e in ev if any(e is x for _, x, _ in found_sales) or e.get("source") == "sell_panel"):
                 status_of[sid] = "linked"
     for sid in list(events_by_stretch):
         events_by_stretch[sid] = [e for e in events_by_stretch[sid] if id(e) not in drop]

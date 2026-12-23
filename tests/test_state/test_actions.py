@@ -970,3 +970,78 @@ def test_bench_reading_tells_which_of_two_equal_units_was_sold_when(end):
     assert sorted((a["kind"], a["name"], a["frame"]) for a in actions) == [
         ("buy", card, 23), ("sell", "Leona", 22), ("sell", "Varus", 23)]
     assert all(proven(a) for a in actions)
+
+
+def _held(frame, gold, price, bench=(), **k):
+    """A frame with the sell panel up: a unit in the hand, its price printed."""
+    return dict(_row(frame, gold, [None] * 5, bench=bench, **k), sell_price=price)
+
+
+def test_loot_unit_sold_at_once_is_a_sale_by_the_sell_panels_price():
+    # eUOJYk4MKaY/game_00 4413: Rammus from an orb, read once, dragged ("Sell for 3g"), gold 28 -> 31
+    keep = [("Varus", 1, 0)]
+    rows = [_fight_row(10, 28, keep), _fight_row(11, 28, keep),
+            dict(_held(13, 28, 3, keep + [("Azir", None, 5)], planning=False), bench_read=True),
+            _fight_row(14, 31, keep), _fight_row(15, 31, keep), _fight_row(16, 31, keep)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a.get("name"), a.get("value")) for a in actions] == [("sell", "Azir", 3)]
+    assert proven(actions[0]) and actions[0]["frame"] == 14
+
+
+def test_sale_of_a_unit_never_read_is_logged_without_a_name():
+    keep = [("Varus", 1, 0)]
+    rows = [_fight_row(10, 28, keep), _fight_row(11, 28, keep), _held(13, 28, 4, keep, planning=False),
+            _fight_row(14, 32, keep), _fight_row(15, 32, keep), _fight_row(16, 32, keep)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a.get("name"), a.get("value")) for a in actions] == [("sell", None, 4)]
+    assert not proven(actions[0])                        # which unit is not known
+
+
+def test_unit_dragged_and_put_down_is_no_sale():
+    keep = [("Varus", 1, 0)]
+    rows = [_fight_row(10, 28, keep), _fight_row(11, 28, keep), _held(13, 28, 1, keep, planning=False),
+            _fight_row(14, 28, keep), _fight_row(15, 28, keep), _fight_row(16, 28, keep)]
+    assert derive_actions(rows, GAME)[0] == []
+
+
+def test_panel_price_beats_the_usual_one():
+    # 4U1ElMhf6m8/game_04 19785: a 1-star Draven sells for 10, not 5
+    two = [("Azir", 1, 0), ("Varus", 1, 1)]
+    rows = [_row(10, 5, SHOP_A, bench=two), _row(11, 5, SHOP_A, bench=two), _held(12, 5, 6, two),
+            _row(13, 11, SHOP_A, bench=two[1:]), _row(14, 11, SHOP_A, bench=two[1:])]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a["name"], a["value"], a["check"]) for a in actions] == [("sell", "Azir", 6, "confirmed")]
+
+
+def test_another_units_panel_price_does_not_double_a_sale():
+    # eUOJYk4MKaY/game_00 2487-2491: Rakan (1g) and Murkwolf (2g) sold in one go, only "Sell for 2g" seen
+    two = [("Varus", 1, 0), ("Shen", 1, 1), ("Karma", 1, 2)]
+    rows = [_row(10, 5, SHOP_A, bench=two), _row(11, 5, SHOP_A, bench=two), _held(12, 5, 2, two),
+            _row(13, 8, SHOP_A, bench=two[2:]), _row(14, 8, SHOP_A, bench=two[2:])]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["name"], a["value"], proven(a)) for a in actions] == [("Shen", 2, True), ("Varus", 1, True)]
+
+
+def test_stale_bench_in_a_fight_does_not_hold_back_a_sale():
+    # eUOJYk4MKaY/game_00 3626-3631: the camera on another arena, the bench not read and still showing both
+    two = [("Shen", 1, 0), ("Varus", 1, 1)]
+    stale = [dict(_row(f, g, SHOP_A, bench=two, planning=False), home_board=False) for f, g in ((20, 5), (21, 5))]
+    after = [dict(_row(f, 7, SHOP_A, bench=two, planning=False), home_board=False) for f in (23, 24, 25)]
+    rows = [_row(10, 5, SHOP_A, bench=two), _row(11, 5, SHOP_A, bench=two)] + stale + [
+        dict(_held(22, 5, 2, two, planning=False), home_board=False)] + after + [
+        _row(60, 7, SHOP_A, bench=two[1:]), _row(61, 7, SHOP_A, bench=two[1:])]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a["name"], a["frame"], proven(a)) for a in actions] == [("sell", "Shen", 23, True)]
+
+
+def test_panel_sale_takes_the_unit_that_just_left_among_equals():
+    # 4U1ElMhf6m8/game_04 19742-19748: Hecarim from an orb, glimpsed and sold for 3, while another 3-cost
+    # is also missing at the next planning phase
+    keep, azir = [("Varus", 1, 0)], [("Varus", 1, 0), ("Azir", 1, 1)]
+    rows = [_row(10, 28, SHOP_A, bench=azir), _row(11, 28, SHOP_A, bench=azir),
+            _row(12, 28, SHOP_A, bench=azir, planning=False), _row(13, 28, SHOP_A, bench=azir, planning=False),
+            dict(_held(14, 28, 3, azir + [("Diana", None, 5)], planning=False), bench_read=True),
+            _row(15, 31, SHOP_A, bench=azir, planning=False), _row(16, 31, SHOP_A, bench=azir, planning=False),
+            _row(60, 31, SHOP_A, bench=keep), _row(61, 31, SHOP_A, bench=keep)]
+    actions, _ = derive_actions(rows, GAME)
+    assert ("sell", "Diana", 15) in [(a["kind"], a.get("name"), a["frame"]) for a in actions]

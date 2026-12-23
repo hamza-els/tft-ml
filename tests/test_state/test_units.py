@@ -509,6 +509,20 @@ def test_bench_travelling_to_an_away_fight_is_not_empty():
     assert [o["bench_read"] for o in out[2:11]] == [False] * 5 + [True] * 4
 
 
+def test_bench_standing_there_right_after_an_away_view_counts():
+    # the camera back home with his bench there (one of four just sold): not travelling
+    names = ["Vi", "Lux", "Azir", "Diana"]
+    before = [_unit(f"s{k}", n) for k, n in enumerate(names)]
+    rows = _rows([before] * 2 + [None] * 6 + [before[:3]] * 2)
+    _fight(rows, range(2, 5), {k: (n, 0.95) for k, n in enumerate(names)})
+    _fight(rows, range(5, 8), {k: (n, 0.95) for k, n in enumerate(names[:3])})
+    for r in rows[2:4]:
+        r["bench_away"] = True
+    out, _ = clean_units(rows, [5] * 10)
+    assert [o["bench_read"] for o in out[2:8]] == [True] * 6
+    assert [len(_names(o)) for o in out] == [4] * 5 + [3] * 5
+
+
 def test_unit_sold_during_an_away_fight_is_still_seen():
     before, after = [_unit("s0", "Vi"), _unit("s1", "Lux")], [_unit("s0", "Vi")]
     rows = _rows([before] * 2 + [None] * 8 + [after] * 2)
