@@ -12,7 +12,8 @@ Two passes:
      label_units.py then uses for its suggestions.
 
 --auto-bench adds the automatic bar-less bench crops (scripts/build_auto_bench_labels.py,
-~/tft_data/unit_crops/auto_bench/); those of the held-out game are scored separately, own
+~/tft_data/unit_crops/auto_bench/, --auto-dir for another folder). That model reads the bench by slot only
+(UnitReader.read_slots) and is saved as assets/bench_slot_classifier.pt. The crops of the held-out game are scored separately, own
 board and away fights apart. --compare trains the accuracy check with and without them.
 
 Classes with very few labels are learnt poorly; the report lists accuracy per
@@ -37,7 +38,7 @@ import torch
 import torch.nn as nn
 
 from src.utils import paths
-from src.vision.unit_classifier import WEIGHTS, build_model, to_tensor
+from src.vision.unit_classifier import SLOT_WEIGHTS, WEIGHTS, build_model, to_tensor
 
 TEST = "test"
 
@@ -175,6 +176,11 @@ def evaluate(model, examples, classes, device: str):
     return correct / len(examples), top3 / len(examples), per_class
 
 
+def final_path(auto_bench: bool, out: Path | None) -> Path:
+    """Where the final model is saved: with the bar-less bench crops it is the bench-slot model, not the unit one."""
+    return out or (SLOT_WEIGHTS if auto_bench else WEIGHTS)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--holdout", default="game_02", help="Game kept out of training for the accuracy check")
@@ -186,6 +192,7 @@ def main():
     parser.add_argument("--holdout-games", nargs="*", metavar="VOD/game_XX",
                         help="Keep these games out of training instead of every VOD's --holdout game")
     parser.add_argument("--save-check", type=Path, help="Save the model of the accuracy check (never saw the test games)")
+    parser.add_argument("--out", type=Path, help="Where the final model goes (default: final_path)")
     args = parser.parse_args()
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -233,10 +240,11 @@ def main():
     final = examples + ([a[:3] for a in auto] if args.auto_bench else [])
     print(f"\n2. Final model: training on all {len(final)} crops")
     model = train(final, classes, args.epochs, device)
-    WEIGHTS.parent.mkdir(parents=True, exist_ok=True)
+    path = final_path(args.auto_bench, args.out)
+    path.parent.mkdir(parents=True, exist_ok=True)
     torch.save({"classes": classes, "state_dict": model.state_dict(),
-                "trained_on": len(final), "auto_bench": bool(args.auto_bench)}, WEIGHTS)
-    print(f"   Saved {WEIGHTS}")
+                "trained_on": len(final), "auto_bench": bool(args.auto_bench)}, path)
+    print(f"   Saved {path}")
 
 
 if __name__ == "__main__":

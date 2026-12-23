@@ -32,3 +32,14 @@ def test_batches_prepared_ahead_come_out_in_the_same_order():
 
     with pytest.raises(ValueError):
         list(prefetch(broken(), 4))
+
+
+def test_bench_slot_model_never_replaces_the_unit_model():
+    # trained with the bar-less bench crops the model is worse on units with a health bar (95.2 -> 94.2% on
+    # 7 unseen games): it reads the bench by slot only and has a file of its own
+    from pathlib import Path
+    from scripts.train_unit_classifier import final_path
+    from src.vision.unit_classifier import SLOT_WEIGHTS, WEIGHTS
+    assert final_path(auto_bench=False, out=None) == WEIGHTS
+    assert final_path(auto_bench=True, out=None) == SLOT_WEIGHTS != WEIGHTS
+    assert final_path(auto_bench=True, out=Path("x.pt")) == Path("x.pt")
