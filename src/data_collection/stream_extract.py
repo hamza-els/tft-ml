@@ -73,7 +73,7 @@ W, H = 1920, 1080
 PROBE_SEC = 20.0
 STEP = 5                     # scan step in frame numbers (old scan_step_sec 2.5 at 2 fps)
 MAX_GAP_SEC, MIN_GAME_SEC, RESTART_SEC = 90.0, 600.0, 300.0
-KEEP_GAP_SEC, BOARD_GAP_SEC = 5.0, 2.0
+KEEP_GAP_SEC = 5.0
 JPEG_QUALITY = 88            # same size as the old extractor's ffmpeg -q:v 2 (~355 KB a frame; 95 was ~575)
 
 
@@ -160,7 +160,6 @@ class _Run:
     ref_number: int = 0
     ref_bar: bool | None = None
     ref_board: tuple | None = None
-    last_board_keep: int | None = None
     kept_board: int = 0
 
     def dedup_keep(self, frame: np.ndarray, number: int, hud) -> bool:
@@ -180,10 +179,8 @@ class _Run:
             board_now = board_signature(frame)
             if self.ref_board is None:
                 self.ref_board = board_now
-            elif (not keep and board_now != self.ref_board
-                  and (self.last_board_keep is None or number - self.last_board_keep >= BOARD_GAP_SEC * FPS)):
+            elif not keep and board_now != self.ref_board:
                 keep = True
-                self.last_board_keep = number
                 self.kept_board += 1
         if keep:
             self.reference, self.ref_number, self.ref_bar = frame, number, bar

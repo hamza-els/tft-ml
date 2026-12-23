@@ -16,7 +16,8 @@ Two optional refinements (used by scripts/dedup_frames.py and the pipeline):
   - Combat-aware (2026-11-19, Hamza): in combat the bench is not watched;
     gold and the shop still are, and they change when a unit is bought.
   - Board-aware (2026-11-19, Hamza): in planning, a change in which hexes
-    hold a unit keeps a frame, at most one every 2 s.
+    hold a unit keeps a frame, every time (Hamza, 2026-12-23; until then at
+    most one such frame every 2 s).
   - Bench, shop and item column are compared per slot, not as one strip.
 """
 
@@ -127,7 +128,6 @@ def deduplicate_frames(
     fps: float = 2.0,
     combat_aware: bool = False,
     watch_board: bool = False,
-    board_min_gap_sec: float = 2.0,
 ) -> tuple[int, int]:
     """
     Remove near-duplicate frames from a directory of extracted JPEGs.
@@ -145,9 +145,6 @@ def deduplicate_frames(
             watch the bench: only gold, shop, item column and stage count.
         watch_board: In planning, also keep a frame when the hexes holding a
             unit change (board_signature): positioning and placing units.
-        board_min_gap_sec: Board-triggered keeps are at least this far apart
-            (Hamza, 2026-11-19: finicky shuffling isn't important, the settled
-            board is; more board frames also help when a tooltip blocks one).
 
     Returns:
         (kept, deleted) counts.
@@ -164,8 +161,6 @@ def deduplicate_frames(
     ref_bar: bool | None = None   # was the bottom bar visible in the reference frame
     max_gap = max_gap_sec * fps if max_gap_sec is not None else None
     ref_board: tuple | None = None          # hex occupancy at the last kept planning frame
-    last_board_keep: int | None = None      # frame number of the last board-triggered keep
-    board_gap = board_min_gap_sec * fps
     board_kept = 0
 
     for path in tqdm(paths, desc="Deduplicating", unit="frame", dynamic_ncols=True, disable=quiet,
@@ -199,14 +194,8 @@ def deduplicate_frames(
             board_now = board_signature(frame)
             if ref_board is None:
                 ref_board = board_now          # first planning look: the baseline
-            elif (not keep and board_now != ref_board
-                  and (last_board_keep is None or number - last_board_keep >= board_gap)):
-                # A unit placed, removed or moved. At most one such frame per
-                # board_gap: while units are being shuffled the change stays
-                # pending against the last kept frame, so the settled board is
-                # what gets kept, not every step of the shuffle.
+            elif not keep and board_now != ref_board:      # a unit placed, removed or moved
                 keep = True
-                last_board_keep = number
                 board_kept += 1
         if keep:
             reference, ref_number, ref_bar = frame, number, bar

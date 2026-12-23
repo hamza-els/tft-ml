@@ -271,16 +271,26 @@ def test_one_bench_slot_change_is_detected():
     assert _has_changed(one_slot, base)
 
 
-def test_board_change_keeps_a_frame_at_most_every_two_seconds(tmp_path, monkeypatch):
+def test_every_board_change_keeps_its_frame(tmp_path, monkeypatch):
     import src.data_collection.frame_dedup as D
-    # 12 identical frames (2 fps = 6 s); the board "changes" on every frame.
+    # 12 identical frames (2 fps); the board changes on every one: none may be skipped
+    # (Hamza, 2026-12-23: at most one every 2 s, the rule before, can cost other readings)
     _write(tmp_path, [_blank(0)] * 12)
     boards = iter([(i % 2 == 0,) for i in range(100)])
     monkeypatch.setattr(D, "board_signature", lambda frame, board=None: next(boards))
     monkeypatch.setattr(D, "is_planning", lambda frame: True)
-    kept, _ = deduplicate_frames(str(tmp_path), quiet=True, watch_board=True, board_min_gap_sec=2.0)
-    # first frame + a board keep every 2 s (frames 1, 5, 9) - not one per frame
-    assert kept == 4
+    kept, _ = deduplicate_frames(str(tmp_path), quiet=True, watch_board=True)
+    assert kept == 12
+
+
+def test_streaming_extraction_keeps_every_board_change_too(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import src.data_collection.stream_extract as S
+    boards = iter([(False,), (True,), (False,), (False,), (True,)])
+    monkeypatch.setattr(S, "board_signature", lambda frame, board=None: next(boards))
+    monkeypatch.setattr(S, "is_planning", lambda frame: True)
+    run, hud = S._Run(folder=tmp_path, start=0, lo=0), SimpleNamespace(shop_visible=True, bottom_dx=0)
+    assert [run.dedup_keep(_blank(0), n, hud) for n in range(1, 6)] == [True, True, True, False, True]
 
 
 def test_board_is_not_watched_in_combat(tmp_path, monkeypatch):
