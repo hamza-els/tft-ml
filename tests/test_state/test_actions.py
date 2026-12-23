@@ -1260,3 +1260,28 @@ def test_new_shop_with_nothing_paid_and_no_free_roll_left_is_no_reroll():
         (10, SHOP_A), (11, SHOP_A), (12, SHOP_B), (13, SHOP_B), (14, SHOP_B))]
     actions, _ = derive_actions(rows, GAME)
     assert actions == []
+
+
+@pytest.mark.parametrize("price, star, spot", [(1, 1, "into"), (3, 2, "to"), (None, 2, "to"), (31, 2, "to")])
+def test_cards_price_tells_a_two_star_card_from_a_copy_that_completed_one(price, star, spot):
+    # Lg5Nucgkfqo/game_03 15769: an Azir card for 3 gold finished a 2-star whose copies were never read; it was
+    # logged as a 2-star card for 9. Some cards are 2-star ones, at three times the cost
+    gone, p = SHOP_A[:1] + [None] + SHOP_A[2:], (1, price, 1, 1, 1)
+    left = 20 - (3 if star == 2 else 1)
+    unit = [("Karma", 2, 0)]
+    rows = [_seen(_row(10, 20, SHOP_A), "ccccc", p), _seen(_row(11, 20, SHOP_A), "ccccc", p),
+            _seen(_row(12, left, gone, unit), "ceccc"), _seen(_row(13, left, gone, unit), "ceccc")]
+    got = [a for a in derive_actions(rows, GAME)[0] if a["kind"] != "star_up"]
+    assert [(a["kind"], a["cost"], a.get("star", 1), a.get(spot)) for a in got] == [("buy", 20 - left, star, ["s", 0])]
+
+
+@pytest.mark.parametrize("hidden, sure", [(20, False), (1, True)])
+def test_new_shop_after_a_long_hidden_one_is_not_proven_a_paid_reroll_by_the_button(hidden, sure):
+    # QLRxiF-_y_4/game_05 25344-25423: an item choice hid the shop for 40 s; no gold went. The button at 0 on
+    # both sides says a roll would have cost gold, not that he rolled
+    rows = [_seen(_row(10, 5, SHOP_A), "ccccc"), _seen(_row(11, 5, SHOP_A), "ccccc"),
+            _seen(_row(12 + hidden, 6, SHOP_B), "ccccc"), _seen(_row(13 + hidden, 6, SHOP_B), "ccccc")]
+    for r in rows:
+        r["free_rerolls"] = 0
+    # 3 gold came in as well: the gold alone closes nothing
+    assert any(a["kind"] == "reroll" and proven(a) for a in derive_actions(rows, GAME)[0]) == sure

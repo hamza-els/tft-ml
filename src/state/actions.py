@@ -366,6 +366,25 @@ def card_stayed(shops: list, name: str, a: int, b: int) -> bool:
     return all((c is not None or k == SPECIAL_SLOT) and (c != name or now[k] == name) for k, c in enumerate(card))
 
 
+def card_star(rows: list[dict], shops: list, row: int, slot: int, cost: int) -> int | None:
+    """
+    The star level of the card that left this slot at `row`, by the price it showed: a champion's cost is one
+    copy, three times that a 2-star card. None when no price was read or it is neither (a misread).
+    """
+    name = None
+    for i in range(row - 1, -1, -1):
+        if shops[i] is None:
+            continue
+        if name is None:
+            name = shops[i][slot]
+        if name is None or shops[i][slot] != name or rows[row]["frame"] - rows[i]["frame"] > CARD_LOOK:
+            return None
+        price = (rows[i].get("shop_prices") or [None] * 5)[slot]
+        if price in (cost, WEIGHT[2] * cost):
+            return 1 if price == cost else 2
+    return None
+
+
 def never_offered(rows: list[dict], shops: list, name: str, a: int, b: int) -> bool:
     """
     Whether the shop, its slots read all along from row a to row b, shows that no card of this champion can
@@ -457,6 +476,7 @@ def unasked_shops(rows: list[dict], shops: list, gold: list, button: list) -> se
 
 
 FIGHT_BENCH = True             # use the bench read by slot during fights (fight_snaps)
+CARD_LOOK = 120                # frames (60 s): how far back a bought card's printed price is looked for
 SHOP_GAP = 12                  # frames (6 s): a shop out of view longer than this may have been another one meanwhile
 GOLD_FIRST = 2                 # frames a sold unit can still be read on the bench after its gold came in
 PANEL_LOOK = 8                 # frames (4 s) after the sell panel within which its price must come in
@@ -920,6 +940,16 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
     unit_events = [e for e in unit_events if id(e) not in dropped_buys]
     stats["buy_linked_to_shop"] += len(linked)
 
+    def as_priced(e: dict, p: dict) -> None:
+        """The star level of the buy by its card's price (one copy may have completed the 2-star read there)."""
+        star = card_star(rows, shops, p["row"], p["slot"], game.cost(p["name"]))
+        if star == 2:
+            e["star"] = 2
+        elif star == 1 and e.get("star", 1) > 1:
+            e["star"] = 1
+            if "to" in e:
+                e["into"] = e.pop("to")
+
     def shop_event(p: dict, a: int) -> dict:
         """A shop purchase as a buy action (with the unit's spot when a unit change was linked to it)."""
         e = {"kind": "buy", "name": p["name"], "slot": p["slot"],
@@ -931,6 +961,7 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
         else:
             e.update({k: u[k] for k in ("to", "into", "star") if k in u})
             e["unit_frame"] = u["frame"]
+        as_priced(e, p)
         return e
 
     # 2. gold check over stretches between checkpoints
@@ -1058,6 +1089,7 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
                 e = next((e for e in buys if e["name"] == p["name"] and e.get("slot") in (None, p["slot"])), None)
                 if e is not None:
                     e["slot"], e["_shop_seen"] = p["slot"], p.get("seen", False)
+                    as_priced(e, p)
             else:
                 extra.append(shop_event(p, a))
         for sp in (sp for sp in specials if a < sp["row"] <= b):
@@ -1577,7 +1609,10 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
         if i is None or shops[j] is None or not new_shop(i, j):
             return False
         if button[i] is not None and button[j] is not None:
-            return button[j] < button[i] if e.get("free") else button[i] == 0
+            # the button at 0 says a roll costs gold, not that he rolled: a shop out of view for long may have been
+            # replaced by the game meanwhile (an item choice, a carousel)
+            return (button[j] < button[i] if e.get("free")
+                    else button[i] == 0 and rows[j]["frame"] - rows[i]["frame"] <= SHOP_GAP)
         k = next((q for q in range(j + 1, min(n, j + 4)) if gold[q] is not None), None)
         if k is None or gold[i] is None or gold[j] is None or _round(rows[i]) != _round(rows[k]):
             return False
