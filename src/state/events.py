@@ -14,6 +14,7 @@ the sell panel (a unit being dragged) or a hidden shop.
 from collections import Counter
 
 GOLD_LOOK = 4          # rows either side searched for a gold reading
+MISREAD = 2            # readings a card can show a wrong name
 STAY_GONE = 3          # readings a slot must stay empty when the gold fell by less than its card's cost
 GOLD_LAG = 8           # frames (4 s): the gold counter can drop this late after the card empties
 
@@ -24,6 +25,40 @@ def _shop(row: dict) -> list | None:
     if not row.get("shop_visible") or len(slots) != 5 or not any(slots):
         return None
     return list(slots)
+
+
+def steady_cards(shops: list) -> list:
+    """
+    A card's name can't change while the rest of the shop stands: a slot that shows another champion for at
+    most MISREAD readings, between a card seen before it and the same card or an empty slot after, was
+    misread (under the cursor, in the hand: 4U1ElMhf6m8/game_04 19787, Maokai's card read as Akali on
+    the frame before it left). shops: per row its 5 slots or None. Returns a corrected copy.
+    """
+    out = [None if s is None else list(s) for s in shops]
+    seen = [i for i, s in enumerate(out) if s is not None]
+    for n in range(2, len(seen)):
+        for k in range(5):
+            x = out[seen[n - 2]][k]
+            if not x or x != out[seen[n - 1]][k] or out[seen[n]][k] in (x, None):
+                continue
+            run = [seen[n]]
+            for i in seen[n + 1:n + 1 + MISREAD]:
+                if out[i][k] in (x, None):
+                    break
+                run.append(i)
+            else:
+                continue
+            after = out[i][k]
+            shown = [out[seen[n - 1]]] + [out[q] for q in run] + [out[i]]
+            rest = [[s[q] for q in range(5) if q != k] for s in shown]
+            stands = all(not (c and d and c != d) and not (d and not c) for a, b in zip(rest, rest[1:]) for c, d in zip(a, b))
+            if len(run) > MISREAD or not stands or sum(1 for c in rest[-1] if c) < 2:
+                continue
+            if after is None and k == 4:
+                continue                                       # the last slot refills by itself (Wisps)
+            for q in run:
+                out[q][k] = x
+    return out
 
 
 def _gold_near(rows: list[dict], i: int, step: int) -> float | None:
@@ -56,7 +91,7 @@ def purchases(rows: list[dict], game) -> list[dict]:
     cards' cost (False: gold not read around it)}. rows: one game's rows in
     frame order (all of them, not only planning: units can be bought in combat).
     """
-    shops = [(i, s) for i, s in ((i, _shop(r)) for i, r in enumerate(rows)) if s is not None]
+    shops = [(i, s) for i, s in enumerate(steady_cards([_shop(r) for r in rows])) if s is not None]
     out = []
     for n in range(1, len(shops) - 1):
         (i0, a), (i1, b), (_, c) = shops[n - 1], shops[n], shops[n + 1]

@@ -115,3 +115,14 @@ def test_two_components_becoming_an_item_is_a_combine():
             for i in range(4)]
     out, stats = clean_units(rows, [None] * 4, GD, [(2, 2)] * 4)
     assert stats["item_combine"] == 1 and out[2]["board"][0]["items"] == ["Infinity Edge"]
+
+
+def test_card_misread_as_it_is_bought_keeps_its_name():
+    # 4U1ElMhf6m8/game_04 19787: Maokai's card under the cursor read as Akali on the last frame before it left
+    from src.state.events import purchases
+    shop = ["Master Yi", "Lux", "Cassiopeia", "Maokai", "Sivir"]
+    misread = ["Master Yi", "Lux", "Cassiopeia", "Akali", "Sivir"]
+    left = ["Master Yi", "Lux", "Cassiopeia", None, "Sivir"]
+    rows = [{"frame": 10 + i, "shop_visible": True, "shop_slots": s, "gold": g} for i, (s, g) in enumerate(
+        [(shop, 20), (shop, 20), (misread, 20), (left, 20 - GD.cost("Maokai")), (left, 20 - GD.cost("Maokai"))])]
+    assert [(p["name"], p["slot"], p["confirmed"]) for p in purchases(rows, GD)] == [("Maokai", 3, True)]

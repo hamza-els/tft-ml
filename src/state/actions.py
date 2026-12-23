@@ -56,7 +56,7 @@ import numpy as np
 from scipy.optimize import linear_sum_assignment
 
 from src.state.economy import ROUND_XP, WIN_GOLD, is_next, is_pve, round_income, win_rows
-from src.state.events import _shop, purchases
+from src.state.events import _shop, purchases, steady_cards
 from src.state.units import sell_panel
 
 REROLL_COST, XP_COST, XP_PER_BUY = 2, 4, 4
@@ -272,6 +272,33 @@ def special_gone(shops: list, a: int, b: int, game) -> tuple[str | None, int] | 
     return None, 0
 
 
+def card_left(shops: list, name: str, a: int, b: int) -> tuple[int, int] | None:
+    """
+    (row, slot) where a card of this champion left the standing shop between rows a and b and did not come
+    back while that shop stood; None when there is none. For a unit that arrived in the same rows: the two
+    together are a purchase whatever the gold reads (4U1ElMhf6m8/game_04 17330: the win's gold came at the
+    same moment). A shop bought empty can't be told from the sell panel: no answer then.
+    """
+    seen = [i for i, s in enumerate(shops) if s is not None and i <= b]
+    first = max((q for q, i in enumerate(seen) if i <= a), default=0)
+    for i, j in zip(seen[first:], seen[first + 1:]):
+        for k in range(5):
+            if shops[i][k] != name or shops[j][k] is not None:
+                continue
+            if any(x and y and x != y for x, y in zip(shops[i], shops[j])):
+                continue                                       # another shop
+            for s in (s for s in shops[j + 1:] if s is not None):
+                if any(x and y and x != y for x, y in zip(shops[j], s)):
+                    return j, k
+                if s[k] is not None:
+                    if k == SPECIAL_SLOT and s[k] != name:
+                        return j, k
+                    break
+            else:
+                return j, k
+    return None
+
+
 def card_stayed(shops: list, name: str, a: int, b: int) -> bool:
     """
     Whether the shop shows that no card of this champion was bought between rows a and b: one shop
@@ -330,6 +357,7 @@ def _rerolled(a: list | None, b: list | None) -> bool | None:
 
 
 FIGHT_BENCH = True             # use the bench read by slot during fights (fight_snaps)
+LEFT_LOOK = 8                  # frames (4 s) either side of a gold rise searched for the unit leaving the bench
 SALES_AT_ONCE = 4              # most units sold between two gold readings of a fight
 STARS = (1, 2, 3, 4)
 STAR_DIP_ROWS = 20             # a star reading lower than before for longer than twice this many rows, to the end of
@@ -371,6 +399,33 @@ def fill_hidden(snaps: list, rows: list[dict], shops: list) -> int:
             for q in gap:
                 snaps[q] = tuple(sorted(snaps[q] + (u,)))
             count += 1
+    return count
+
+
+def fill_unread(snaps: list, rows: list[dict]) -> int:
+    """
+    A unit whose spot reads _unknown for a while and shows it again after never left: an effect or a panel
+    covered it (kLX5YxRApcc/game_02 15498-15514: Draven "sold" and "bought back" as a reroll brought his
+    card). Changes snaps in place; returns how many were put back.
+    """
+    ok, count = [i for i, s in enumerate(snaps) if s is not None], 0
+    unread = {i: {_pos(u) for u in (rows[i].get("board") or []) + (rows[i].get("bench") or [])
+                  if u.get("name") == "_unknown" and (u.get("hex") is not None or u.get("slot") is not None)}
+              for i in ok}
+    for k, i in enumerate(ok[:-1]):
+        for u in snaps[i]:
+            gap = []
+            for j in ok[k + 1:]:
+                if u[2] not in unread[j] or any(x[2] == u[2] for x in snaps[j]):
+                    break
+                gap.append(j)
+            else:
+                continue
+            others = sum(x[0] == u[0] for x in snaps[i]) - 1
+            if gap and u in snaps[j] and all(sum(x[0] == u[0] for x in snaps[q]) <= others for q in gap):
+                for q in gap:
+                    snaps[q] = tuple(sorted(snaps[q] + (u,)))
+                count += 1
     return count
 
 
@@ -571,7 +626,8 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
     # (units bought in combat show up at the next planning frame; the shop dates the purchase)
     snaps = [None if sell_panel(r) or not r.get("home_board") or not r.get("planning") else _snapshot(r, skip)
              for r in rows]
-    shops = [_shop(r) for r in rows]
+    shops = steady_cards([_shop(r) for r in rows])
+    stats["unread_put_back"] = fill_unread(snaps, rows)
     stats["hidden_put_back"] = fill_hidden(snaps, rows, shops)
     for name, star, spot, f0, f1 in put_back:
         for i in range(n):
@@ -649,7 +705,7 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
         # and no card of it in the shop in between: read as another champion, before any gold is
         # counted (4U1ElMhf6m8/game_04 20767: Kennen in another look read as Varus at 0.2-0.5: a sale and
         # three buys). A star-up made of standing copies, or with its card in the shop, stays.
-        cards = {nm for i in range(a[1], b[0] + 1) for nm in (_shop(rows[i]) or []) if nm}
+        cards = {nm for i in range(a[1], b[0] + 1) for nm in (shops[i] or []) if nm}
         for y in [e for e in ev if e["kind"] == "buy" and e.get("star", 1) > 1 and e["name"] not in cards]:
             x = next((e for e in ev if e["kind"] == "sell" and e["from"] == y["to"] and e["star"] == y["star"]), None)
             if x is not None:
@@ -719,6 +775,11 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
     for e in late_units:
         p = next((p for p in reversed(shop_buys) if id(p) not in linked and p["name"] == e["name"]
                   and p["row"] <= e["_srow"] and e["frame"] - p["frame"] <= UNIT_LATE), None)
+        left = None if p is not None else card_left(shops, e["name"], e["_srow"], e["_row"])
+        if left is not None and not any(q["row"] == left[0] and q["slot"] == left[1] for q in shop_buys):
+            p = {"row": left[0], "frame": rows[left[0]]["frame"], "name": e["name"], "slot": left[1], "confirmed": False}
+            shop_buys.append(p)
+            stats["buy_card_left"] += 1
         if p is not None:
             linked[id(p)] = e
         elif (_round(rows[e["_srow"]]) == _round(rows[e["_row"]]) is not None
@@ -1136,16 +1197,54 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
         last = next((i for i in range(j, e["_srow"], -1) if plan_snaps[i] is not None), None)
         return last is not None and not any(u[0] == e["name"] and u[2] == tuple(e["from"]) for u in plan_snaps[last])
 
+    row_of = {r["frame"]: i for i, r in enumerate(rows)}
+    on_bench = [Counter(u["name"] for u in r.get("bench") or [])
+                if (r.get("bench_read") or snaps[i] is not None) and not sell_panel(r) else None for i, r in enumerate(rows)]
+
+    def left_bench(name: str, g: dict) -> list[int] | None:
+        """
+        The frames at which the bench reading shows copies of a champion leaving as this gold came in: [] when it
+        shows them still there after (or none there before), None when it can't tell.
+        """
+        i, j = row_of[g["state_frame"]], g["_row"]
+        near = [q for q in range(max(0, i - LEFT_LOOK), min(n, j + LEFT_LOOK + 1)) if on_bench[q] is not None
+                and rows[i]["frame"] - LEFT_LOOK <= rows[q]["frame"] <= rows[j]["frame"] + LEFT_LOOK]
+        before, after = [on_bench[q][name] for q in near if q <= i], [on_bench[q][name] for q in near if q >= j]
+        if len(before) < 2 or len(after) < 2 or any(p["name"] == name and i - LEFT_LOOK < p["row"] <= j + LEFT_LOOK for p in shop_buys):
+            return None
+        out, high = [], max(before)
+        for c in range(1, high - min(after) + 1):          # gone from here on (one reading of it back is allowed)
+            at = next((q for k, q in enumerate(near) if on_bench[q][name] <= high - c
+                       and sum(on_bench[x][name] > high - c for x in near[k:]) <= 1), None)
+            if at is not None:
+                out.append(rows[at]["frame"])
+        return out
+
     def sales_for(g: dict) -> list[tuple]:
-        """The sets of gone units whose prices add up to a gold rise (up to SALES_AT_ONCE), fewest first."""
+        """
+        The sets of gone units whose prices add up to a gold rise (up to SALES_AT_ONCE), fewest first. Not a
+        bench unit the bench shows standing on; when it shows some leaving, only the set that left nearest.
+        """
         may = [e for e in late if id(e) not in drop and could_sell_at(e, g["_row"])]
-        out, kinds = [], set()
+        fell = {e["name"]: left_bench(e["name"], g) for e in may if e["from"] is not None and e["from"][0] == "s"}
+        may = [e for e in may if e["from"] is None or e["from"][0] != "s" or fell[e["name"]] != []]
+        out, kinds, seen = [], set(), []
         for size in range(1, SALES_AT_ONCE + 1):
             for sold in combinations(may, size):
                 what = tuple(sorted((e["name"], e.get("star", 1)) for e in sold))      # two Azirs: one answer
-                if what not in kinds and sum(worth[id(e)] for e in sold) == g["gold"]:
-                    kinds.add(what), out.append(sold)
-        return out
+                if what in kinds or sum(worth[id(e)] for e in sold) != g["gold"]:
+                    continue
+                kinds.add(what), out.append(sold)
+                if any(e["from"] is None or e["from"][0] != "s" for e in sold):
+                    continue
+                off = []
+                for nm, c in Counter(e["name"] for e in sold).items():
+                    d = sorted(abs(f - rows[g["_row"]]["frame"]) for f in fell[nm] or ())
+                    off += d[:c] if len(d) >= c else [None]
+                if None not in off:
+                    seen.append((max(off), sold))
+        g["_seen"] = bool(seen)
+        return [sold for d, sold in seen if d == min(x for x, _ in seen)] or out
 
     # gold rises and the units that may explain them, in groups that share units: when a group's rises use
     # up all its units, each was sold, even if equal prices leave open which came first
@@ -1165,10 +1264,10 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
         g, sets = fits[0]
         income.remove(g)
         gold_in = g.pop("gold")
-        home = next(ev for ev in events_by_stretch.values() if any(e is g for e in ev))
+        _, home = next((q, ev) for q, ev in events_by_stretch.items() if any(e is g for e in ev))
         # sure when nothing else fits it, unless monsters drop gold (PvE rounds)
         rnd = _round(rows[g["_row"]])
-        sure = len(sets) == 1 and not (rnd is not None and is_pve(rnd))
+        sure = len(sets) == 1 and (g.pop("_seen", False) or not (rnd is not None and is_pve(rnd)))
         for q, e in enumerate(sets[0]):
             x = g if q == 0 else dict(g)
             x.update(kind="sell", name=e["name"], star=e.get("star", 1), value=worth[id(e)], unit_frame=e["frame"],
@@ -1182,6 +1281,12 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
     for u, x, pve in found_sales:
         if not pve and all(q in drop for q in next((ids for ids in groups if u in ids), {None})):
             x["linked"] = True
+    # a stretch whose assumed income turned out to be such sales is proven with them: a unit sold and a card
+    # bought with its gold at the same moment (4U1ElMhf6m8/game_04 18851: Aphelios for Ahri)
+    for sid, ev in events_by_stretch.items():
+        if status_of.get(sid) == "income" and not any(e["kind"] == "income" and not e.get("source") for e in ev):
+            if all(e.get("linked") for e in ev if any(e is x for _, x, _ in found_sales)):
+                status_of[sid] = "linked"
     for sid in list(events_by_stretch):
         events_by_stretch[sid] = [e for e in events_by_stretch[sid] if id(e) not in drop]
     placed = {id(e) for ev in events_by_stretch.values() for e in ev}
@@ -1227,10 +1332,21 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
             e["stretch"] = sid
             e["check"] = "linked" if e.pop("linked", False) else st
             actions.append(e)
+    # a unit sold off the bench, seen gone only at the next settled set: when the bench reading shows it leave
+    for e in actions:
+        if e["kind"] != "sell" or e["check"] == "linked" or not e.get("_wide") or (e.get("from") or "h")[0] != "s":
+            continue
+        near = [q for q in range(row_of[e["state_frame"]], row_of[e["frame"]] + 1) if on_bench[q] is not None]
+        at = next((k for k, q in enumerate(near) if k and all(
+            on_bench[x][e["name"]] < on_bench[near[0]][e["name"]] for x in near[k:])), None)
+        if at is not None and near[at] < row_of[e["frame"]]:
+            e["unit_frame"] = e.get("unit_frame", e["frame"])
+            e["_row"], e["frame"], e["state_frame"] = near[at], rows[near[at]]["frame"], rows[near[at - 1]]["frame"]
+            stats["sell_dated_by_bench"] += 1
     order = {"sell": 0, "buy": 1, "gain": 1, "buy_special": 1, "star_up": 2, "reroll": 3, "buy_xp": 4}
     actions.sort(key=lambda e: (e["_row"], order.get(e["kind"], 5)))
     for e in actions:
-        e.pop("_row", None), e.pop("_srow", None), e.pop("_late", None), e.pop("_free", None)
+        e.pop("_row", None), e.pop("_srow", None), e.pop("_late", None), e.pop("_free", None), e.pop("_seen", None), e.pop("_wide", None)
         stats[e["kind"]] += 1
         if e["confirmed"]:
             stats[f"{e['kind']}_confirmed"] += 1

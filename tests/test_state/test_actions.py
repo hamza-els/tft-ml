@@ -3,9 +3,11 @@
 import sys
 from pathlib import Path
 
+import pytest  # noqa: E402
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from src.state.actions import _xp_gain, derive_actions, diff_units, sell_value, steady_gold  # noqa: E402
+from src.state.actions import _xp_gain, derive_actions, diff_units, proven, sell_value, steady_gold  # noqa: E402
 from src.state.game_data import load_game_data  # noqa: E402
 
 GAME = load_game_data()
@@ -916,3 +918,55 @@ def test_shop_uncovered_again_is_no_reroll():
     rows = [_row(10, 30, a), _row(11, 30, a), _row(12, 30, covered), _row(13, 30, covered), _row(14, 28, a), _row(15, 28, a)]
     actions, _ = derive_actions(rows, GAME)
     assert not [x for x in actions if x["kind"] == "reroll"]
+
+
+def test_card_gone_as_its_unit_arrives_is_a_buy_even_when_gold_stands_still():
+    # 4U1ElMhf6m8/game_04 17330: the win's gold came on the frame before, so gold read 10, 10
+    shop1 = [None] + SHOP_A[1:]
+    rows = [_row(10, 10, SHOP_A), _row(11, 10, SHOP_A)] + [
+        _row(f, 10, shop1, bench=[("Yorick", 1, 0)]) for f in (12, 13, 14, 15)]
+    actions, _ = derive_actions(rows, GAME)
+    buys = [a for a in actions if a["kind"] in ("buy", "gain")]
+    assert [(a["kind"], a["name"], a.get("slot")) for a in buys] == [("buy", "Yorick", 0)]
+
+
+def test_card_covered_for_a_moment_as_a_unit_arrives_is_no_buy():
+    covered = [None] + SHOP_A[1:]
+    rows = [_row(10, 10, SHOP_A), _row(11, 10, SHOP_A), _row(12, 10, covered, bench=[("Yorick", 1, 0)])] + [
+        _row(f, 10, SHOP_A, bench=[("Yorick", 1, 0)]) for f in (13, 14, 15)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a["name"]) for a in actions if a["kind"] in ("buy", "gain")] == [("gain", "Yorick")]
+
+
+def test_unit_unreadable_at_its_own_spot_never_left():
+    # kLX5YxRApcc/game_02 15498-15514: Draven behind an effect as planning starts, read as _unknown at the same
+    # hex, then back in view as a reroll brings a Draven card
+    at, unread, second = [("Draven", 1, (3, 6))], [("_unknown", 1, (3, 6))], [("Draven", 1, 0)]
+    new = ["Yorick", "Draven", "Rakan", "Akali", "Kobuko"]
+    rows = [_row(10, 10, SHOP_A, board=at, bench=second), _row(11, 10, SHOP_A, board=at, bench=second),
+            _row(40, 10, SHOP_A, planning=False), _row(60, 16, SHOP_B, planning=False, round_num=4),
+            _row(61, 16, SHOP_B, board=unread, bench=second, round_num=4),
+            _row(62, 16, SHOP_B, board=unread, bench=second, round_num=4)] + [
+        _row(f, 14, new, board=at, bench=second, round_num=4) for f in (63, 64, 65)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [a["kind"] for a in actions if a["kind"] != "income"] == ["reroll"]
+    assert all(a["confirmed"] for a in actions)
+
+
+@pytest.mark.parametrize("end", [30, 60])
+def test_bench_reading_tells_which_of_two_equal_units_was_sold_when(end):
+    # 4U1ElMhf6m8/game_04 19118-19121, 18849-18851: units of one price gone over a fight, a card bought with
+    # the second one's gold so the counter stands still: the bench shows which left at which moment
+    price, card = 1, "Akali"
+    left = [None if c == card else c for c in SHOP_A]
+    rows = [_row(10, 10, SHOP_A, bench=[("Varus", 1, 0), ("Leona", 1, 1)]),
+            _row(11, 10, SHOP_A, bench=[("Varus", 1, 0), ("Leona", 1, 1)]),
+            _fight_row(20, 10, [("Varus", 1, 0), ("Leona", 1, 1)]), _fight_row(21, 10, [("Varus", 1, 0), ("Leona", 1, 1)]),
+            _fight_row(22, 10 + price, [("Varus", 1, 0)]),
+            dict(_fight_row(23, 10 + price, [(card, 1, 4)]), shop_slots=left),        # he moves it about
+            dict(_fight_row(24, 10 + price, [(card, 1, 5)]), shop_slots=left),
+            _row(end, 10 + price, left, bench=[(card, 1, 6)]), _row(end + 1, 10 + price, left, bench=[(card, 1, 6)])]
+    actions, _ = derive_actions(rows, GAME)
+    assert sorted((a["kind"], a["name"], a["frame"]) for a in actions) == [
+        ("buy", card, 23), ("sell", "Leona", 22), ("sell", "Varus", 23)]
+    assert all(proven(a) for a in actions)
