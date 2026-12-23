@@ -31,12 +31,33 @@ def test_nothing_is_said_when_it_is_unclear():
     assert landings([scan(10, {"s0": "A"}), scan(12, {"s0": ("A", 2)})], [buy(12, "Lulu", 11)]) == {}
     assert landings([scan(10, {}), scan(12, {"s0": "A", "s1": "B"})], [buy(12, "Lulu", 11)]) == {}
     assert landings([scan(10, {}, covered=["s0"]), scan(12, {"s0": "A"})], [buy(12, "Lulu", 11)]) == {}
-    assert landings([scan(10, {}), scan(40, {"s0": "A"})], [buy(12, "Lulu", 11)]) == {}      # seen far too late
+    assert landings([scan(10, {}), scan(400, {"s0": "A"})], [buy(12, "Lulu", 11)]) == {}     # seen far too late
 
 
 def test_a_unit_that_shows_up_a_moment_late_still_counts():
     scans = [scan(10, {}), scan(12, {}, covered=["s0"]), scan(14, {"s0": "B"})]
     assert landings(scans, [buy(12, "Lulu", 11)]) == {(2, "s0"): "Lulu"}
+
+
+def test_a_bench_bar_that_blinks_out_is_not_a_new_unit():
+    """Set 19, y9MEXIgsZhw 1425: the bars of s2 and s4 were gone for two frames just before the purchase."""
+    scans = [scan(8, {"s2": "A", "s4": "B"}), scan(10, {}), scan(12, {"s0": "C", "s2": "A", "s4": "B"})]
+    assert landings(scans, [buy(12, "Katarina", 11)]) == {(2, "s0"): "Katarina"}
+
+
+def test_a_unit_bought_into_a_slot_just_emptied():
+    scans = [scan(8, {"s0": "A"}), scan(10, {"h33": "A"}), scan(12, {"s0": "B", "h33": "A"})]
+    assert landings(scans, [buy(12, "Lulu", 11)]) == {(2, "s0"): "Lulu"}
+
+
+def test_a_unit_bought_during_a_fight_is_seen_after_it():
+    scans = [scan(10, {"s0": "A"}), scan(90, {"s0": "A", "s1": "B"})]
+    assert landings(scans, [buy(40, "Lulu", 39)]) == {(1, "s1"): "Lulu"}
+
+
+def test_a_unit_moved_from_the_board_is_not_the_bought_one():
+    scans = [scan(10, {"h33": "A"}), scan(12, {"s0": "A", "s1": "B"})]
+    assert landings(scans, [buy(12, "Lulu", 11)]) == {(1, "s1"): "Lulu"}
 
 
 def test_units_are_followed_where_they_stand_and_where_they_go():
@@ -50,6 +71,12 @@ def test_a_hidden_unit_is_picked_up_again():
     scans = [scan(10, {"s0": "A"}), scan(11, {}, covered=["s0"]), scan(12, {"s0": "A"})]
     t = follow(scans)
     assert t[(0, "s0")] == t[(2, "s0")]
+
+
+def test_one_odd_frame_does_not_end_a_unit():
+    """An effect over the unit for a frame: the odd picture is its own, the unit goes on after it."""
+    t = follow([scan(10, {"s0": "A"}), scan(11, {"s0": "A"}), scan(12, {"s0": "C"}), scan(13, {"s0": "A"})])
+    assert t[(0, "s0")] == t[(1, "s0")] == t[(3, "s0")] != t[(2, "s0")]
 
 
 def test_a_track_takes_its_commonest_name_and_reports_doubt():

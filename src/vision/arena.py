@@ -32,6 +32,7 @@ Planning phase, signs that must all agree (`planning_rows`):
     the enemy but enemy health bars may not be drawn yet.
 """
 
+from bisect import bisect_left
 from pathlib import Path
 
 import cv2
@@ -63,6 +64,36 @@ def home_board_mask(signatures: list, cfg: dict | None = None) -> list[bool]:
     return [bool(s) and float(np.abs(np.array(s) - median).mean()) <= limit for s in signatures]
 
 
+NEAR_OWN = 40          # own-board frames either side of a frame that say how his arena looks at that time
+MIN_OWN = 20           # fewer than this in the whole game: the game's commonest arena decides
+
+
+def _home_by_colour(rows: list[dict], cfg: dict | None = None) -> list[bool]:
+    """
+    True where the arena looks like his own at that point of the game. In Set 19 an arena can change
+    during the game (a street in stages 1-2, a concert stage from 3-1; one look per game made all of
+    stage 1 someone else's board, 2026-12-23), so the look comes from the nearest frames that are surely
+    his own: only his augment bar on screen, before and after.
+    """
+    cfg = cfg or vision_cfg["arena"]
+    sigs = [r.get("arena_sig") for r in rows]
+    own = [i for i, r in enumerate(rows) if sigs[i] and r.get("stage") != 1 and r.get("augments") and not r.get("away_augments")]
+    if len(own) < MIN_OWN:
+        return home_board_mask(sigs, cfg)
+    looks = np.array([sigs[i] for i in own], dtype=np.float32)
+    limit = float(cfg["max_distance"])
+    medians: dict[tuple[int, int], np.ndarray] = {}
+    out = []
+    for i, sig in enumerate(sigs):
+        k = bisect_left(own, i)
+        near = [(a, b) for a, b in ((max(0, k - NEAR_OWN), k), (k, min(len(own), k + NEAR_OWN))) if b > a]
+        for ab in near:
+            if ab not in medians:
+                medians[ab] = np.median(looks[ab[0]:ab[1]], axis=0)
+        out.append(bool(sig) and any(float(np.abs(np.array(sig) - medians[ab]).mean()) <= limit for ab in near))
+    return out
+
+
 def pve_round(stage, round_num) -> bool:
     """
     Rounds against monsters: stage 1 from 1-2 on, and x-7. The monsters stand on the far half
@@ -82,7 +113,7 @@ def home_board_rows(rows: list[dict], cfg: dict | None = None) -> list[bool]:
     Rows from before those fields existed count as home.
     """
     sigs = [r.get("arena_sig") for r in rows]
-    by_colour = home_board_mask(sigs, cfg) if any(sigs) else [True] * len(rows)
+    by_colour = _home_by_colour(rows, cfg) if any(sigs) else [True] * len(rows)
     out = []
     for row, colour in zip(rows, by_colour):
         if row.get("stage") == 1:

@@ -38,7 +38,7 @@ from src.utils.frames import frame_name, frame_tag
 SCANS = paths.CROPS / "scan"
 QUEUE = paths.CROPS / "confirm_queue.json"
 LOOKS_MODEL = paths.REPO / "assets" / "unit_classifier.pt"      # the previous set's: used for its features only
-NEW_LOOK = 0.93        # a unit's further pictures are kept when less alike than this to the kept ones
+NEW_LOOK = 0.85        # a unit's further pictures are kept when less alike than this to the kept ones
 MAX_LOOKS = 4          # pictures per unit
 MIN_NAMED = 2          # named units a champion needs before others are guessed to be it
 
@@ -122,6 +122,9 @@ def load_game(path: Path) -> dict:
     z = np.load(path)
     vod, game = path.stem.rsplit("__", 1)
     look, frame, at = z["look"].astype(np.float32), z["frame"], z["at"]
+    if len(look):                       # centred: see src/state/unit_names.py
+        look = look - look.mean(axis=0)
+        look /= np.maximum(np.linalg.norm(look, axis=1, keepdims=True), 1e-6)
     by_frame = defaultdict(list)
     for k, f in enumerate(frame):
         by_frame[float(f)].append(k)
