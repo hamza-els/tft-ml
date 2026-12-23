@@ -49,6 +49,7 @@ from src.state.game_data import load_game_data
 from src.utils import paths
 from src.utils.config import vision_cfg
 from src.vision.items import ItemColumnReader
+from src.utils.frames import frame_name
 
 SEEN = paths.REPO / vision_cfg["item_column"]["seen_dir"]
 OFFICIAL = paths.REPO / vision_cfg["template_matching"]["item_dir"]
@@ -136,7 +137,7 @@ class Namer:
         if name not in self.where:
             return None
         vod, game, n = self.where[name]
-        frame = cv2.imread(str(paths.FRAMES / vod / game / f"frame_{n:06d}.jpg"))
+        frame = cv2.imread(str(paths.FRAMES / vod / game / frame_name(n)))
         if frame is None:
             return None
         r = self.reader

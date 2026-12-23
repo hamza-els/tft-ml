@@ -34,9 +34,8 @@ positions and items on units are in the rows but not encoded yet.
 
 import numpy as np
 
-from src.state.game_data import MAX_COST, GameData, load_game_data
+from src.state.game_data import GameData, load_game_data
 
-MAX_LEVEL = 10
 MAX_GOLD = 100
 MAX_STREAK = 10
 MAX_BOARD = 12
@@ -87,7 +86,7 @@ class StateEncoder:
 
         champs, traits = self.game.champion_names, self.game.trait_names
         units = self.game.unit_names
-        costs = [f"cost_{c}" for c in range(1, MAX_COST + 1)]
+        costs = [f"cost_{c}" for c in range(1, self.game.max_cost + 1)]
         # (block name, feature names) in vector order
         self.blocks: list[tuple[str, list[str]]] = [
             ("scalars", SCALAR_NAMES),
@@ -134,7 +133,7 @@ class StateEncoder:
             _clip(min(gold // 10, 5), 5),                 # interest earned at round end
             _clip(10 - gold % 10 if row.get("gold") is not None and gold < 50 else 0, 10),
             _clip(row.get("hp") or 0, 100),
-            _clip(level, MAX_LEVEL),
+            _clip(level, self.game.max_level),
             _clip(xp_cur / xp_need, 1) if has_xp else 0.0,
             _clip(xp_need - xp_cur, 100) if has_xp else 0.0,
             float(np.clip(streak / MAX_STREAK, -1, 1)),
@@ -166,7 +165,7 @@ class StateEncoder:
         return np.minimum(vec, 1.0)
 
     def _cost_mix(self, names: list[str], top: int) -> list[float]:
-        mix = [0.0] * MAX_COST
+        mix = [0.0] * self.game.max_cost
         for name in names:
             cost = self.game.cost(name)
             if cost:
@@ -241,12 +240,12 @@ class StateEncoder:
         parts = [
             self._scalars(row, game_start_sec),
             self._lobby(row),
-            [g.cost(n) / MAX_COST if n else 0.0 for n in slots],
+            [g.cost(n) / g.max_cost if n else 0.0 for n in slots],
             self._champion_counts(shop, SHOP_SLOTS),
             self._cost_mix(shop, SHOP_SLOTS),
             self._trait_vector(shop),
             [len(shop) / SHOP_SLOTS,
-             _clip(sum(g.cost(n) for n in shop), SHOP_SLOTS * MAX_COST),
+             _clip(sum(g.cost(n) for n in shop), SHOP_SLOTS * g.max_cost),
              sum(1 for n in shop if n in owned) / SHOP_SLOTS,
              sum(1 for n in shop if n in g.champions
                  and board_traits & set(g.champions[n].traits)) / SHOP_SLOTS],
@@ -255,7 +254,7 @@ class StateEncoder:
             self._trait_vector(lasting_names, lasting),
             tiers,
             [_clip(len(board), MAX_BOARD),
-             _clip(team_size - slots_used, MAX_LEVEL) if has_board else 0.0,
+             _clip(team_size - slots_used, g.max_level) if has_board else 0.0,
              _clip(self._value(board_units), 150),
              _clip(active, 10)],
             self._champion_counts(bench, 3, units=True),

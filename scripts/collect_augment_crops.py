@@ -38,6 +38,7 @@ from src.state.game_data import GameData
 from src.utils import paths
 from src.vision.arena import home_board_rows
 from src.vision.augments import AugmentReader, expected_counts
+from src.utils.frames import frame_name, frame_tag
 
 LABELS = paths.REPO / "data" / "processed" / "augment_labels.json"
 OUT = paths.LOCAL / "augment_crops" / "frames"
@@ -94,7 +95,7 @@ def main():
         picks = [cands[i] for i in np.unique(np.linspace(0, len(cands) - 1, min(args.per_game, len(cands))).astype(int))]
         per_slot: dict[int, list[tuple[int, np.ndarray]]] = {}
         for r in picks:
-            img = cv2.imread(str(folder / f"frame_{r['frame']:06d}.jpg"))
+            img = cv2.imread(str(folder / frame_name(r['frame'])))
             if img is None:
                 continue
             for k, icon in enumerate(reader.icons(img, expected_counts(r.get("stage"), r.get("round_num")))):
@@ -104,7 +105,7 @@ def main():
             good = keep_agreeing(crops, args.min_agree)
             dropped += len(crops) - len(good)
             for frame, icon in good:
-                name = f"{vod}__{game}__a{k}__{frame:06d}.png"
+                name = f"{vod}__{game}__a{k}__{frame_tag(frame)}.png"
                 cv2.imwrite(str(OUT / name), icon)
                 index[name] = names[k]
                 kept += 1

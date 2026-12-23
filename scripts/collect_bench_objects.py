@@ -38,6 +38,7 @@ import numpy as np
 from src.utils import paths
 from src.vision.bench import game_bench
 from src.vision.tooltip import panel_in_crop
+from src.utils.frames import frame_name, frame_tag
 
 QUEUE = paths.LOCAL / "unit_crops" / "bench_objects_queue.json"
 
@@ -85,7 +86,7 @@ def main():
                     free = [s for s in range(bench.slots) if s not in taken]
                     if not free:
                         continue
-                    frame = cv2.imread(str(frames_root / vod / game / f"frame_{r['frame']:06d}.jpg"))
+                    frame = cv2.imread(str(frames_root / vod / game / frame_name(r['frame'])))
                     if frame is None:
                         continue
                     covered = bench.covered(frame)
@@ -94,7 +95,7 @@ def main():
                         c = frame[max(0, y):y + h, max(0, x):x + w]
                         if covered[s] or panel_in_crop(c):
                             continue
-                        if f"{vod}__{game}__f{r['frame']:06d}__s{s}__slot.jpg" in labelled:
+                        if f"{vod}__{game}__f{frame_tag(r['frame'])}__s{s}__slot.jpg" in labelled:
                             continue
                         if clf is not None:
                             samples.append((key, s, r["frame"], c))
@@ -154,10 +155,10 @@ def main():
             (paths.CROP_IMAGES / name).unlink(missing_ok=True)
     names = []
     for sc, vod, game, s, f, stage, rnd in chosen:
-        fp = frames_root / vod / game / f"frame_{f:06d}.jpg"
+        fp = frames_root / vod / game / frame_name(f)
         frame = cv2.imread(str(fp))
         x, y, w, h = windows[(vod, game)].window(s)
-        name = f"{vod}__{game}__f{f:06d}__s{s}__slot.jpg"
+        name = f"{vod}__{game}__f{frame_tag(f)}__s{s}__slot.jpg"
         cv2.imwrite(str(paths.CROP_IMAGES / name), frame[max(0, y):y + h, max(0, x):x + w],
                     [cv2.IMWRITE_JPEG_QUALITY, 95])
         index[name] = {"frame_path": str(fp), "window": [x, y, w, h], "stage": stage, "round": rnd,

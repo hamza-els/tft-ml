@@ -19,19 +19,13 @@ import torch
 
 from src.utils.config import vision_cfg
 from src.vision.hud import HudDetector, HudState, shift
+from src.state.game_data import load_game_data
 from src.vision.text_bank import EMPTY, text_bank
 
 _ROOT = Path(__file__).resolve().parents[2]
 
 # One OCR text detection: (x, y, w, h) in frame pixels, text, confidence.
 TextBox = tuple[tuple[int, int, int, int], str, float]
-
-
-def _load_champion_list(path: str | None) -> list[str]:
-    if not path or not (_ROOT / path).exists():
-        return []
-    lines = (_ROOT / path).read_text(encoding="utf-8").splitlines()
-    return [line.strip() for line in lines if line.strip()]
 
 
 _OCR_CFG = vision_cfg["ocr"]
@@ -51,7 +45,7 @@ def field_region(key: str, hud: HudState) -> tuple[int, int, int, int]:
 
 
 SHOP_SLOTS: list[tuple[int, int, int, int]] = [tuple(v) for v in _OCR_CFG["shop_slots"]]
-CHAMPIONS: list[str] = _load_champion_list(_OCR_CFG.get("champion_list"))
+CHAMPIONS: list[str] = load_game_data().champion_names        # names on the shop cards
 
 # Per-region OCR allowlists
 _ALLOWLIST: dict[str, str] = {

@@ -1,0 +1,4196 @@
+{
+ "100% Chance of Slay": {
+  "api_names": [
+   "DA_19_HundredPercentChanceOfSlay"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "3/4 Time": {
+  "api_names": [
+   "DA_ThreeFourTime"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "4/4 Time": {
+  "api_names": [
+   "DA_FourFourTime"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Advanced Loan": {
+  "api_names": [
+   "DA_AdvancedLoan"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Advanced Loan+": {
+  "api_names": [
+   "DA_AdvancedLoanPlus"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Aim High": {
+  "api_names": [
+   "DA_19_AimHigh"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "All That Shimmers": {
+  "api_names": [
+   "DA_AllThatShimmers"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "All That Shimmers+": {
+  "api_names": [
+   "DA_AllThatShimmers+"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Arcane Viktor-y": {
+  "api_names": [
+   "DA_ArcaneViktory"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Arcanist Circlet": {
+  "api_names": [
+   "DA_19_ArcanistCirclet"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Arcanist Crown": {
+  "api_names": [
+   "DA_19_ArcanistCrown"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Armed and Generous": {
+  "api_names": [
+   "DA_ArmedAndGenerous"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Armor Stand": {
+  "api_names": [
+   "DA_ArmorStand"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2"
+  ]
+ },
+ "Ascension": {
+  "api_names": [
+   "DA_Ascension"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Augmented Power": {
+  "api_names": [
+   "DA_AugmentedPower"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Axe Crescendo": {
+  "api_names": [
+   "DA_Olaf19_HeroAugment"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Backline Blueprint": {
+  "api_names": [
+   "DA_BacklineBlueprint"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Backup Bows": {
+  "api_names": [
+   "DA_BackupBows"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Band of Thieves": {
+  "api_names": [
+   "DA_BandOfThieves"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Band of Thieves II": {
+  "api_names": [
+   "DA_BandOfThievesII"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Band of Thieves II+": {
+  "api_names": [
+   "DA_BandOfThievesIIPlus"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Band of Thieves II++": {
+  "api_names": [
+   "DA_BandOfThievesIIPlusPlus"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Baron's Lair": {
+  "api_names": [
+   "DA_BaronsLair"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Battle of the Bands": {
+  "api_names": [
+   "DA_BattleOfTheBands"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Beach Pop Circlet": {
+  "api_names": [
+   "DA_19_OceanSongCirclet"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Beach Pop Crown": {
+  "api_names": [
+   "DA_19_OceanSongCrown"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Belt Overflow": {
+  "api_names": [
+   "DA_BeltOverflow"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Beltsmith": {
+  "api_names": [
+   "DA_BeltSmith1"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Beltsmith II": {
+  "api_names": [
+   "DA_BeltSmith2"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Big Grab Bag": {
+  "api_names": [
+   "DA_BigGrabBag"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Big Solo": {
+  "api_names": [
+   "DA_Augment19_Heartsteel_BigSolo"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Birthday Present": {
+  "api_names": [
+   "DA_BirthdayPresent"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Birthday Reunion": {
+  "api_names": [
+   "DA_BirthdayReunion"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Bite Marks": {
+  "api_names": [
+   "DA_Elise19_HeroAugment"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Blind Box": {
+  "api_names": [
+   "DA_VIPAccess",
+   "DA_VIPAccessPlus",
+   "DA_VIPAccessPlusPlus"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Blind Box II": {
+  "api_names": [
+   "DA_VIPAccessII",
+   "DA_VIPAccessIIPlus"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2"
+  ]
+ },
+ "Bodyguard Training": {
+  "api_names": [
+   "DA_BodyguardTraining"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Bonus Gifts": {
+  "api_names": [
+   "DA_BonusGift"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Bonus Gifts+": {
+  "api_names": [
+   "DA_BonusGiftPlus"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Booster Box": {
+  "api_names": [
+   "DA_BoosterBox"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Booster Pack": {
+  "api_names": [
+   "DA_BoosterPack"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Booster Pack+": {
+  "api_names": [
+   "DA_BoosterPackPlus"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Booster Pack++": {
+  "api_names": [
+   "DA_BoosterPackPlusPlus"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Boxing Lessons": {
+  "api_names": [
+   "DA_BoxingLessons"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Branching Out": {
+  "api_names": [
+   "DA_BranchingOut"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Branching Out+": {
+  "api_names": [
+   "DA_BranchingOutPlus"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Bronze For Life": {
+  "api_names": [
+   "DA_BronzeForLifeI"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Bronze For Life II": {
+  "api_names": [
+   "DA_BronzeForLifeII"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Build A Bud": {
+  "api_names": [
+   "DA_BuildABud"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Bundle o' Shrooms": {
+  "api_names": [
+   "DA_BundleOShrooms"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Bundle o' Shrooms II": {
+  "api_names": [
+   "DA_BundleOShrooms"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Buried Treasures III": {
+  "api_names": [
+   "DA_BuriedTreasuresIII"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Calculated Loss": {
+  "api_names": [
+   "DA_CalculatedLoss"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Call To Chaos": {
+  "api_names": [
+   "DA_CallToChaos"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Called Shot": {
+  "api_names": [
+   "DA_CalledShot"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Capital Gains": {
+  "api_names": [
+   "DA_CapitalGainsI"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Capital Gains II": {
+  "api_names": [
+   "DA_CapitalGainsII"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Caretaker's Ally": {
+  "api_names": [
+   "DA_CaretakersAlly"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Caretaker's Favor": {
+  "api_names": [
+   "DA_CaretakersFavor"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Carve a Path": {
+  "api_names": [
+   "DA_CarveAPath"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Caster Apprentice": {
+  "api_names": [
+   "DA_CasterApprentice"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Celestial Blessing": {
+  "api_names": [
+   "DA_CelestialBlessingI"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Celestial Blessing II": {
+  "api_names": [
+   "DA_CelestialBlessingII"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Celestial Blessing III": {
+  "api_names": [
+   "DA_CelestialBlessingIII"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Chalice of Power": {
+  "api_names": [
+   "DA_ChaliceOfPowerAugment"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Challenger's Grace": {
+  "api_names": [
+   "DA_ChallengersGrace"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Champ Delivery": {
+  "api_names": [
+   "DA_ChampDelivery"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Champ Delivery+": {
+  "api_names": [
+   "DA_ChampDeliveryPlus"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Champ Delivery++": {
+  "api_names": [
+   "DA_ChampDeliveryPlusPlus"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Champion Airdrop": {
+  "api_names": [
+   "DA_ChampionAirdrop"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Cheat Code": {
+  "api_names": [
+   "DA_CheatCode"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Cheat Code II": {
+  "api_names": [
+   "DA_CheatCodeGold"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Cheat Code III": {
+  "api_names": [
+   "DA_CheatCodePrismatic"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Choreographer Circlet": {
+  "api_names": [
+   "DA_19_ChoreographerCirclet"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Choreographer Crown": {
+  "api_names": [
+   "DA_19_ChoreographerCrown"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Classical Circlet": {
+  "api_names": [
+   "DA_19_VirtuososCirclet"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Classical Crown": {
+  "api_names": [
+   "DA_19_VirtuososCrown"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Clear Mind": {
+  "api_names": [
+   "DA_ClearMind"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Clockwork Accelerator": {
+  "api_names": [
+   "DA_ClockworkAccelerator"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Cloning": {
+  "api_names": [
+   "DA_Cloning"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Cluttered Mind": {
+  "api_names": [
+   "DA_ClutteredMind"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Cognitive Overload": {
+  "api_names": [
+   "DA_CognitiveOverload"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Cognitive Tax": {
+  "api_names": [
+   "DA_CognitiveTax"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Cognitive Tax+": {
+  "api_names": [
+   "DA_CognitiveTaxPlus"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Comeback Story": {
+  "api_names": [
+   "DA_ComebackStory"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Commerce Core": {
+  "api_names": [
+   "DA_CommerceCore"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Component Buffet": {
+  "api_names": [
+   "DA_ComponentBuffet"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": []
+ },
+ "Component Quest": {
+  "api_names": [
+   "DA_ComponentQuest"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Construct a Companion": {
+  "api_names": [
+   "DA_ConstructACompanion"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Cooking Pot": {
+  "api_names": [
+   "DA_CookingPot"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Corrosion": {
+  "api_names": [
+   "DA_Corrosion"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Crafted Crafting": {
+  "api_names": [
+   "DA_CraftedCrafting"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Crit Rune": {
+  "api_names": [
+   "DA_CritQuintessence"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Crit Rune+": {
+  "api_names": [
+   "DA_CritQuintessence"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Cry Me A River": {
+  "api_names": [
+   "DA_CryMeARiver"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2"
+  ]
+ },
+ "Cursed Crown": {
+  "api_names": [
+   "DA_CursedCrown"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2"
+  ]
+ },
+ "Cybernetic Implants": {
+  "api_names": [
+   "DA_CyberneticImplants_Gold"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Cybernetic Uplink": {
+  "api_names": [
+   "DA_CyberneticUplink_Gold"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Dance Party": {
+  "api_names": [
+   "DA_Choreographer19_DanceParty"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Dancin' n' Prancin'": {
+  "api_names": [
+   "DA_Lillia19_HeroAugment"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Deadlier Blades": {
+  "api_names": [
+   "DA_DeadlierBlades"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Deadlier Caps": {
+  "api_names": [
+   "DA_DeadlierCaps"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Death by a Thousand Cuts": {
+  "api_names": [
+   "DA_Swiftstriker19_DeathByAThousandCuts"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Deathbringer": {
+  "api_names": [
+   "DA_DemonVision19_Deathbringer"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Dig on This": {
+  "api_names": [
+   "DA_Jazz19_DigOnThis"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2"
+  ]
+ },
+ "Double Trouble": {
+  "api_names": [
+   "DA_DoubleTrouble"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2"
+  ]
+ },
+ "Dummify": {
+  "api_names": [
+   "DA_Dummify"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Duo Queue": {
+  "api_names": [
+   "DA_DuoQueue"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Duplicator Deal": {
+  "api_names": [
+   "DA_DuplicatorDeal"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Early Learnings": {
+  "api_names": [
+   "DA_EarlyLearnings"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Electrocharge": {
+  "api_names": [
+   "DA_ElectrochargeI"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Electrocharge II": {
+  "api_names": [
+   "DA_ElectrochargeII"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Epic Rolldown": {
+  "api_names": [
+   "DA_EpicRolldown"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Epoch": {
+  "api_names": [
+   "DA_Epoch"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Epoch+": {
+  "api_names": [
+   "DA_EpochPlus"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Espresso": {
+  "api_names": [
+   "DA_ThatsThatEspresso"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Exclusive Customization": {
+  "api_names": [
+   "DA_ExclusiveCustomization"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Expected Unexpectedness": {
+  "api_names": [
+   "DA_ExpectedUnexpectedness"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Expedition": {
+  "api_names": [
+   "DA_Expedition"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Explosive Growth": {
+  "api_names": [
+   "DA_ExplosiveGrowth"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Explosive Growth+": {
+  "api_names": [
+   "DA_ExplosiveGrowthPlus"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Extra Buckles": {
+  "api_names": [
+   "DA_ExtraBuckles"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "FOURcing": {
+  "api_names": [
+   "DA_18_FOURcing"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Feeling Lucky": {
+  "api_names": [
+   "DA_FeelingLucky"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Feeling Lucky+": {
+  "api_names": [
+   "DA_FeelingLucky"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Fighter Apprentice": {
+  "api_names": [
+   "DA_FighterApprentice"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Fighter Flight": {
+  "api_names": [
+   "DA_FighterFlight"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Fighter Flight II": {
+  "api_names": [
+   "DA_FighterFlightII"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Find Your Center": {
+  "api_names": [
+   "DA_FindYourCenter"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Flexible": {
+  "api_names": [
+   "DA_Flexible"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Flowing Tears": {
+  "api_names": [
+   "DA_FlowingTears"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Focused Fire": {
+  "api_names": [
+   "DA_FocusedFire"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Forever Burning Brighter": {
+  "api_names": [
+   "DA_IonicSpark19_ForeverBurningBrighter"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Forge A Friend": {
+  "api_names": [
+   "DA_ForgeAFriend"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Forged In Strength": {
+  "api_names": [
+   "DA_ForgedInStrength"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Frontline Foundation": {
+  "api_names": [
+   "DA_FrontlineFoundation"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Future Focused": {
+  "api_names": [
+   "DA_FutureFocused"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Gain 21 Gold": {
+  "api_names": [
+   "DA_GainGold"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Gain 28 Gold": {
+  "api_names": [
+   "DA_GainGold"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Gathering Storm": {
+  "api_names": [
+   "DA_Pentakill19_GatheringStorm"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Giant and Mighty": {
+  "api_names": [
+   "DA_GiantAndMighty"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Gilded Steel": {
+  "api_names": [
+   "DA_GildedSteel"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Glass Cannon": {
+  "api_names": [
+   "DA_GlassCannon_Silver"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Glass Cannon II": {
+  "api_names": [
+   "DA_GlassCannon_Gold"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Going Long": {
+  "api_names": [
+   "DA_GoingLong"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Gold Destiny": {
+  "api_names": [
+   "DA_GoldDestiny"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Gold Destiny+": {
+  "api_names": [
+   "DA_GoldDestinyPlus"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Golden Gamble": {
+  "api_names": [
+   "DA_GoldenGamble"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Golden Gamble+": {
+  "api_names": [
+   "DA_GoldenGamblePlus"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Golden Gamble++": {
+  "api_names": [
+   "DA_GoldenGamblePlusPlus"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Good FOURtune": {
+  "api_names": [
+   "DA_GoodFOURtune"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Good For Something": {
+  "api_names": [
+   "DA_GoodForSomethingI"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Group Hug": {
+  "api_names": [
+   "DA_GroupHugI"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Group Hug II": {
+  "api_names": [
+   "DA_GroupHugII"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Hard Bargain": {
+  "api_names": [
+   "DA_HardBargain"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "He's Electric": {
+  "api_names": [
+   "DA_Kennen19_HeroAugment"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Healing Orbs": {
+  "api_names": [
+   "DA_HealingOrbsI"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Healing Orbs II": {
+  "api_names": [
+   "DA_HealingOrbsII"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Heart of Steel": {
+  "api_names": [
+   "DA_HeartOfSteel"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Heartsteel Circlet": {
+  "api_names": [
+   "DA_19_HeartsteelCirclet"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Heartsteel Crown": {
+  "api_names": [
+   "DA_19_HeartsteelCrown"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Heartsteel Prismatic Tour": {
+  "api_names": [
+   "DA_19_HeartsteelPrismaticTour"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Heartsteel Prismatic Tour+": {
+  "api_names": [
+   "DA_19_HeartsteelPrismaticTourPlus"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Hedge Fund": {
+  "api_names": [
+   "DA_HedgeFund"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Heroic Grab Bag": {
+  "api_names": [
+   "DA_HeroicGrabBag"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Heroic Grab Bag+": {
+  "api_names": [
+   "DA_HeroicGrabBagPlus"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Heroic Grab Bag++": {
+  "api_names": [
+   "DA_HeroicGrabBagPlusPlus"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "High Rolling": {
+  "api_names": [
+   "DA_Renegade19_HighRolling"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2"
+  ]
+ },
+ "Hitmaker Circlet": {
+  "api_names": [
+   "DA_19_HitmakerCirclet"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Hitmaker Crown": {
+  "api_names": [
+   "DA_19_HitmakerCrown"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Hold the Line": {
+  "api_names": [
+   "DA_HoldTheLine"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Hustler": {
+  "api_names": [
+   "DA_Hustler"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Illbeats Circlet": {
+  "api_names": [
+   "DA_19_IllBeatsCirclet"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Illbeats Crown": {
+  "api_names": [
+   "DA_19_IllBeatsCrown"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Immortalized in Theater": {
+  "api_names": [
+   "DA_Classical19_CombatAugment"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Infinity Protection": {
+  "api_names": [
+   "DA_InfinityProtection"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Invested+": {
+  "api_names": [
+   "DA_InvestedPlus"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Invested++": {
+  "api_names": [
+   "DA_InvestedPlusPlus"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Investment Strategy": {
+  "api_names": [
+   "DA_InvestmentStrategyI"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Investment Strategy II": {
+  "api_names": [
+   "DA_InvestmentStrategy"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Ionic Spark Circlet": {
+  "api_names": [
+   "DA_19_IonicSparkCirclet"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Ionic Spark Crown": {
+  "api_names": [
+   "DA_19_IonicSparkCrown"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Ionic Spark Prismatic Tour": {
+  "api_names": [
+   "DA_19_IonicSparkPrismaticTour"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Ionic Spark Prismatic Tour+": {
+  "api_names": [
+   "DA_19_IonicSparkPrismaticTourPlus"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Iron Assets": {
+  "api_names": [
+   "DA_IronAssets"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "It's Me, Baby": {
+  "api_names": [
+   "DA_ItsMeBaby"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Item Grab Bag": {
+  "api_names": [
+   "DA_ItemGrabBag"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Jazz Circlet": {
+  "api_names": [
+   "DA_19_JazzCirclet"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Jazz Crown": {
+  "api_names": [
+   "DA_19_JazzCrown"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Jeweled Lotus": {
+  "api_names": [
+   "DA_JeweledLotus_I"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Jeweled Lotus II": {
+  "api_names": [
+   "DA_JeweledLotus_II"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "K/DA Circlet": {
+  "api_names": [
+   "DA_19_KDACirclet"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "K/DA Crown": {
+  "api_names": [
+   "DA_19_KDACrown"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "K/DA Prismatic Tour": {
+  "api_names": [
+   "DA_19_KDAPrismaticTour"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "K/DA Prismatic Tour+": {
+  "api_names": [
+   "DA_19_KDAPrismaticTourPlus"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Keeping Tempo": {
+  "api_names": [
+   "DA_Steamroll"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Kick Start": {
+  "api_names": [
+   "DA_KickStart"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Kingslayer": {
+  "api_names": [
+   "DA_Kingslayer"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2"
+  ]
+ },
+ "Know Your Enemy": {
+  "api_names": [
+   "DA_KnowYourEnemy"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": []
+ },
+ "Knowledge Download": {
+  "api_names": [
+   "DA_KnowledgeDownload"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Knowledge Download II": {
+  "api_names": [
+   "DA_GainGold"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Late Game Scaling": {
+  "api_names": [
+   "DA_LateGameScaling"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Late Game Specialist": {
+  "api_names": [
+   "DA_LateGameSpecialist"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Latent Forge": {
+  "api_names": [
+   "DA_LatentForge"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Legion Of Threes": {
+  "api_names": [
+   "DA_LegionOfThrees"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Level Up!": {
+  "api_names": [
+   "DA_LevelUp"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Lifeguard on Duty": {
+  "api_names": [
+   "DA_Renekton19_HeroAugment"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Light up the Sky": {
+  "api_names": [
+   "DA_IonicSpark19_LightUpTheSky"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Living Forge": {
+  "api_names": [
+   "DA_LivingForge"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Loaded Dice": {
+  "api_names": [
+   "DA_LoadedDice"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Lucky Gloves": {
+  "api_names": [
+   "DA_LuckyGloves"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Lucky Gloves+": {
+  "api_names": [
+   "DA_LuckyGlovesPlus"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Luxury Subscription": {
+  "api_names": [
+   "DA_LuxurySubscription"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Mad Science": {
+  "api_names": [
+   "DA_MadScience"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Magic Roll": {
+  "api_names": [
+   "DA_MagicRoll"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Makeshift Armor": {
+  "api_names": [
+   "DA_MakeshiftArmorI"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Makeshift Armor II": {
+  "api_names": [
+   "DA_MakeshiftArmorII"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Malicious Monetization": {
+  "api_names": [
+   "DA_MaliciousMonetization"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Management Track": {
+  "api_names": [
+   "DA_Augment19_Manager_ManagementTrack"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Management Track+": {
+  "api_names": [
+   "DA_Augment19_Manager_ManagementTrackPlus"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Marksman Apprentice": {
+  "api_names": [
+   "DA_MarksmanApprentice"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Max Build": {
+  "api_names": [
+   "DA_MaxBuild"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Min-Max": {
+  "api_names": [
+   "DA_Min_Max"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Missed Connections": {
+  "api_names": [
+   "DA_MissedConnections"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Money Hungry": {
+  "api_names": [
+   "DA_MoneyHungry_NotBroken"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Money Hungry+": {
+  "api_names": [
+   "DA_MoneyHungryPlus"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Money Monsoon": {
+  "api_names": [
+   "DA_MoneyMonsoon"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "NO SCOUT NO PIVOT": {
+  "api_names": [
+   "DA_NoScoutNoPivot"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Nesting Anvils": {
+  "api_names": [
+   "DA_NestingAnvils"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Nesting Anvils+": {
+  "api_names": [
+   "DA_NestingAnvilsPlus"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "One Buff Two Buff": {
+  "api_names": [
+   "DA_OneBuffTwoBuff"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "One Twos Three": {
+  "api_names": [
+   "DA_OneTwosThree"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "One, Two, Five!": {
+  "api_names": [
+   "DA_OneTwoFive"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Our Hearts Aligned": {
+  "api_names": [
+   "DA_IonicSpark19_OurHeartsAligned"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Pain into Passion": {
+  "api_names": [
+   "DA_TrueDamage19_PainIntoPassion"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Pandora's Bench": {
+  "api_names": [
+   "DA_PandorasBench"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2"
+  ]
+ },
+ "Pandora's Items": {
+  "api_names": [
+   "DA_PandorasItemsI"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Pandora's Items II": {
+  "api_names": [
+   "DA_PandorasItemsIIMinus"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Pandora's Items II+": {
+  "api_names": [
+   "DA_PandorasItemsIIPlus"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Pandora's Items II++": {
+  "api_names": [
+   "DA_PandorasItemsIIPlusPlus"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Pandora's Items III": {
+  "api_names": [
+   "DA_PandorasItemsIII"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2"
+  ]
+ },
+ "Partial Ascension": {
+  "api_names": [
+   "DA_PartialAscension"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Patience Is A Virtue": {
+  "api_names": [
+   "DA_PatienceIsAVirtue"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Patient Study": {
+  "api_names": [
+   "DA_PatientStudy"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Pentakill Circlet": {
+  "api_names": [
+   "DA_19_PentakillCirclet"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Pentakill Crown": {
+  "api_names": [
+   "DA_19_PentakillCrown"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Pentakill Prismatic Tour": {
+  "api_names": [
+   "DA_19_PentakillPrismaticTour"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Pentakill Prismatic Tour+": {
+  "api_names": [
+   "DA_19_PentakillPrismaticTourPlus"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Pilfer": {
+  "api_names": [
+   "DA_Pilfer"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Pi\u00f1ata": {
+  "api_names": [
+   "DA_Pinata"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2"
+  ]
+ },
+ "Plot Armor": {
+  "api_names": [
+   "DA_PlotArmor"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Portable Forge": {
+  "api_names": [
+   "DA_PortableForge"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Prismatic Destiny": {
+  "api_names": [
+   "DA_PrismaticDestiny"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Prismatic Destiny+": {
+  "api_names": [
+   "DA_PrismaticDestinyPlus"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Prismatic Ticket": {
+  "api_names": [
+   "DA_PrismaticTicket"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2"
+  ]
+ },
+ "Promised Protection": {
+  "api_names": [
+   "DA_PromisedProtection"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2"
+  ]
+ },
+ "Punch Line": {
+  "api_names": [
+   "DA_Sett19_HeroAugment"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Pyramid Scheme": {
+  "api_names": [
+   "DA_19_PyramidScheme"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Pyramid Scheme, Level 2": {
+  "api_names": [
+   "DA_19_PyramidScheme_Level2"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": []
+ },
+ "Pyramid Scheme, Level 3": {
+  "api_names": [
+   "DA_19_PyramidScheme_Level3"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": []
+ },
+ "Pyramid Scheme, Level 4": {
+  "api_names": [
+   "DA_19_PyramidScheme_Level4"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": []
+ },
+ "Pyramid Scheme, Level 5": {
+  "api_names": [
+   "DA_19_PyramidScheme_Level5"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": []
+ },
+ "Pyramid Scheme, Level 6": {
+  "api_names": [
+   "DA_19_PyramidScheme_Level6"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": []
+ },
+ "Pyramid Scheme, Level 7": {
+  "api_names": [
+   "DA_19_PyramidScheme_Level7"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": []
+ },
+ "Pyramid Scheme, Level 8": {
+  "api_names": [
+   "DA_19_PyramidScheme_Level8"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": []
+ },
+ "Quick Streaks": {
+  "api_names": [
+   "DA_QuickStreaks"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Radiant Rascal": {
+  "api_names": [
+   "DA_RadiantRascal"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Radiant Relics": {
+  "api_names": [
+   "DA_RadiantRelic"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Randuin's Omen": {
+  "api_names": [
+   "DA_RanduinsOmenAugment"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Rare Collection": {
+  "api_names": [
+   "DA_19_RareCollection"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Recombobulator": {
+  "api_names": [
+   "DA_Recombobulator"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Renegade Circlet": {
+  "api_names": [
+   "DA_19_RenegadeCirclet"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Renegade Crown": {
+  "api_names": [
+   "DA_19_RenegadeCrown"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Replication": {
+  "api_names": [
+   "DA_Replication"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2"
+  ]
+ },
+ "Retribution": {
+  "api_names": [
+   "DA_Retribution"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Reunion Show": {
+  "api_names": [
+   "DA_ReunionShowI"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Reunion Show II": {
+  "api_names": [
+   "DA_ReunionShowII"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Rock All Nite": {
+  "api_names": [
+   "DA_DemonVision19_RockAllNite"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Rock Circlet": {
+  "api_names": [
+   "DA_19_DemonVisionCirclet"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Rock Crown": {
+  "api_names": [
+   "DA_19_DemonVisionCrown"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Rolling For Days": {
+  "api_names": [
+   "DA_RollingForDays"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Royalties": {
+  "api_names": [
+   "DA_Royalties"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Running Wild": {
+  "api_names": [
+   "DA_KDA19_RunningWild"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Sacrificial Dummy": {
+  "api_names": [
+   "DA_Omelas"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Salvage Bin": {
+  "api_names": [
+   "DA_SalvageBin"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Salvage Bin+": {
+  "api_names": [
+   "DA_SalvageBinPlus"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Seraphim's Staff": {
+  "api_names": [
+   "DA_SeraphimsStaff"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2"
+  ]
+ },
+ "Shimmerscale Essence": {
+  "api_names": [
+   "DA_ShimmerscaleEssence"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Shopping Spree": {
+  "api_names": [
+   "DA_ShoppingSpree"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Silver Destiny": {
+  "api_names": [
+   "DA_SilverDestiny"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Silver Destiny+": {
+  "api_names": [
+   "DA_SilverDestinyPlus"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Silver Destiny++": {
+  "api_names": [
+   "DA_SilverDestinyPlusPlus"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Silver Spoon": {
+  "api_names": [
+   "DA_SilverSpoon"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Slammin'": {
+  "api_names": [
+   "DA_Slammin"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Slammin'+": {
+  "api_names": [
+   "DA_SlamminPlus"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Slayer Circlet": {
+  "api_names": [
+   "DA_19_MosherCirclet"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Slayer Crown": {
+  "api_names": [
+   "DA_19_MosherCrown"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Slice of Life": {
+  "api_names": [
+   "DA_SliceOfLife"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Slightly Magic Roll": {
+  "api_names": [
+   "DA_SlightlyMagicRoll"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Small Grab Bag": {
+  "api_names": [
+   "DA_SmallGrabBag"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Small Squad": {
+  "api_names": [
+   "DA_Augment19_Heartsteel_SmallSquad"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Solo Leveling": {
+  "api_names": [
+   "DA_SoloLeveling"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Solo Plate": {
+  "api_names": [
+   "DA_SoloPlate"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2"
+  ]
+ },
+ "Soul Awakening": {
+  "api_names": [
+   "DA_SoulAwakening"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Speedy Double Kill": {
+  "api_names": [
+   "DA_SpeedyDoubleKill"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Spirit Of Redemption": {
+  "api_names": [
+   "DA_SpiritOfRedemption"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2"
+  ]
+ },
+ "Spreading Roots": {
+  "api_names": [
+   "DA_SpreadingRoots"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Spreading Roots+": {
+  "api_names": [
+   "DA_SpreadingRootsPlus"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Staffsmith": {
+  "api_names": [
+   "DA_StaffSmith1"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Staffsmith II": {
+  "api_names": [
+   "DA_Staffsmith"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Stakeholder Management": {
+  "api_names": [
+   "DA_Augment19_Manager_StakeholderMeeting"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Stakeholder Management+": {
+  "api_names": [
+   "DA_Augment19_Manager_StakeholderMeetingLate"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Stand United": {
+  "api_names": [
+   "DA_StandUnited"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Star Power": {
+  "api_names": [
+   "DA_KDA19_StarPower"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": []
+ },
+ "Star of the Show": {
+  "api_names": [
+   "DA_StarOfTheShow"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Stats On Stats": {
+  "api_names": [
+   "DA_StatsOnStats"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Stats On Stats II": {
+  "api_names": [
+   "DA_StatsOnStatsII"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Strange Duet": {
+  "api_names": [
+   "DA_DangerousDuet"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Strange Duet II": {
+  "api_names": [
+   "DA_DangerousDuetII"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Strange Duet III": {
+  "api_names": [
+   "DA_DangerousDuetIII"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Submit to the Pit": {
+  "api_names": [
+   "DA_SubmitToThePit"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Supercombobulator": {
+  "api_names": [
+   "DA_PandorasBox"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Sweet Treats": {
+  "api_names": [
+   "DA_SweetTreats"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Swiftstriker Circlet": {
+  "api_names": [
+   "DA_19_SwiftstrikerCirclet"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Swiftstriker Crown": {
+  "api_names": [
+   "DA_19_SwiftstrikerCrown"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Sword Overflow": {
+  "api_names": [
+   "DA_SwordOverflow"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Swordsmith": {
+  "api_names": [
+   "DA_SwordSmith1"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Swordsmith II": {
+  "api_names": [
+   "DA_Swordsmith"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "TONS of Stats!": {
+  "api_names": [
+   "DA_TonsOfStatsII"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Tactician's Kitchen": {
+  "api_names": [
+   "DA_TacticiansKitchen"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Tank Apprentice": {
+  "api_names": [
+   "DA_TankApprentice"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Team Building": {
+  "api_names": [
+   "DA_TeamBuilding"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2"
+  ]
+ },
+ "The Drop": {
+  "api_names": [
+   "DA_TheDrop"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "The Drop II": {
+  "api_names": [
+   "DA_TheDropGold"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "The Golden Dragon": {
+  "api_names": [
+   "DA_TheGoldenDragon"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "The Golden Egg": {
+  "api_names": [
+   "DA_GoldenEgg"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "The Immortal Journey": {
+  "api_names": [
+   "DA_Heavenscale19_TheImmortalJourney"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "The Tower": {
+  "api_names": [
+   "DA_TheTower"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2",
+   "4-2"
+  ]
+ },
+ "The Trait Tree": {
+  "api_names": [
+   "DA_TheTraitTree"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "The Trait Tree+": {
+  "api_names": [
+   "DA_TheTraitTreePlus"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Three Steps Ahead": {
+  "api_names": [
+   "DA_ThreeStepsAhead"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Tibbers! I Can't See the Stage": {
+  "api_names": [
+   "DA_Annie19_HeroAugment"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Time Skip": {
+  "api_names": [
+   "DA_TimeSkip"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Tons of Stats!": {
+  "api_names": [
+   "DA_TonsOfStatsI"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Trade Sector": {
+  "api_names": [
+   "DA_TradeSector"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Trade Sector+": {
+  "api_names": [
+   "DA_TradeSectorPlus"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "Trait Ladder": {
+  "api_names": [
+   "DA_TraitLadder"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "True Damage Circlet": {
+  "api_names": [
+   "DA_19_TrueDamageCirclet"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "True Damage Crown": {
+  "api_names": [
+   "DA_19_TrueDamageCrown"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "True Damage Prismatic Tour": {
+  "api_names": [
+   "DA_19_TrueDamagePrismaticTour"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "4-2"
+  ]
+ },
+ "Twin Guardians": {
+  "api_names": [
+   "DA_TwinGuardians"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "U.R.F": {
+  "api_names": [
+   "DA_URF"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Unearthed Treasure": {
+  "api_names": [
+   "DA_Oceansong19_EconAugment"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Upward Mobility": {
+  "api_names": [
+   "DA_UpwardMobility"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Urf's Grab Bag": {
+  "api_names": [
+   "DA_UrfsGrabBag"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Verticality": {
+  "api_names": [
+   "DA_VerticalityI"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Verticality II": {
+  "api_names": [
+   "DA_VerticalityII"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Verticality III": {
+  "api_names": [
+   "DA_VerticalityIII"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Wand Overflow": {
+  "api_names": [
+   "DA_WandOverflow"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Warpath": {
+  "api_names": [
+   "DA_Warpath"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "We Stick Together": {
+  "api_names": [
+   "DA_WeStickTogether"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Weight The Worth": {
+  "api_names": [
+   "DA_18_WeightTheWorth"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2"
+  ]
+ },
+ "World Tour": {
+  "api_names": [
+   "DA_WorldTour"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Worth the Wait": {
+  "api_names": [
+   "DA_WorththeWait"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Worth the Wait II": {
+  "api_names": [
+   "DA_WorththeWaitII"
+  ],
+  "tiers": [
+   "prismatic"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Woven Magic": {
+  "api_names": [
+   "DA_WovenMagic"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Young and Wild and Free": {
+  "api_names": [
+   "DA_YoungAndWildAndFree"
+  ],
+  "tiers": [
+   "silver"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ },
+ "Zeke's Herald": {
+  "api_names": [
+   "DA_ZekesHeraldAugment"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "3-2",
+   "4-2"
+  ]
+ },
+ "Zz'Rot Portal": {
+  "api_names": [
+   "DA_ZZRotAugment"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1",
+   "3-2",
+   "4-2"
+  ]
+ },
+ "reroll.exe": {
+  "api_names": [
+   "DA_Glitterbomb19_RerollExe"
+  ],
+  "tiers": [
+   "gold"
+  ],
+  "rounds": [
+   "2-1"
+  ]
+ }
+}

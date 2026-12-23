@@ -302,11 +302,13 @@ class UnitItemReader:
     def __init__(self, folder: Path | None = None, use_model: bool = True):
         from src.vision.item_classifier import ItemClassifier
         from src.vision.items import _ROOT
+        from src.state.game_data import load_game_data
+        self.game = load_game_data()                  # icons of other sets' items are not used
         self.model = ItemClassifier() if use_model and ItemClassifier.available() else None
         folder = folder or _ROOT / _CFG["item_templates"]
         self.names: list[str] = []
         shapes, hues = [], []
-        for path in sorted(Path(folder).glob("*.png")):
+        for path in sorted(p for p in Path(folder).glob("*.png") if self.game.has_icon(p.stem)):
             img = cv2.imread(str(path))
             if img is not None and img.shape[:2] == (_CFG["item_size"], _CFG["item_size"]):
                 self.names.append(path.stem.split("__")[0])   # Name__2.png = another picture of Name
@@ -367,7 +369,7 @@ class UnitItemReader:
                     crops.append(c)
                     where.append((b, s))
         for (b, s), (cls, conf) in zip(where, self.model.predict(crops)):
-            if conf >= _CFG["item_model_confidence"]:
+            if conf >= _CFG["item_model_confidence"] and (cls.startswith("_") or self.game.has_icon(cls)):
                 answers[b][s] = cls
         return answers
 

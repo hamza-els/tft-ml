@@ -27,6 +27,7 @@ from src.state.game_data import load_game_data
 from src.utils import paths
 from src.utils.config import vision_cfg
 from src.vision.items import ItemColumnReader
+from src.utils.frames import frame_name
 
 SEEN = paths.REPO / vision_cfg["item_column"]["seen_dir"]
 OFFICIAL = paths.REPO / vision_cfg["template_matching"]["item_dir"]
@@ -70,7 +71,7 @@ def readings() -> tuple[Counter, dict[str, tuple[str, str, int]]]:
 
 
 def column_crop(reader: ItemColumnReader, vod: str, game: str, frame: int) -> np.ndarray | None:
-    img = cv2.imread(str(paths.FRAMES / vod / game / f"frame_{frame:06d}.jpg"))
+    img = cv2.imread(str(paths.FRAMES / vod / game / frame_name(frame)))
     if img is None:
         return None
     x0, y0 = max(0, reader.x - 20), max(0, reader.y - 20)

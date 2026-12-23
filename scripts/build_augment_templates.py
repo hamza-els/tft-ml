@@ -49,12 +49,14 @@ import numpy as np
 from tqdm import tqdm
 
 from scripts.collect_augment_crops import keep_agreeing
-from src.state.game_data import GameData
+from scripts.fetch_metatft_set import safe
+from src.state.game_data import GameData, load_game_data
 from src.state.sequence import own_span
 from src.utils import paths
 from src.vision.arena import home_board_rows
 from src.vision.augments import AugmentReader, expected_counts
 from src.vision.augment_art import render as render_art
+from src.utils.frames import frame_name
 
 LABELS = paths.REPO / "data" / "processed" / "augment_labels.json"
 OUT_DIR = paths.REPO / "assets" / "templates" / "augments_v2"
@@ -108,7 +110,7 @@ def collect(per_game: int) -> list[dict]:
         picks = [cands[i] for i in np.unique(np.linspace(0, len(cands) - 1, min(per_game, len(cands))).astype(int))]
         per_slot = defaultdict(list)
         for r in picks:
-            img = cv2.imread(str(folder / f"frame_{r['frame']:06d}.jpg"))
+            img = cv2.imread(str(folder / frame_name(r['frame'])))
             if img is None:
                 continue
             for k, icon in enumerate(reader.icons(img, expected_counts(r.get("stage"), r.get("round_num")))):
@@ -266,8 +268,11 @@ def art_templates(have: set[str], canon: dict) -> tuple[list[np.ndarray], list[s
     """Official art rendered as bar icons, for augments with no footage template ('+' folded)."""
     have_base = {GameData.augment_base(canon.get(n, n)) for n in have}
     tmpl, tname = [], []
+    of_set = {safe(n): n for n in load_game_data().augments}        # file names drop accents, "?" and ":"
     for path in sorted(OFFICIAL.glob("*.png")):
-        name = GameData.augment_label(path.stem.rpartition("__")[0])
+        name = GameData.augment_label(of_set.get(path.stem.rpartition("__")[0]))
+        if name is None:                                            # another set's art
+            continue
         name = canon.get(name, name)
         if GameData.augment_base(name) in have_base:
             continue

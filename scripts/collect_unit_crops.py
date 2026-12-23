@@ -45,6 +45,7 @@ from src.vision.bench import BenchSlots
 from src.vision.board import BoardHexes
 from src.vision.tooltip import panel_in_crop
 from src.vision.unit_reader import occupied
+from src.utils.frames import frame_name, frame_tag
 
 OUT_DIR = paths.CROP_DIR            # index.json (in the repo)
 FRAMES_PER_ROUND = 2
@@ -106,7 +107,7 @@ def main():
         for frames in candidate_frames(rows).values():
             kept = 0
             for row in reversed(frames):
-                frame_path = vod_dir / states.stem / f"frame_{row['frame']:06d}.jpg"
+                frame_path = vod_dir / states.stem / frame_name(row['frame'])
                 frame = cv2.imread(str(frame_path))
                 vetoed = (row.get("combat_p") or 0.0) >= float(vision_cfg["arena"]["combat_veto"])
                 if frame is not None and is_planning(frame) and not vetoed:
@@ -129,7 +130,7 @@ def main():
                     skipped += 1
                     continue
                 last[wid] = fp
-                name = f"{prefix}__f{row['frame']:06d}__{wid}.jpg"
+                name = f"{prefix}__f{frame_tag(row['frame'])}__{wid}.jpg"
                 cv2.imwrite(str(images / name), crop)
                 index[name] = {"frame_path": str(frame_path), "window": [x, y, w, h],
                                "stage": row.get("stage"), "round": row.get("round_num"),

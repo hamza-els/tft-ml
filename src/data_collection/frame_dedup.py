@@ -21,13 +21,13 @@ Two optional refinements (used by scripts/dedup_frames.py and the pipeline):
   - Bench, shop and item column are compared per slot, not as one strip.
 """
 
-import re
 from pathlib import Path
 
 import cv2
 import numpy as np
 from tqdm import tqdm
 
+from src.utils.frames import frame_number
 from src.vision.arena import is_planning
 
 
@@ -114,10 +114,6 @@ def board_signature(frame: np.ndarray, board=None) -> tuple[bool, ...]:
 _BOARD: dict = {}
 
 
-def _frame_number(path: Path) -> int:
-    return int(re.search(r"(\d+)$", path.stem).group(1))
-
-
 def deduplicate_frames(
     frame_dir: str,
     threshold: float = CHANGE_THRESHOLD,
@@ -169,7 +165,7 @@ def deduplicate_frames(
         if frame is None:
             continue
 
-        number = _frame_number(path)
+        number = frame_number(path)
         state = hud.detect(frame) if hud is not None else None
         bar = state.shop_visible if state is not None else None
         dx = state.bottom_dx if state is not None else 0

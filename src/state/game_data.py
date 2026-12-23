@@ -18,7 +18,6 @@ from pathlib import Path
 from src.utils.config import vision_cfg
 
 _ROOT = Path(__file__).resolve().parents[2]
-MAX_COST = 5
 BASIC_COMPONENTS = {
     "B.F. Sword", "Recurve Bow", "Needlessly Large Rod", "Tear Of The Goddess", "Chain Vest",
     "Negatron Cloak", "Giant's Belt", "Sparring Gloves", "Spatula", "Frying Pan",
@@ -63,7 +62,7 @@ class Champion:
 
 class GameData:
     def __init__(self, raw: dict, items: dict | None = None, extra_units: list[str] | None = None,
-                 augments: dict | None = None, unit_aliases: dict[str, str] | None = None):
+                 augments: dict | None = None, unit_aliases: dict[str, str] | None = None, max_level: int = 10):
         self.set_name: str = raw["set"]
         # Bundles ("2 Reforgers") fold into their item; loot rewards ("10 gold") are no items.
         self.items, self.item_aliases = fold_item_bundles(items or {})
@@ -78,6 +77,8 @@ class GameData:
                 merged[base] = Champion(base, c["cost"], tuple(c["traits"]))
         self.champions: dict[str, Champion] = dict(sorted(merged.items()))
         self.champion_names: list[str] = list(self.champions)
+        self.max_cost: int = max([5] + [c.cost for c in self.champions.values()])      # Set 19 has 7-costs
+        self.max_level: int = max_level                # Set 19: 11 (Gu Feng scrolls)
         self.champion_index: dict[str, int] = {n: i for i, n in enumerate(self.champion_names)}
 
         self.breakpoints: dict[str, list[int]] = {
@@ -169,6 +170,12 @@ class GameData:
         if name in self.item_aliases:
             return self.item_aliases[name]
         return name
+
+    def has_icon(self, stem: str) -> bool:
+        """Whether an icon template ("Bloodthirster__2") can appear in this set: one of its items, or an
+        icon still without a name ("item_031"). Templates of all sets share their folders."""
+        name = re.split(r"__|~", stem)[0]
+        return name in self.items or re.fullmatch(r"u?item_\d+", name) is not None
 
     def item_base(self, name: str | None) -> tuple[str | None, bool]:
         """(base item, radiant): "Radiant Warmog's Armor" -> ("Warmog's Armor", True)."""
@@ -277,14 +284,16 @@ def load_game_data(set_name: str | None = None) -> GameData:
     set_name = set_name or vision_cfg["game_data"]["set"]
     path = _ROOT / "assets" / "game_data" / f"{set_name}.json"
     if not path.exists():
-        raise FileNotFoundError(f"{path} not found — run scripts/fetch_game_data.py")
+        raise FileNotFoundError(f"{path} not found: run scripts/fetch_metatft_set.py (Set 19 on) or fetch_game_data.py")
     items_path = path.with_name(f"{set_name}_items.json")
     items = json.loads(items_path.read_text(encoding="utf-8")) if items_path.exists() else {}
     # Trait-granted items with no official entry (configs/vision_config.yaml).
-    for name in vision_cfg["game_data"].get("extra_items") or []:
+    own = (vision_cfg["game_data"].get("sets") or {}).get(set_name) or {}      # what the set's files leave out
+    for name in own.get("extra_items") or []:
         items.setdefault(name, {"api_name": None, "kind": "trait", "recipe": []})
-    extra = vision_cfg["game_data"].get("extra_units") or []
+    extra = own.get("extra_units") or []
     aug_path = path.with_name(f"{set_name}_augments.json")
     augments = json.loads(aug_path.read_text(encoding="utf-8")) if aug_path.exists() else {}
-    aliases = vision_cfg["game_data"].get("unit_aliases") or {}
-    return GameData(json.loads(path.read_text(encoding="utf-8")), items, extra, augments, aliases)
+    aliases = own.get("unit_aliases") or {}
+    return GameData(json.loads(path.read_text(encoding="utf-8")), items, extra, augments, aliases,
+                    own.get("max_level", 10))

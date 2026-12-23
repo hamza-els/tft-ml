@@ -34,6 +34,7 @@ import numpy as np
 from src.state.game_data import load_game_data
 from src.utils import paths
 from src.vision.board_counter import CFG, OUT_DIR, edges, side
+from src.utils.frames import frame_name
 
 PER_VALUE = 150
 
@@ -74,7 +75,7 @@ def main():
             if not (r.get("planning") and r.get("home_board") and r.get("level")):
                 continue
             n = int(r["level"])
-            frame = Path.home() / "tft_frames_temp" / vod / gname / f"frame_{r['frame']:06d}.jpg"
+            frame = Path.home() / "tft_frames_temp" / vod / gname / frame_name(r['frame'])
             level[n].append(frame)
             if sum(game.slots(u["name"]) for u in r["board"]) == n:
                 full[n].append(frame)

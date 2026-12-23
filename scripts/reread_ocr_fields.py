@@ -29,6 +29,7 @@ FIELDS = ("gold", "xp", "hp")
 
 
 def reread_game(frames: Path, states: Path, fields: set[str]) -> str:
+    from src.utils.frames import frame_name
     from src.vision.ocr_pipeline import OcrCache, _ALLOWLIST, _parse_number, _read_text, field_region, parse_xp
     from src.vision.hud import HudDetector
     from src.vision.text_bank import text_bank
@@ -39,7 +40,7 @@ def reread_game(frames: Path, states: Path, fields: set[str]) -> str:
     for row in rows:
         if not row.get("in_game"):
             continue
-        frame = cv2.imread(str(frames / f"frame_{row['frame']:06d}.jpg"))
+        frame = cv2.imread(str(frames / frame_name(row['frame'])))
         if frame is None:
             missing += 1
             continue

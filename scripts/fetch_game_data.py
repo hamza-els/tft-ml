@@ -14,7 +14,6 @@ Usage:
 
 Output:
     assets/game_data/<set>.json
-    assets/champions.txt   (shop-name list used by OCR; rewritten from the roster)
 
 Note: the "latest" file reflects the current patch. Costs and traits can shift
 between patches, so footage from an older patch may differ slightly.
@@ -169,11 +168,6 @@ def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(game, indent=1), encoding="utf-8")
     print(f"{len(game['champions'])} champions, {len(game['traits'])} traits -> {out}")
-
-    names = shop_names(game["champions"])
-    champ_list = Path(vision_cfg["ocr"]["champion_list"])
-    champ_list.write_text("\n".join(names) + "\n", encoding="utf-8")
-    print(f"{len(names)} shop names -> {champ_list}")
 
 
 if __name__ == "__main__":

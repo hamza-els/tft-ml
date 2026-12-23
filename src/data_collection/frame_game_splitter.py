@@ -24,7 +24,6 @@ How a game is found (see src/vision/hud.py for the two HUD icons):
     but those frames carry no player state.
 """
 
-import re
 import shutil
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -33,6 +32,7 @@ from pathlib import Path
 import cv2
 from tqdm import tqdm
 
+from src.utils.frames import frame_number
 from src.vision.hud import HudDetector
 
 
@@ -54,10 +54,6 @@ class FrameGameSegment:
     @property
     def frame_count(self) -> int:
         return len(self.frame_paths)
-
-
-def frame_number(path: Path) -> int:
-    return int(re.search(r"(\d+)$", path.stem).group(1))
 
 
 def scan_hud(

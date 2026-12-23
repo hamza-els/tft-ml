@@ -29,6 +29,7 @@ from tqdm import tqdm
 from src.data_collection.frame_dedup import frame_folders
 from src.data_collection.frame_game_splitter import frame_number
 from src.vision.augments import AugmentReader, expected_counts
+from src.utils.frames import frame_name
 
 MIN_SIGHTINGS = 5
 
@@ -102,7 +103,7 @@ def main():
             # second pass for names that were still pending when first seen
             for row in rows:
                 if None in row["augments"]:
-                    path = folder / f"frame_{row['frame']:06d}.jpg"
+                    path = folder / frame_name(row['frame'])
                     frame = cv2.imread(str(path))
                     if frame is not None:
                         augs = reader.read(frame, allowed.get(row["frame"]))

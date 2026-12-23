@@ -1,0 +1,46 @@
+"""What Set 19 changed for the state code (the set's data: scripts/fetch_metatft_set.py)."""
+from src.state.encoder import StateEncoder
+from src.state.game_data import load_game_data
+from src.state.sequence import special_mode
+
+G18, G19 = load_game_data("TFTSet18"), load_game_data("TFTSet19")
+
+
+def test_each_set_has_its_own_extra_units():
+    assert "Stonebark Tree" in G18.extra_units and "Stonebark Tree" not in G19.extra_units
+    assert "Infernal Idol" in G19.extra_units and "Infernal Idol" not in G18.extra_units
+    assert "Alpha Mark" in G18.items and "Alpha Mark" not in G19.items
+    assert G18.canonical_unit("Small Furry Friend") == "Big Furry Friend"
+    assert G19.canonical_unit("Small Furry Friend") == "Small Furry Friend"
+
+
+def test_seven_costs_and_level_eleven_fit_the_vector():
+    assert (G18.max_cost, G19.max_cost) == (5, 7) and (G18.max_level, G19.max_level) == (10, 11)
+    enc = StateEncoder(G19)
+    row = {"level": 11, "shop_slots": ["Baron Nashor", None, None, None, None],
+           "board": [{"name": "Baron Nashor", "star": 1, "items": []}], "bench": []}
+    v = dict(zip(enc.feature_names, enc.encode(row, has_board=True)))
+    assert v["level"] == 1.0 and v["shop_slot_0_cost"] == 1.0 and v["board_cost_7"] > 0
+    assert G19.slots("Baron Nashor") == 2
+
+
+def test_set18_vector_keeps_its_size():
+    assert StateEncoder(G18).size == 374
+
+
+def test_star_attraction_is_a_normal_game():
+    # Set 19's opening gives one 5-cost at 1-1 that can't be fielded until 4-6
+    def rows(*names):
+        return [{"frame": i, "stage": 1, "round_num": 2, "units_raw": [{"pos": f"s{k}", "name": n, "p": 0.95, "items": []}
+                                                                     for k, n in enumerate(names)]} for i in range(5)]
+    five = [n for n in G19.champion_names if G19.cost(n) == 5]
+    four = [n for n in G19.champion_names if G19.cost(n) == 4]
+    assert special_mode(rows(five[0]), G19) == (None, "")
+    assert special_mode(rows(five[0], five[1]), G19)[0] == "choncc"
+    assert special_mode(rows(four[0]), G19)[0] == "choncc"
+
+
+def test_icon_names_of_another_set_are_not_used():
+    assert G18.has_icon("Fae Emblem__2") and not G19.has_icon("Fae Emblem__2")
+    assert G19.has_icon("Bloodthirster__2") and G19.has_icon("Reforger~2") and G19.has_icon("Jazz Emblem")
+    assert G19.has_icon("item_031") and G19.has_icon("uitem_004")          # not named yet: kept

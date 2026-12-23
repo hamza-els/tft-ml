@@ -53,6 +53,7 @@ import numpy as np
 
 from scripts.label_common import load, merge_save, to_photo
 from src.utils import paths
+from src.utils.frames import frame_name
 
 CHECKS = paths.REPO / "data" / "processed" / "state_checks.json"
 ZOOM = 3                            # the zoom box shows the frame under the mouse at 3x
@@ -518,7 +519,7 @@ class Checker:
         vod, game, frame = self.queue[self.pos]
         self.row = self.clean[(vod, game)][frame]
         self.raw_row = self.raw.get((vod, game), {}).get(frame)
-        self.frame = cv2.imread(str(paths.FRAMES / vod / game / f"frame_{frame:06d}.jpg"))
+        self.frame = cv2.imread(str(paths.FRAMES / vod / game / frame_name(frame)))
         if self.frame is None:
             self.frame = np.zeros((1080, 1920, 3), np.uint8)
         if old is None:

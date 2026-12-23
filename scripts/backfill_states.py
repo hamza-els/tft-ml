@@ -39,6 +39,7 @@ from src.vision.augments import AugmentReader, expected_counts
 from src.vision.hud import HudDetector
 from src.vision.items import ItemColumnReader
 from src.vision.shop_cards import shop_bar
+from src.utils.frames import frame_name
 
 
 def main():
@@ -69,7 +70,7 @@ def main():
             for row in rows:
                 if not row.get("in_game") or row.get("planning"):
                     continue
-                frame = cv2.imread(str(vod_dir / states.stem / f"frame_{row['frame']:06d}.jpg"))
+                frame = cv2.imread(str(vod_dir / states.stem / frame_name(row['frame'])))
                 if frame is None:
                     missing += 1
                 elif is_planning(frame):
@@ -84,7 +85,7 @@ def main():
                 row.update(free_rerolls=None, shop_kinds=[], shop_prices=[], sell_price=None)
                 if not row.get("in_game") or not row.get("shop_visible"):
                     continue
-                frame = cv2.imread(str(vod_dir / states.stem / f"frame_{row['frame']:06d}.jpg"))
+                frame = cv2.imread(str(vod_dir / states.stem / frame_name(row['frame'])))
                 if frame is None:
                     missing += 1
                     continue
@@ -98,7 +99,7 @@ def main():
                         smoothing=0, mininterval=1.0):
             if not row.get("in_game"):
                 continue
-            frame = cv2.imread(str(vod_dir / states.stem / f"frame_{row['frame']:06d}.jpg"))
+            frame = cv2.imread(str(vod_dir / states.stem / frame_name(row['frame'])))
             if frame is None:
                 missing += 1
                 continue

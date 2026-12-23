@@ -53,9 +53,9 @@ class _TemplateSet:
         self._rows.append(self.prepare(icon))
         self._matrix = None
 
-    def load(self, folder: Path, skip: set[str] = frozenset()):
+    def load(self, folder: Path, skip: set[str] = frozenset(), keep=lambda stem: True):
         for path in sorted(folder.glob("*.png")):
-            if path.stem in skip:
+            if path.stem in skip or not keep(path.stem):
                 continue
             img = cv2.imread(str(path))
             if img is not None:
@@ -99,11 +99,12 @@ class ItemColumnReader:
         # Bundles ("2 Reforgers": same icon as "Reforger") and loot rewards ("10 gold") are no
         # column items: official art of those is not loaded, and names are folded on the way out.
         from src.state.game_data import load_game_data
-        self.aliases = load_game_data().item_aliases
+        game = load_game_data()                       # templates of other sets' items are not used
+        self.aliases = game.item_aliases
         self.seen = _TemplateSet(self.icon_size, int(cfg["match_margin"]))
-        self.seen.load(self.seen_dir)
+        self.seen.load(self.seen_dir, keep=game.has_icon)
         self.official = _TemplateSet(self.icon_size, int(cfg["match_margin"]))
-        self.official.load(_ROOT / vision_cfg["template_matching"]["item_dir"], skip=set(self.aliases))
+        self.official.load(_ROOT / vision_cfg["template_matching"]["item_dir"], skip=set(self.aliases), keep=game.has_icon)
 
     def slot_region(self, i: int, dx: int = 0, dy: int = 0) -> tuple[int, int, int, int]:
         """The whole slot, gold outline included (dx, dy: the column's offset in this frame)."""

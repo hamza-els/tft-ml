@@ -40,6 +40,7 @@ from src.vision.arena import home_board_rows, planning_rows
 from src.vision.bench import BenchSlots
 from src.vision.board import BoardHexes
 from src.vision.unit_bar import bench_bar, board_bar
+from src.utils.frames import frame_name, frame_tag
 
 CROP_DIR, IMAGES = paths.CROP_DIR, paths.CROP_IMAGES
 
@@ -72,7 +73,7 @@ def main():
     board, bench = BoardHexes(), BenchSlots()
     new_index, new_labels = {}, {}
     for src in sources:
-        m = re.match(r"(.+?)__(game_\d+)__f(\d+)__([hs]\d+)\.jpg$", src)
+        m = re.match(r"(.+?)__(game_\d+)__f(\d+(?:_5)?)__([hs]\d+)\.jpg$", src)
         img = cv2.imread(str(IMAGES / src))
         if not m or img is None:
             continue
@@ -86,16 +87,16 @@ def main():
         frame_dir = paths.FRAMES / vod / game
         added = 0
         for r in tqdm(keep, desc=f"{vod} {game} {wid}", unit="frame", dynamic_ncols=True, mininterval=1.0):
-            name = f"{vod}__{game}__f{r['frame']:06d}__{wid}__p.jpg"
-            if name in index or f"{vod}__{game}__f{r['frame']:06d}__{wid}.jpg" in index:
+            name = f"{vod}__{game}__f{frame_tag(r['frame'])}__{wid}__p.jpg"
+            if name in index or f"{vod}__{game}__f{frame_tag(r['frame'])}__{wid}.jpg" in index:
                 continue
-            frame = cv2.imread(str(frame_dir / f"frame_{r['frame']:06d}.jpg"))
+            frame = cv2.imread(str(frame_dir / frame_name(r['frame'])))
             if frame is None:
                 continue
             crop, window = cut(frame, wid, board, bench)
             if crop is None or crop.size == 0 or float(_fingerprint(crop) @ ref) < args.min_alike:
                 continue
-            new_index[name] = {"frame_path": str(frame_dir / f"frame_{r['frame']:06d}.jpg"), "window": window,
+            new_index[name] = {"frame_path": str(frame_dir / frame_name(r['frame'])), "window": window,
                                "stage": r.get("stage"), "round": r.get("round_num"),
                                "where": "bench" if wid[0] == "s" else "board", "propagated_from": src}
             new_labels[name] = args.label

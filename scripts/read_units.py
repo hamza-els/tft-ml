@@ -59,6 +59,7 @@ from tqdm import tqdm
 from src.utils.config import vision_cfg
 from src.vision.bench import BenchSlots, fit_bench, fit_path, game_bench, spread_order
 from src.vision.arena import combat_vetoed, home_board_rows, is_planning, planning_rows, pve_round
+from src.utils.frames import frame_name
 
 
 _READER = None
@@ -182,14 +183,14 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
             # own-board planning frames from stage 2 on (more units on the bench), spread over
             # the game, decoded only until the fit has enough bars (fit_bench, ~15-25 frames)
             later = sorted(f for f in wanted if f in stage2) or sorted(wanted)
-            fit = fit_bench(cv2.imread(str(vod_dir / states.stem / f"frame_{f:06d}.jpg"))
+            fit = fit_bench(cv2.imread(str(vod_dir / states.stem / frame_name(f)))
                             for f in spread_order(later))
             fit_file.write_text(json.dumps(fit), encoding="utf-8")
             if fit_only:
                 return f"  {states.name}: bench fit {fit}"
             reader.bench = BenchSlots.fitted(fit)
     def load(f):
-        return cv2.imread(str(vod_dir / states.stem / f"frame_{f:06d}.jpg"))
+        return cv2.imread(str(vod_dir / states.stem / frame_name(f)))
 
     if slots_only:
         if reader.slot_classifier is None:
@@ -205,7 +206,7 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
         for row in bar:
             if row.get("units_raw") is None:
                 continue
-            frame = cv2.imread(str(vod_dir / states.stem / f"frame_{row['frame']:06d}.jpg"))
+            frame = cv2.imread(str(vod_dir / states.stem / frame_name(row['frame'])))
             if frame is None:
                 missing += 1
                 continue
@@ -228,7 +229,7 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
             f = row["frame"]
             if f not in wanted | bench_wanted | away_wanted:
                 continue
-            frame = cv2.imread(str(vod_dir / states.stem / f"frame_{f:06d}.jpg"))
+            frame = cv2.imread(str(vod_dir / states.stem / frame_name(f)))
             if frame is None:
                 missing += 1
                 continue
@@ -247,7 +248,7 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
         row.pop("bench_away", None)
         if row["frame"] not in wanted | bench_wanted | away_wanted:
             continue
-        frame = cv2.imread(str(vod_dir / states.stem / f"frame_{row['frame']:06d}.jpg"))
+        frame = cv2.imread(str(vod_dir / states.stem / frame_name(row['frame'])))
         if frame is None:
             missing += 1
             continue
@@ -300,7 +301,7 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
     for row in rows:
         if row["frame"] not in lifted:
             continue
-        frame = cv2.imread(str(vod_dir / states.stem / f"frame_{row['frame']:06d}.jpg"))
+        frame = cv2.imread(str(vod_dir / states.stem / frame_name(row['frame'])))
         if frame is None:
             continue
         row.pop("bench_raw", None)

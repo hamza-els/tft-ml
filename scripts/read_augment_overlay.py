@@ -36,6 +36,7 @@ from src.state.game_data import GameData
 from src.utils import paths
 from src.vision.augment_overlay import AUG_BOX, PORTAL_BOX, SHOWN_MIN, read, shown
 from src.vision.ocr_pipeline import _get_reader
+from src.utils.frames import frame_name
 
 LABELS = paths.REPO / "data" / "processed" / "augment_labels.json"
 
@@ -60,7 +61,7 @@ def read_game(states: Path, frames_dir: Path, reader, n_frames: int) -> dict:
     picks = [late[i] for i in np.unique(np.linspace(0, len(late) - 1, min(n_frames, len(late))).astype(int))] if late else []
     readings, portals, seen = [], Counter(), 0
     for r in picks:
-        img = cv2.imread(str(frames_dir / f"frame_{r['frame']:06d}.jpg"))
+        img = cv2.imread(str(frames_dir / frame_name(r['frame'])))
         if img is None:
             continue
         seen += max(shown(img, AUG_BOX), shown(img, PORTAL_BOX)) >= SHOWN_MIN

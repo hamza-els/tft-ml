@@ -81,9 +81,7 @@ ocr:
     - [1162, 1042, 150, 30]
     - [1364, 1042, 150, 30]
 
-  # Current-set champion names, one per line (scripts/build_champion_list.py).
-  # Shop OCR snaps to the closest entry; without the file, raw text is returned.
-  champion_list: "assets/champions.txt"
+  # Shop OCR snaps to the closest champion name of the current set (game_data.set).
 
 champion_detector:
   weights: "assets/yolo_tft.pt"   # path to trained YOLOv8 weights
@@ -98,29 +96,45 @@ template_matching:
   confidence_threshold: 0.82
 
 game_data:
-  set: "TFTSet18"                      # scripts/fetch_game_data.py -> assets/game_data/<set>.json
-  # Units that can stand on the board or bench but are never sold in the shop,
-  # so they are missing from the set's champion list. Hand-maintained per set
-  # (from trait and augment descriptions). They have no cost and no traits.
-  extra_units:
-    - Stonebark Tree                   # Elderwood (also the Potted Stonebark augment)
-    - Lifebloom                        # Elderwood (also the Potted Lifebloom augment)
-    - Deepwood Protector               # Elderwood
-    - Big Furry Friend                 # Sprykin
-    - Training Dummy                   # Found Friend / Returning Friend / Dummify augments
-    - Golem                            # Golemify augment, Golem assist item
-  # Names folded into another unit (Hamza, 2026-11-23): Small Furry Friend (from its augment)
-  # has the same picture as Big Furry Friend, only less health; two Big Furry Friends on the
-  # board mean one is the small one, and the augment in the state says so. One ID for both.
-  unit_aliases:
-    Small Furry Friend: Big Furry Friend
-  # Items the set's item list leaves out (trait-granted, no official art on
-  # Community Dragon), so the labelers can name their footage templates and
-  # the token table gives them an ID. Hand-maintained per set. Checked
-  # 2026-11-22: every Set 18 trait and the set's item list; the only real
-  # item missing was Riftbeast's (the other 10 missing are debug items).
-  extra_items:
-    - Alpha Mark                       # Riftbeast: "Use the Alpha Mark to grant a Riftbeast their unique Buff"
+  # The set being read: assets/game_data/<set>.json, _items.json, _augments.json. Set 19 on:
+  # scripts/fetch_metatft_set.py (Community Dragon stopped at Set 18: scripts/fetch_game_data.py).
+  set: "TFTSet19"
+  # What a set's files leave out, hand-maintained per set (from trait and augment descriptions):
+  #   extra_units   can stand on the board or bench but are never sold: no cost, no traits, no team slot
+  #   extra_items   trait-granted items missing from the set's item list, so they can be named
+  #   unit_aliases  names folded into another unit because they look the same
+  #   max_level     10 unless the set says otherwise
+  sets:
+    TFTSet19:
+      max_level: 11                    # Gu Feng: four scrolls open level 11
+      extra_units:
+        - Infernal Idol                # Rock 3
+        - Training Dummy               # Dummify and other augments
+        - The Tower                    # augment / Tower item
+        - Golem                        # Golem assist item
+        - The Golden Egg
+        - MEEP!                        # Bard: "Sell us for XP!"
+        - The Beast Who Devours All Song   # Composer scroll
+        - Bongos                       # Beach Pop's six instruments, placed on the board
+        - Maracas
+        - Pan Flute
+        - Rainstick
+        - Steel Drums
+        - Ukelele
+    TFTSet18:
+      extra_units:
+        - Stonebark Tree               # Elderwood (also the Potted Stonebark augment)
+        - Lifebloom                    # Elderwood (also the Potted Lifebloom augment)
+        - Deepwood Protector           # Elderwood
+        - Big Furry Friend             # Sprykin
+        - Training Dummy               # Found Friend / Returning Friend / Dummify augments
+        - Golem                        # Golemify augment, Golem assist item
+      # Hamza, 2026-11-23: Small Furry Friend (from its augment) has the same picture as Big Furry
+      # Friend, only less health; two Big Furry Friends on the board mean one is the small one.
+      unit_aliases:
+        Small Furry Friend: Big Furry Friend
+      extra_items:
+        - Alpha Mark                   # Riftbeast: "Use the Alpha Mark to grant a Riftbeast their unique Buff"
 
 # Augment bar: up to three icons above the board, centred on center_x.
 # One icon wide after the first pick, growing to three; absent before that.

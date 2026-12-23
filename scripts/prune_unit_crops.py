@@ -30,6 +30,7 @@ import cv2
 from tqdm import tqdm
 
 from src.utils import paths
+from src.utils.frames import frame_number
 from src.vision.arena import combat_banner, home_board_rows, planning_rows
 
 CROP_DIR = paths.CROP_DIR          # index.json, labels.json (repo)
@@ -67,8 +68,8 @@ def main():
     for name in index:
         if not name.startswith(vod + "__"):
             continue
-        m = re.search(r"__(game_\d+)__f(\d+)__", name)
-        if m and m.group(1) in keep and int(m.group(2)) not in keep[m.group(1)]:
+        m = re.search(r"__(game_\d+)__f(\d+(?:_5)?)__", name)
+        if m and m.group(1) in keep and frame_number(m.group(2)) not in keep[m.group(1)]:
             remove.append(name)
         elif m:
             check.setdefault(index[name]["frame_path"], []).append(name)

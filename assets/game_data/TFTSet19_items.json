@@ -1,0 +1,1602 @@
+{
+ "1 gold": {
+  "api_name": "TFT_Assist_Gold_1",
+  "kind": "other",
+  "recipe": []
+ },
+ "1-star 4-cost champion": {
+  "api_name": "TFT_Assist_1x4cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "1-star 5-cost champion": {
+  "api_name": "TFT_Assist_1x5cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "10 gold": {
+  "api_name": "TFT_Assist_Gold_10",
+  "kind": "other",
+  "recipe": []
+ },
+ "12 radiant items": {
+  "api_name": "TFT14_CypherArmoryItem_SpecificRadiantItems",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "15 gold": {
+  "api_name": "TFT_Assist_Gold_15",
+  "kind": "other",
+  "recipe": []
+ },
+ "2 2-star 2-cost champions": {
+  "api_name": "TFT_Assist_2x2star2cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "2 3-cost champions": {
+  "api_name": "TFT_Assist_2x3cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "2 4-cost champions": {
+  "api_name": "TFT_Assist_2x4cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "2 5-cost champions": {
+  "api_name": "TFT_Assist_2x5cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "2 Champion Duplicators": {
+  "api_name": "TFT_Assist_ChampionDuplicator_2",
+  "kind": "other",
+  "recipe": []
+ },
+ "2 Components": {
+  "api_name": "TFT_Assist_RandomComponent_2",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "2 Deathblades": {
+  "api_name": "TFT_Assist_Deathblade_2",
+  "kind": "other",
+  "recipe": []
+ },
+ "2 Item Removers": {
+  "api_name": "TFT_Assist_Remover_2",
+  "kind": "other",
+  "recipe": []
+ },
+ "2 Radiant Items": {
+  "api_name": "TFT_Assist_RandomRadiantItem_2",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "2 Reforgers": {
+  "api_name": "TFT_Assist_Reforger_2",
+  "kind": "other",
+  "recipe": []
+ },
+ "2 Tacticians' Capes": {
+  "api_name": "TFT_Assist_TacticiansCape_2",
+  "kind": "other",
+  "recipe": []
+ },
+ "2 gold": {
+  "api_name": "TFT_Assist_Gold_2",
+  "kind": "other",
+  "recipe": []
+ },
+ "2 star Zac, Aurora, Urgot, and Samira": {
+  "api_name": "TFT14_CypherArmoryItem_Specific5Costs",
+  "kind": "other",
+  "recipe": []
+ },
+ "2-cost champion": {
+  "api_name": "TFT_Assist_1x2cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "2-star 2-cost champion": {
+  "api_name": "TFT_Assist_1x2star2cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "2-star 3-cost champion": {
+  "api_name": "TFT_Assist_1x2star3cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "2-star 4-cost champion": {
+  "api_name": "TFT_Assist_1x2star4cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "2-star 5-cost champion": {
+  "api_name": "TFT_Assist_1x2star5cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "20 gold": {
+  "api_name": "TFT_Assist_Gold_20",
+  "kind": "other",
+  "recipe": []
+ },
+ "3 2-cost champions": {
+  "api_name": "TFT_Assist_3x2cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "3 3-cost champions": {
+  "api_name": "TFT_Assist_3x3cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "3 4-cost champions": {
+  "api_name": "TFT_Assist_3x4cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "3 5-cost champions": {
+  "api_name": "TFT_Assist_3x5cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "3 Lesser Champion Duplicators": {
+  "api_name": "TFT_Assist_LesserDuplicator_3",
+  "kind": "other",
+  "recipe": []
+ },
+ "3 Masterwork Upgrades": {
+  "api_name": "TFT_Assist_MasterworkUpgrade_3",
+  "kind": "other",
+  "recipe": []
+ },
+ "3 Radiant Items": {
+  "api_name": "TFT_Assist_RandomRadiantItem_3",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "3 Spatulas": {
+  "api_name": "TFT_Assist_Spatula_3",
+  "kind": "other",
+  "recipe": []
+ },
+ "3 gold": {
+  "api_name": "TFT_Assist_Gold_3",
+  "kind": "other",
+  "recipe": []
+ },
+ "3-cost champion": {
+  "api_name": "TFT_Assist_1x3cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "3-star 5-cost champion": {
+  "api_name": "TFT_Assist_1x3star5cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "30 gold": {
+  "api_name": "TFT_Assist_Gold_30",
+  "kind": "other",
+  "recipe": []
+ },
+ "34 gold": {
+  "api_name": "TFT_Assist_Gold_34",
+  "kind": "other",
+  "recipe": []
+ },
+ "4 2-cost champions": {
+  "api_name": "TFT_Assist_4x2cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "4 5-cost champions": {
+  "api_name": "TFT_Assist_4x5cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "4 components": {
+  "api_name": "TFT_Assist_RandomComponent_4",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "4 gold": {
+  "api_name": "TFT_Assist_Gold_4",
+  "kind": "other",
+  "recipe": []
+ },
+ "5 1-cost champions": {
+  "api_name": "TFT_Assist_5x1cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "5 4-cost champions": {
+  "api_name": "TFT_Assist_5x4cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "5 gold": {
+  "api_name": "TFT_Assist_Gold_5",
+  "kind": "other",
+  "recipe": []
+ },
+ "55 gold": {
+  "api_name": "TFT_Assist_Gold_55",
+  "kind": "other",
+  "recipe": []
+ },
+ "6 5-cost champions": {
+  "api_name": "TFT_Assist_6x5cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "6 Lesser Champion Duplicators": {
+  "api_name": "TFT_Assist_LesserDuplicator_6",
+  "kind": "other",
+  "recipe": []
+ },
+ "6 gold": {
+  "api_name": "TFT_Assist_Gold_6",
+  "kind": "other",
+  "recipe": []
+ },
+ "7 5-cost champions": {
+  "api_name": "TFT_Assist_7x5cost",
+  "kind": "other",
+  "recipe": []
+ },
+ "7 Gold": {
+  "api_name": "TFT_Assist_Gold_7",
+  "kind": "other",
+  "recipe": []
+ },
+ "8 gold": {
+  "api_name": "TFT_Assist_Gold_8",
+  "kind": "other",
+  "recipe": []
+ },
+ "9 components": {
+  "api_name": "TFT_Assist_RandomComponent_9",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "9 gold": {
+  "api_name": "TFT_Assist_Gold_9",
+  "kind": "other",
+  "recipe": []
+ },
+ "Ability Power Booster": {
+  "api_name": "DA_AbilityBooster18",
+  "kind": "other",
+  "recipe": []
+ },
+ "Accomplice's Gloves": {
+  "api_name": "TFT11_Item_ThiefsGlovesSupport",
+  "kind": "other",
+  "recipe": []
+ },
+ "Adaptive Helm": {
+  "api_name": "DA_AdaptiveHelm",
+  "kind": "completed",
+  "recipe": [
+   "Tear Of The Goddess",
+   "Negatron Cloak"
+  ]
+ },
+ "Aegis of Dawn": {
+  "api_name": "DA_Artifact_AegisOfDawn",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Aegis of Dusk": {
+  "api_name": "DA_Artifact_AegisOfDusk",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Aegis of the Legion": {
+  "api_name": "TFT_Item_AegisOfTheLegion",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "All double component items": {
+  "api_name": "TFT_Assist_AllDoubleNonSpatItems",
+  "kind": "other",
+  "recipe": []
+ },
+ "Arcanist Emblem": {
+  "api_name": "DA_Arcanist19_Emblem",
+  "kind": "emblem",
+  "recipe": [
+   "Frying Pan",
+   "Needlessly Large Rod"
+  ]
+ },
+ "Archangel's Staff": {
+  "api_name": "DA_ArchangelsStaff",
+  "kind": "completed",
+  "recipe": [
+   "Needlessly Large Rod",
+   "Tear Of The Goddess"
+  ]
+ },
+ "Armor and Magic Resist Booster": {
+  "api_name": "DA_ArmorMRBooster18",
+  "kind": "other",
+  "recipe": []
+ },
+ "Artifact Anvil": {
+  "api_name": "TFT_Assist_ItemArmoryOrnn",
+  "kind": "other",
+  "recipe": []
+ },
+ "Artifact Item": {
+  "api_name": "TFT_Assist_RandomOrnnItem",
+  "kind": "other",
+  "recipe": []
+ },
+ "Attack Damage Booster": {
+  "api_name": "DA_AttackBooster18",
+  "kind": "other",
+  "recipe": []
+ },
+ "Attack Speed Booster": {
+  "api_name": "DA_SpeedBooster18",
+  "kind": "other",
+  "recipe": []
+ },
+ "B.F. Sword": {
+  "api_name": "DA_Component_BFSword",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "Banshee's Veil": {
+  "api_name": "TFT_Item_BansheesVeil",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "Bard's Horn of the Traveler": {
+  "api_name": "DA_Bard19_UniqueItem",
+  "kind": "other",
+  "recipe": []
+ },
+ "Beach Pop Emblem": {
+  "api_name": "DA_Oceansong19_Emblem",
+  "kind": "emblem",
+  "recipe": [
+   "Spatula",
+   "Tear Of The Goddess"
+  ]
+ },
+ "Bias Selector #1": {
+  "api_name": "TFT19_Heartsteel19_Selector1",
+  "kind": "other",
+  "recipe": []
+ },
+ "Bias Selector #2": {
+  "api_name": "TFT19_Heartsteel19_Selector2",
+  "kind": "other",
+  "recipe": []
+ },
+ "Blacksmith's Gloves": {
+  "api_name": "TFT9_Item_OrnnPrototypeForge",
+  "kind": "other",
+  "recipe": []
+ },
+ "Blighting Jewel": {
+  "api_name": "DA_Artifact_BlightingJewel",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Bloodthirster": {
+  "api_name": "DA_Bloodthirster",
+  "kind": "completed",
+  "recipe": [
+   "B.F. Sword",
+   "Negatron Cloak"
+  ]
+ },
+ "Blue Buff": {
+  "api_name": "DA_BlueBuff",
+  "kind": "completed",
+  "recipe": [
+   "Tear Of The Goddess",
+   "Tear Of The Goddess"
+  ]
+ },
+ "Bodyguard Emblem": {
+  "api_name": "DA_Bodyguard19_Emblem",
+  "kind": "emblem",
+  "recipe": [
+   "Frying Pan",
+   "Chain Vest"
+  ]
+ },
+ "Bramble Vest": {
+  "api_name": "DA_BrambleVest",
+  "kind": "completed",
+  "recipe": [
+   "Chain Vest",
+   "Chain Vest"
+  ]
+ },
+ "Cappa Juice": {
+  "api_name": "DA_Artifact_CappaJuice",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Chain Vest": {
+  "api_name": "DA_Component_ChainVest",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "Chalice of Power": {
+  "api_name": "DA_ChaliceOfPower",
+  "kind": "other",
+  "recipe": []
+ },
+ "Champion Duplicator": {
+  "api_name": "DA_Consumable_ChampionDuplicator",
+  "kind": "other",
+  "recipe": []
+ },
+ "Choreographer Emblem": {
+  "api_name": "DA_Choreographer19_Emblem",
+  "kind": "emblem",
+  "recipe": []
+ },
+ "Classical Emblem": {
+  "api_name": "DA_Virtuosos19_Emblem",
+  "kind": "emblem",
+  "recipe": [
+   "Spatula",
+   "Recurve Bow"
+  ]
+ },
+ "Completed Item": {
+  "api_name": "TFT_Assist_RandomCompletedItem",
+  "kind": "other",
+  "recipe": []
+ },
+ "Completed Item Anvil": {
+  "api_name": "TFT_Assist_ItemArmoryCompleted",
+  "kind": "other",
+  "recipe": []
+ },
+ "Component Anvil": {
+  "api_name": "TFT_Assist_ItemArmoryComponent",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "Corrupt Vampiric Scepter": {
+  "api_name": "TFT_Item_Artifact_CursedVampiricScepter",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Crownguard": {
+  "api_name": "DA_Crownguard",
+  "kind": "completed",
+  "recipe": [
+   "Needlessly Large Rod",
+   "Chain Vest"
+  ]
+ },
+ "Dawncore": {
+  "api_name": "DA_Artifact_Dawncore",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Death's Defiance": {
+  "api_name": "DA_Artifact_DeathsDefiance",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Deathblade": {
+  "api_name": "DA_Deathblade",
+  "kind": "completed",
+  "recipe": [
+   "B.F. Sword",
+   "B.F. Sword"
+  ]
+ },
+ "Deathfire Grasp": {
+  "api_name": "TFT9_Item_OrnnDeathfireGrasp",
+  "kind": "other",
+  "recipe": []
+ },
+ "Determined Investor": {
+  "api_name": "TFT7_Item_ShimmerscaleDeterminedInvestor",
+  "kind": "other",
+  "recipe": []
+ },
+ "Diamond Hands": {
+  "api_name": "TFT7_Item_ShimmerscaleDiamondHands",
+  "kind": "other",
+  "recipe": []
+ },
+ "Dr. Mundo's Record Contract": {
+  "api_name": "TFT19_MundoUnique_Contract",
+  "kind": "other",
+  "recipe": []
+ },
+ "Dragon's Claw": {
+  "api_name": "DA_DragonsClaw",
+  "kind": "completed",
+  "recipe": [
+   "Negatron Cloak",
+   "Negatron Cloak"
+  ]
+ },
+ "Dummy with 2 Lockets": {
+  "api_name": "TFT_Assist_Dummy_2xLocked",
+  "kind": "other",
+  "recipe": []
+ },
+ "Dummy with 2 Zeke's": {
+  "api_name": "TFT_Assist_Dummy_2xZekes",
+  "kind": "other",
+  "recipe": []
+ },
+ "Dummy with Shroud": {
+  "api_name": "TFT_Assist_Dummy_Shroud",
+  "kind": "other",
+  "recipe": []
+ },
+ "Edge of Night": {
+  "api_name": "DA_EdgeOfNight",
+  "kind": "completed",
+  "recipe": [
+   "B.F. Sword",
+   "Chain Vest"
+  ]
+ },
+ "Encore": {
+  "api_name": "DA_IonicSpark19_GreaterEncore",
+  "kind": "other",
+  "recipe": []
+ },
+ "Energetic Charm": {
+  "api_name": "DA_IonicSpark19_SmallASConsumable",
+  "kind": "other",
+  "recipe": []
+ },
+ "Eternal Pact": {
+  "api_name": "DA_Artifact_EternalPact",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Eternal Winter": {
+  "api_name": "TFT4_Item_OrnnEternalWinter",
+  "kind": "other",
+  "recipe": []
+ },
+ "Evenshroud": {
+  "api_name": "DA_Evenshroud",
+  "kind": "completed",
+  "recipe": [
+   "Negatron Cloak",
+   "Giant's Belt"
+  ]
+ },
+ "Fearless Charm": {
+  "api_name": "DA_IonicSpark19_SmallADConsumable",
+  "kind": "other",
+  "recipe": []
+ },
+ "Fishbones": {
+  "api_name": "DA_Artifact_Fishbones",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Flickerblades": {
+  "api_name": "DA_Artifact_NavoriFlickerblade",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Forbidden Idol": {
+  "api_name": "DA_Artifact_ForbiddenIdol",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Frontman Emblem": {
+  "api_name": "DA_Frontman19_Emblem",
+  "kind": "emblem",
+  "recipe": [
+   "Frying Pan",
+   "Giant's Belt"
+  ]
+ },
+ "Frying Pan": {
+  "api_name": "DA_Component_FryingPan",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "Gambler's Blade": {
+  "api_name": "DA_Artifact_GamblersBlade",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Gargoyle Stoneplate": {
+  "api_name": "DA_GargoyleStoneplate",
+  "kind": "completed",
+  "recipe": [
+   "Chain Vest",
+   "Negatron Cloak"
+  ]
+ },
+ "Giant Slayer": {
+  "api_name": "DA_GiantSlayer",
+  "kind": "completed",
+  "recipe": [
+   "Recurve Bow",
+   "B.F. Sword"
+  ]
+ },
+ "Giant's Belt": {
+  "api_name": "DA_Component_GiantsBelt",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "Gold Collector": {
+  "api_name": "DA_Artifact_GoldCollector",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Golden Item Remover": {
+  "api_name": "DA_Consumable_GoldenItemRemover",
+  "kind": "other",
+  "recipe": []
+ },
+ "Golem with 2 Aegises.": {
+  "api_name": "TFT_Assist_Golem_2xAegis",
+  "kind": "other",
+  "recipe": []
+ },
+ "Guinsoo's Rageblade": {
+  "api_name": "DA_GuinsoosRageblade",
+  "kind": "completed",
+  "recipe": [
+   "Recurve Bow",
+   "Needlessly Large Rod"
+  ]
+ },
+ "Gwen's Scissors": {
+  "api_name": "TFT16_Consumable_GwensScissors",
+  "kind": "other",
+  "recipe": []
+ },
+ "Hand Of Justice": {
+  "api_name": "DA_HandOfJustice",
+  "kind": "completed",
+  "recipe": [
+   "Tear Of The Goddess",
+   "Sparring Gloves"
+  ]
+ },
+ "Health Booster": {
+  "api_name": "DA_HealthBooster18",
+  "kind": "other",
+  "recipe": []
+ },
+ "Heartsteel Emblem": {
+  "api_name": "DA_Heartsteel19_Emblem",
+  "kind": "emblem",
+  "recipe": [
+   "Spatula",
+   "Chain Vest"
+  ]
+ },
+ "Heartsteel Prismatic Quest": {
+  "api_name": "DA_Heartsteel19_PrismaticQuestItem",
+  "kind": "other",
+  "recipe": []
+ },
+ "Hellfire Hatchet": {
+  "api_name": "DA_Artifact_HellfireHatchet",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Hextech Gunblade": {
+  "api_name": "DA_HextechGunblade",
+  "kind": "completed",
+  "recipe": [
+   "B.F. Sword",
+   "Needlessly Large Rod"
+  ]
+ },
+ "Hitmaker Emblem": {
+  "api_name": "DA_Hitmaker19_Emblem",
+  "kind": "emblem",
+  "recipe": [
+   "Frying Pan",
+   "B.F. Sword"
+  ]
+ },
+ "Horizon Focus": {
+  "api_name": "DA_Artifact_HorizonFocus",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Hullcrusher": {
+  "api_name": "DA_Artifact_Hullcrusher",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Hyperpop Emblem": {
+  "api_name": "DA_GlitterBomb19_Emblem",
+  "kind": "emblem",
+  "recipe": []
+ },
+ "IllBeats Emblem": {
+  "api_name": "DA_IllBeats19_Emblem",
+  "kind": "emblem",
+  "recipe": [
+   "Spatula",
+   "Giant's Belt"
+  ]
+ },
+ "Infinity Edge": {
+  "api_name": "DA_InfinityEdge",
+  "kind": "completed",
+  "recipe": [
+   "B.F. Sword",
+   "Sparring Gloves"
+  ]
+ },
+ "Infinity Force": {
+  "api_name": "DA_Artifact_InfinityForce",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Innervating Locket": {
+  "api_name": "TFT_Item_Artifact_InnervatingLocket",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Ionic Spark": {
+  "api_name": "DA_IonicSpark",
+  "kind": "completed",
+  "recipe": [
+   "Needlessly Large Rod",
+   "Negatron Cloak"
+  ]
+ },
+ "Ionic Spark Emblem": {
+  "api_name": "DA_IonicSpark19_Emblem",
+  "kind": "emblem",
+  "recipe": [
+   "Spatula",
+   "Negatron Cloak"
+  ]
+ },
+ "Ionic Spark Prismatic Quest": {
+  "api_name": "DA_IonicSpark19_PrismaticQuestItem",
+  "kind": "other",
+  "recipe": []
+ },
+ "Item Remover": {
+  "api_name": "DA_Consumable_ItemRemover",
+  "kind": "other",
+  "recipe": []
+ },
+ "Jazz Emblem": {
+  "api_name": "DA_Jazz19_Emblem",
+  "kind": "emblem",
+  "recipe": []
+ },
+ "Jeweled Gauntlet": {
+  "api_name": "DA_JeweledGauntlet",
+  "kind": "completed",
+  "recipe": [
+   "Sparring Gloves",
+   "Needlessly Large Rod"
+  ]
+ },
+ "Joyous Charm": {
+  "api_name": "DA_IonicSpark19_SmallHPConsumable",
+  "kind": "other",
+  "recipe": []
+ },
+ "Juggernaut Emblem": {
+  "api_name": "DA_Juggernaut19_Emblem",
+  "kind": "emblem",
+  "recipe": []
+ },
+ "K/DA Emblem": {
+  "api_name": "DA_KDA19_Emblem",
+  "kind": "emblem",
+  "recipe": [
+   "Spatula",
+   "Needlessly Large Rod"
+  ]
+ },
+ "KDA Prismatic Quest": {
+  "api_name": "DA_KDA19_PrismaticQuestItem",
+  "kind": "other",
+  "recipe": []
+ },
+ "Knight's Vow": {
+  "api_name": "TFT_Item_SupportKnightsVow",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "Kraken's Fury": {
+  "api_name": "DA_KrakensFury",
+  "kind": "completed",
+  "recipe": [
+   "Recurve Bow",
+   "Negatron Cloak"
+  ]
+ },
+ "Large Hex Mix": {
+  "api_name": "DA_IonicSpark19_LargeAPConsumable",
+  "kind": "other",
+  "recipe": []
+ },
+ "Large Purritos Bag": {
+  "api_name": "DA_IonicSpark19_LargeCritConsumable",
+  "kind": "other",
+  "recipe": []
+ },
+ "Large SHREDDED Celery": {
+  "api_name": "DA_IonicSpark19_LargeHPConsumable",
+  "kind": "other",
+  "recipe": []
+ },
+ "Large Shark Chips": {
+  "api_name": "DA_IonicSpark19_LargeASConsumable",
+  "kind": "other",
+  "recipe": []
+ },
+ "Last Whisper": {
+  "api_name": "DA_LastWhisper",
+  "kind": "completed",
+  "recipe": [
+   "Recurve Bow",
+   "Sparring Gloves"
+  ]
+ },
+ "Lesser Champion Duplicator": {
+  "api_name": "DA_Consumable_LesserChampionDuplicator",
+  "kind": "other",
+  "recipe": []
+ },
+ "Lesser Mirrored Persona": {
+  "api_name": "TFT_Item_Artifact_LesserMirroredPersona",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Lich Bane": {
+  "api_name": "DA_Artifact_LichBane",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Lightshield Crest": {
+  "api_name": "DA_Artifact_LightshieldCrest",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Loaded Dice": {
+  "api_name": "TFT_Consumable_ShopReroller",
+  "kind": "other",
+  "recipe": []
+ },
+ "Locket of the Iron Solari": {
+  "api_name": "TFT_Item_LocketOfTheIronSolari",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "Lucky Charm": {
+  "api_name": "DA_IonicSpark19_SmallCritConsumable",
+  "kind": "other",
+  "recipe": []
+ },
+ "Lucky Item Chest": {
+  "api_name": "DA_LuckyItemChest",
+  "kind": "other",
+  "recipe": []
+ },
+ "Luden's Tempest": {
+  "api_name": "DA_Artifact_LudensTempest",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Magnetic Remover": {
+  "api_name": "TFT_Consumable_ItemRemover",
+  "kind": "other",
+  "recipe": []
+ },
+ "Mana Regen Booster": {
+  "api_name": "DA_ManaRegenBooster18",
+  "kind": "other",
+  "recipe": []
+ },
+ "Manager Emblem": {
+  "api_name": "DA_Manager19_Emblem",
+  "kind": "emblem",
+  "recipe": []
+ },
+ "Manazane": {
+  "api_name": "DA_Artifact_Manazane",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Masterwork Upgrade": {
+  "api_name": "DA_MasterworkUpgrade",
+  "kind": "other",
+  "recipe": []
+ },
+ "Mending Echoes": {
+  "api_name": "TFT_Item_Artifact_MendingEchoes",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Mirrored Persona": {
+  "api_name": "TFT_Item_Artifact_MirroredPersona",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Mittens": {
+  "api_name": "DA_Artifact_Mittens",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Mogul's Mail": {
+  "api_name": "DA_Artifact_MogulsMail",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Moonstone Renewer": {
+  "api_name": "TFT_Item_Moonstone",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "Morellonomicon": {
+  "api_name": "DA_Morellonomicon",
+  "kind": "completed",
+  "recipe": [
+   "Giant's Belt",
+   "Needlessly Large Rod"
+  ]
+ },
+ "Nashor's Tooth": {
+  "api_name": "DA_NashorsTooth",
+  "kind": "completed",
+  "recipe": [
+   "Recurve Bow",
+   "Giant's Belt"
+  ]
+ },
+ "Needlessly Big Gem": {
+  "api_name": "TFT7_Item_ShimmerscaleHeartOfGold",
+  "kind": "other",
+  "recipe": []
+ },
+ "Needlessly Large Rod": {
+  "api_name": "DA_Component_NeedlesslyLargeRod",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "Negatron Cloak": {
+  "api_name": "DA_Component_NegatronCloak",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "Obsidian Cleaver": {
+  "api_name": "TFT4_Item_OrnnObsidianCleaver",
+  "kind": "other",
+  "recipe": []
+ },
+ "Passion Charm": {
+  "api_name": "DA_IonicSpark19_SmallAPConsumable",
+  "kind": "other",
+  "recipe": []
+ },
+ "Pentakill Emblem": {
+  "api_name": "DA_Pentakill19_Emblem",
+  "kind": "emblem",
+  "recipe": [
+   "Spatula",
+   "B.F. Sword"
+  ]
+ },
+ "Pentakill Prismatic Quest": {
+  "api_name": "DA_Pentakill19_PrismaticQuestItem",
+  "kind": "other",
+  "recipe": []
+ },
+ "Prodigy Emblem": {
+  "api_name": "TFT_Emblem_CHANGEME",
+  "kind": "emblem",
+  "recipe": [
+   "Frying Pan",
+   "Tear Of The Goddess"
+  ]
+ },
+ "Protector's Vow": {
+  "api_name": "DA_ProtectorsVow",
+  "kind": "completed",
+  "recipe": [
+   "Chain Vest",
+   "Tear Of The Goddess"
+  ]
+ },
+ "Prowler's Claw": {
+  "api_name": "TFT_Item_Artifact_ProwlersClaw",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Quicksilver": {
+  "api_name": "DA_Quicksilver",
+  "kind": "completed",
+  "recipe": [
+   "Negatron Cloak",
+   "Sparring Gloves"
+  ]
+ },
+ "Rabadon's Deathcap": {
+  "api_name": "DA_RabadonsDeathcap",
+  "kind": "completed",
+  "recipe": [
+   "Needlessly Large Rod",
+   "Needlessly Large Rod"
+  ]
+ },
+ "Radiant Adaptive Helm": {
+  "api_name": "DA_AdaptiveHelm_Radiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Archangel's Staff": {
+  "api_name": "DA_ArchangelsStaffRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Bloodthirster": {
+  "api_name": "DA_BloodthirsterRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Blue Buff": {
+  "api_name": "DA_BlueBuffRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Bramble Vest": {
+  "api_name": "DA_BrambleVestRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Crownguard": {
+  "api_name": "DA_CrownguardRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Deathblade": {
+  "api_name": "DA_DeathbladeRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Dragon's Claw": {
+  "api_name": "DA_DragonsClawRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Edge of Night": {
+  "api_name": "DA_EdgeOfNightRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Evenshroud": {
+  "api_name": "DA_EvenshroudRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Gargoyle Stoneplate": {
+  "api_name": "DA_GargoyleStoneplate_Radiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Giant Slayer": {
+  "api_name": "DA_GiantSlayer_Radiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Guinsoo's Rageblade": {
+  "api_name": "DA_GuinsoosRagebladeRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Hand of Justice": {
+  "api_name": "DA_HandOfJusticeRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Hextech Gunblade": {
+  "api_name": "DA_HextechGunbladeRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Infinity Edge": {
+  "api_name": "DA_InfinityEdgeRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Ionic Spark": {
+  "api_name": "DA_IonicSparkRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Item": {
+  "api_name": "TFT_Assist_RandomRadiantItem",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Jeweled Gauntlet": {
+  "api_name": "DA_JeweledGauntletRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Kraken's Fury": {
+  "api_name": "DA_KrakensFury_Radiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Last Whisper": {
+  "api_name": "DA_LastWhisperRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Lucky Item Chest": {
+  "api_name": "DA_RadiantLuckyItemChest",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Morellonomicon": {
+  "api_name": "DA_MorellonomiconRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Nashor's Tooth": {
+  "api_name": "DA_NashorsToothRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Protector's Vow": {
+  "api_name": "DA_ProtectorsVowRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Quicksilver": {
+  "api_name": "DA_QuicksilverRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Rabadon's Deathcap": {
+  "api_name": "DA_RabadonsDeathcap_Radiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Red Buff": {
+  "api_name": "DA_RedBuffRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Spear of Shojin": {
+  "api_name": "DA_SpearOfShojinRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Spirit Visage": {
+  "api_name": "DA_SpiritVisage_Radiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Steadfast Heart": {
+  "api_name": "DA_SteadfastHeartRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Sterak's Gage": {
+  "api_name": "DA_SteraksGageRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Striker's Flail": {
+  "api_name": "DA_StrikersFlailRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Sunfire Cape": {
+  "api_name": "DA_SunfireCape_Radiant",
+  "kind": "other",
+  "recipe": []
+ },
+ "Radiant Thief's Gloves": {
+  "api_name": "DA_ThiefsGlovesRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Titan's Resolve": {
+  "api_name": "DA_TitansResolve_Radiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Void Staff": {
+  "api_name": "DA_VoidStaffRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Radiant Warmog's Armor": {
+  "api_name": "DA_WarmogsArmorRadiant",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Random Component": {
+  "api_name": "TFT_Assist_RandomComponent",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "Randuin's Omen": {
+  "api_name": "DA_RanduinsOmen",
+  "kind": "other",
+  "recipe": []
+ },
+ "Rapid Firecannon": {
+  "api_name": "DA_Artifact_RapidFireCannon",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Recurve Bow": {
+  "api_name": "DA_Component_RecurveBow",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "Red Buff": {
+  "api_name": "DA_RedBuff",
+  "kind": "completed",
+  "recipe": [
+   "Recurve Bow",
+   "Recurve Bow"
+  ]
+ },
+ "Reforger": {
+  "api_name": "DA_Reforger",
+  "kind": "other",
+  "recipe": []
+ },
+ "Renegade Emblem": {
+  "api_name": "DA_Renegade19_Emblem",
+  "kind": "emblem",
+  "recipe": [
+   "Frying Pan",
+   "Sparring Gloves"
+  ]
+ },
+ "Rock Emblem": {
+  "api_name": "DA_DemonVision19_Emblem",
+  "kind": "emblem",
+  "recipe": [
+   "Spatula",
+   "Sparring Gloves"
+  ]
+ },
+ "Salvager": {
+  "api_name": "DA_ScissorSalvager",
+  "kind": "other",
+  "recipe": []
+ },
+ "Scroll of Heavenly Prayer": {
+  "api_name": "DA_Heavenscale19_HeavenlyPrayer",
+  "kind": "other",
+  "recipe": []
+ },
+ "Scroll of The Beast": {
+  "api_name": "DA_Heavenscale19_DangerousItem",
+  "kind": "other",
+  "recipe": []
+ },
+ "Seeker's Armguard": {
+  "api_name": "DA_Artifact_SeekersArmguard",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Sentinel Swarm": {
+  "api_name": "TFT_Item_SentinelSwarm",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "Shadow Puppet": {
+  "api_name": "TFT_Item_Artifact_ShadowPuppet",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Shroud of Stillness": {
+  "api_name": "TFT_Item_Shroud",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "Silvermere Dawn": {
+  "api_name": "DA_Artifact_SilvermereDawn",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Slayer Emblem": {
+  "api_name": "DA_Mosher19_Emblem",
+  "kind": "emblem",
+  "recipe": [
+   "Frying Pan",
+   "Negatron Cloak"
+  ]
+ },
+ "Small Encore": {
+  "api_name": "DA_IonicSpark19_LesserEncore",
+  "kind": "other",
+  "recipe": []
+ },
+ "Sniper's Focus": {
+  "api_name": "DA_Artifact_SnipersFocus",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Sona's Homemade Cookies": {
+  "api_name": "DA_IonicSpark19_SonaConsumable",
+  "kind": "other",
+  "recipe": []
+ },
+ "Sparring Gloves": {
+  "api_name": "DA_Component_SparringGloves",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "Spatula": {
+  "api_name": "DA_Component_Spatula",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "Spear of Shojin": {
+  "api_name": "DA_SpearOfShojin",
+  "kind": "completed",
+  "recipe": [
+   "Tear Of The Goddess",
+   "B.F. Sword"
+  ]
+ },
+ "Spectral Cutlass": {
+  "api_name": "TFT_Item_Artifact_SpectralCutlass",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Spirit Visage": {
+  "api_name": "DA_SpiritVisage",
+  "kind": "completed",
+  "recipe": [
+   "Giant's Belt",
+   "Tear Of The Goddess"
+  ]
+ },
+ "Statikk Shiv": {
+  "api_name": "DA_Artifact_StatikkShiv",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Steadfast Heart": {
+  "api_name": "DA_SteadfastHeart",
+  "kind": "completed",
+  "recipe": [
+   "Chain Vest",
+   "Sparring Gloves"
+  ]
+ },
+ "Sterak's Gage": {
+  "api_name": "DA_SteraksGage",
+  "kind": "completed",
+  "recipe": [
+   "B.F. Sword",
+   "Giant's Belt"
+  ]
+ },
+ "Striker's Flail": {
+  "api_name": "DA_StrikersFlail",
+  "kind": "completed",
+  "recipe": [
+   "Giant's Belt",
+   "Sparring Gloves"
+  ]
+ },
+ "Sunfire Cape": {
+  "api_name": "DA_SunfireCape",
+  "kind": "completed",
+  "recipe": [
+   "Chain Vest",
+   "Giant's Belt"
+  ]
+ },
+ "Support Anvil": {
+  "api_name": "TFT_Assist_ItemArmorySupport",
+  "kind": "other",
+  "recipe": []
+ },
+ "Suspicious Trench Coat": {
+  "api_name": "TFT_Item_Artifact_SuspiciousTrenchCoat",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Swiftstriker Emblem": {
+  "api_name": "DA_Swiftstriker19_Emblem",
+  "kind": "emblem",
+  "recipe": [
+   "Frying Pan",
+   "Recurve Bow"
+  ]
+ },
+ "Tactician's Cape": {
+  "api_name": "DA_TacticiansCape",
+  "kind": "completed",
+  "recipe": [
+   "Spatula",
+   "Frying Pan"
+  ]
+ },
+ "Tactician's Crown": {
+  "api_name": "DA_TacticiansCrown",
+  "kind": "completed",
+  "recipe": [
+   "Spatula",
+   "Spatula"
+  ]
+ },
+ "Tactician's Shield": {
+  "api_name": "DA_TacticiansShield",
+  "kind": "completed",
+  "recipe": [
+   "Frying Pan",
+   "Frying Pan"
+  ]
+ },
+ "Talisman Of Ascension": {
+  "api_name": "TFT_Item_Artifact_TalismanOfAscension",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Talisman of Ascension": {
+  "api_name": "DA_Item_Artifact_TalismanOfAscension",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Tear Of The Goddess": {
+  "api_name": "DA_Component_TearOfTheGoddess",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "Tear of the Goddess": {
+  "api_name": "TFT_Item_TearOfTheGoddess",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "The Eternal Flame": {
+  "api_name": "TFT_Item_EternalFlame",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "The Indomitable": {
+  "api_name": "DA_Artifact_TheIndomitable",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Thief's Gloves": {
+  "api_name": "DA_ThiefsGloves",
+  "kind": "completed",
+  "recipe": [
+   "Sparring Gloves",
+   "Sparring Gloves"
+  ]
+ },
+ "Tiny Champion Duplicator": {
+  "api_name": "TFT_Consumable_ChampionDuplicator_I",
+  "kind": "other",
+  "recipe": []
+ },
+ "Titan's Resolve": {
+  "api_name": "DA_TitansResolve",
+  "kind": "completed",
+  "recipe": [
+   "Recurve Bow",
+   "Chain Vest"
+  ]
+ },
+ "Titanic Hydra": {
+  "api_name": "DA_Artifact_TitanicHydra",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Training Dummy": {
+  "api_name": "TFT_Consumable_TrainingDummy",
+  "kind": "other",
+  "recipe": []
+ },
+ "Trickster's Glass": {
+  "api_name": "TFT9_Item_OrnnTrickstersGlass",
+  "kind": "other",
+  "recipe": []
+ },
+ "True Damage Emblem": {
+  "api_name": "DA_TrueDamage19_Emblem",
+  "kind": "emblem",
+  "recipe": []
+ },
+ "True Damage Prismatic Quest": {
+  "api_name": "DA_TrueDamage19_PrismaticQuestItem",
+  "kind": "other",
+  "recipe": []
+ },
+ "Unending Despair": {
+  "api_name": "TFT_Item_Artifact_UnendingDespair",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Unstable Treasure Chest": {
+  "api_name": "TFT_Item_UnstableTreasureChest",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "Unusable Slot": {
+  "api_name": "TFT_Item_UnusableSlot",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "Virtue of the Martyr": {
+  "api_name": "TFT_Item_RadiantVirtue",
+  "kind": "radiant",
+  "recipe": []
+ },
+ "Void Gauntlet": {
+  "api_name": "DA_Artifact_VoidGauntlet",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Void Staff": {
+  "api_name": "DA_VoidStaff",
+  "kind": "completed",
+  "recipe": [
+   "Recurve Bow",
+   "Tear Of The Goddess"
+  ]
+ },
+ "Warmog's Armor": {
+  "api_name": "DA_WarmogsArmor",
+  "kind": "completed",
+  "recipe": [
+   "Giant's Belt",
+   "Giant's Belt"
+  ]
+ },
+ "Wit's End": {
+  "api_name": "DA_Artifact_WitsEnd",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Zeke's Herald": {
+  "api_name": "DA_ZekesHerald",
+  "kind": "other",
+  "recipe": []
+ },
+ "Zephyr": {
+  "api_name": "TFT_Item_Zephyr",
+  "kind": "component_or_special",
+  "recipe": []
+ },
+ "Zhonya's Paradox": {
+  "api_name": "DA_Artifact_ZhonyasParadox",
+  "kind": "artifact",
+  "recipe": []
+ },
+ "Zz'Rot Portal": {
+  "api_name": "DA_ZZRotPortal",
+  "kind": "other",
+  "recipe": []
+ }
+}

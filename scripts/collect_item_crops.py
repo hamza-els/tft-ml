@@ -77,7 +77,7 @@ def main():
         if frame is None:
             continue
         for unit_name in by_frame[frame_path]:
-            m = re.match(r"(.+?)__(game_\d+)__f(\d+)__([hs]\d+)\.jpg$", unit_name)
+            m = re.match(r"(.+?)__(game_\d+)__f(\d+(?:_5)?)__([hs]\d+)\.jpg$", unit_name)
             if not m:       # propagated (__p) and rider-pair (__top/__bot) crops: no bar at their own position
                 continue
             vod, game, _, pos = m.groups()

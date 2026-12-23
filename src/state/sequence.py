@@ -404,7 +404,8 @@ def special_mode(rows: list[dict], game=None) -> tuple[str | None, str]:
       - it starts with a 4- or 5-cost champion in stage 1, impossible otherwise
         (shop odds at levels 1-3 have no 4- or 5-costs; no portal hands one out):
         a 4/5-cost read with p >= SPECIAL_SURE on SPECIAL_FRAMES+ stage-1 frames,
-        or one in the stage-1 shop on SPECIAL_FRAMES+ frames;
+        or one in the stage-1 shop on SPECIAL_FRAMES+ frames. A lone 5-cost doesn't
+        count: Set 19's Star Attraction opening hands one out;
       - its items (Choncc's Chalice, Crown, Spork, ...) exist only in that mode
         (Community Dragon lists them under the event sets TFTSetEventCT/ER, not
         TFTSet18): any one read on a unit or in the item column, or "Choncc" in
@@ -438,6 +439,8 @@ def special_mode(rows: list[dict], game=None) -> tuple[str | None, str]:
         for n in set(r.get("shop_slots") or []):
             if n and cost(n) >= 4:
                 shop[n] += 1
+    if len(units) == 1 and cost(next(iter(units))) == 5:
+        units.clear()                          # Set 19's Star Attraction opening: one 5-cost on the bench
     for what, seen in (("on the board/bench", units), ("in the shop", shop)):
         name, n = (seen.most_common(1) or [(None, 0)])[0]
         if n >= SPECIAL_FRAMES:

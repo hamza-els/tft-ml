@@ -43,12 +43,14 @@ import numpy as np
 
 from scripts.label_common import load, merge_save, search_champions as fuzzy, to_photo
 from src.state.sequence import game_augments, own_span
-from src.state.game_data import GameData
+from scripts.fetch_metatft_set import safe
+from src.state.game_data import GameData, load_game_data
 from src.utils import paths
 from src.vision.arena import home_board_rows
 from src.vision.augments import AugmentReader, expected_counts
 from src.vision.augment_art import render as render_art
 from src.vision.unit_bar import item_hue, item_vec
+from src.utils.frames import frame_name
 
 LABELS = paths.REPO / "data" / "processed" / "augment_labels.json"
 OFFICIAL = paths.REPO / "assets" / "templates" / "augments_official"
@@ -89,15 +91,16 @@ def official_icons() -> list[tuple[str, np.ndarray]]:
     """
     files = sorted(OFFICIAL.glob("*.png"))
     stems = [p.stem for p in files]
+    sizes = [p.stat().st_size for p in files]          # a new set redraws icons under the same name
     try:
         cached = pickle.loads(OFFICIAL_CACHE.read_bytes())
-        if cached["stems"] == stems:
+        if cached["stems"] == stems and cached.get("sizes") == sizes:
             return list(zip(stems, cached["images"]))
     except (OSError, KeyError, pickle.UnpicklingError, EOFError):
         pass
     images = [cv2.imread(str(p)) for p in files]
     OFFICIAL_CACHE.parent.mkdir(parents=True, exist_ok=True)
-    OFFICIAL_CACHE.write_bytes(pickle.dumps({"stems": stems, "images": images}))
+    OFFICIAL_CACHE.write_bytes(pickle.dumps({"stems": stems, "sizes": sizes, "images": images}))
     return [(s, im) for s, im in zip(stems, images) if im is not None]
 
 
@@ -106,12 +109,14 @@ class AugmentLabeler:
         self.reader = AugmentReader()
         # "+" versions share their augment's icon, so they are one label (GameData.augment_label)
         self.official = []
+        of_set = {safe(n): n for n in load_game_data().augments}
         for stem, img in official_icons():
             name, _, tier = stem.rpartition("__")
+            name = of_set.get(name)
+            if name is None:                    # another set's art
+                continue
             self.official.append((GameData.augment_label(name), tier, img, (feats(img), feats(img, bright=True))))
-        aug_file = next(AUG_DATA.glob("*_augments.json"), None)
-        names = json.loads(aug_file.read_text(encoding="utf-8")) if aug_file else [n for n, _, _, _ in self.official]
-        self.names = sorted({GameData.augment_label(n) for n in names})
+        self.names = sorted({GameData.augment_label(n) for n in load_game_data().augments})
         # the reader's footage templates (build_augment_templates.py) and their names
         self.tmpl_names = {k: GameData.augment_label(v)
                            for k, v in load(self.reader.template_dir / "names.json").items()}
@@ -172,7 +177,7 @@ class AugmentLabeler:
             if not frame_dir.exists():     # full frames deleted: the augment-only copies (slim_frames.py)
                 frame_dir = paths.AUG_FRAMES / key.split("/")[0] / states.stem
             # with each frame, the icon counts its stage allows (so each icon is cut on its own)
-            self.cands = [(frame_dir / f"frame_{r['frame']:06d}.jpg", expected_counts(r.get("stage"), r.get("round_num")))
+            self.cands = [(frame_dir / frame_name(r['frame']), expected_counts(r.get("stage"), r.get("round_num")))
                           for r in cands]
             self.cands = [c for c in self.cands if c[0].exists()]
             if self.cands:

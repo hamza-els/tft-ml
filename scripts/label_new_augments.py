@@ -52,6 +52,7 @@ from src.state.sequence import augment_name, game_augments
 from src.utils import paths
 from src.vision.arena import home_board_rows
 from src.vision.augments import AugmentReader, expected_counts
+from src.utils.frames import frame_name
 
 TEMPLATE_LABELS = paths.REPO / "data" / "processed" / "augment_template_labels.json"
 GAME_LABELS = paths.REPO / "data" / "processed" / "augment_labels.json"
@@ -129,7 +130,7 @@ class NewAugmentLabeler:
         out = []
         for vod, game, k, r in picks:
             folder = frame_dir(vod, game)
-            img = cv2.imread(str(folder / f"frame_{r['frame']:06d}.jpg")) if folder else None
+            img = cv2.imread(str(folder / frame_name(r['frame']))) if folder else None
             if img is None:
                 continue
             icons = self.reader.icons(img, expected_counts(r.get("stage"), r.get("round_num")))

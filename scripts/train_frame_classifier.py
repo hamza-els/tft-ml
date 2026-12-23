@@ -37,6 +37,7 @@ from tqdm import tqdm
 from src.utils import paths
 from src.vision.arena import home_board_rows, planning_rows
 from src.vision.frame_classifier import INPUT_HW, WEIGHTS, FrameClassifier, build_model, shrink, to_tensor
+from src.utils.frames import frame_name
 
 DATA = paths.LOCAL / "frame_classifier"
 CROPS = paths.REPO / "data" / "processed" / "unit_crops"
@@ -66,7 +67,7 @@ def sample_frames(per_game: int) -> list[tuple[str, int]]:
                 combat.append(r["frame"])
         for frames, label in ((planning, 0), (combat, 1)):
             for f in rng.sample(frames, min(per_game, len(frames))):
-                out.append((str(folder / f"frame_{f:06d}.jpg"), label))
+                out.append((str(folder / frame_name(f)), label))
     return out
 
 

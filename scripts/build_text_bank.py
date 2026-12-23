@@ -38,6 +38,7 @@ from src.vision.hud import HudDetector, shift
 from src.vision.ocr_pipeline import (HP_OWN_BOX, HP_ROW0, HP_ROW_BANK_BOX, HP_ROW_PITCH, REGIONS, SHOP_SLOTS,
                                      _OCR_CFG, crop_region, field_region, hp_row_y)
 from src.vision.text_bank import BANK_DIR, INK, LEVEL
+from src.utils.frames import frame_name
 
 TOL = {"stage": 8, "gold": 8, "level": 8, "streak": 8, "xp": 8, "shop": 20, "hp_own": 12, "hp_row": 4}
 K = {"shop": 20}          # masks per value (default 10)
@@ -81,7 +82,7 @@ def collect(per_game: int, exclude: set[str], hp_per_game: int = 60) -> dict[str
                  states.with_name(game + ".clean.jsonl").read_text(encoding="utf-8").splitlines() if l)}
         frames = [f for f in clean if f in raw]
         for f, own_i in hp_frames(raw, clean, hp_per_game, rng):
-            img = cv2.imread(str(folder / f"frame_{f:06d}.jpg"))
+            img = cv2.imread(str(folder / frame_name(f)))
             if img is None:
                 continue
             gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
@@ -96,7 +97,7 @@ def collect(per_game: int, exclude: set[str], hp_per_game: int = 60) -> dict[str
             for i, v in zip(rows, r["other_hp"]):
                 data["hp_row"].append((cut(HP_ROW_BANK_BOX, hp_row_y(i, own_i)), str(int(v)), vod))
         for f in rng.sample(frames, min(per_game, len(frames))):
-            img = cv2.imread(str(folder / f"frame_{f:06d}.jpg"))
+            img = cv2.imread(str(folder / frame_name(f)))
             if img is None:
                 continue
             r, c = raw[f], clean[f]

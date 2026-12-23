@@ -38,6 +38,7 @@ from tqdm import tqdm
 
 from src.state.game_data import load_game_data
 from src.vision.bench import BenchSlots
+from src.utils.frames import frame_name, frame_tag
 
 OUT_DIR = Path("data/processed/champion_crops")
 SHEET = Path("data/raw/review/champion_crops.jpg")
@@ -115,8 +116,8 @@ def main():
 
         for a, b, name in tqdm(find_purchases(rows, game), desc=states.stem, unit="buy",
                                dynamic_ncols=True, smoothing=0, mininterval=1.0):
-            before = cv2.imread(str(folder / f"frame_{a['frame']:06d}.jpg"))
-            after = cv2.imread(str(folder / f"frame_{b['frame']:06d}.jpg"))
+            before = cv2.imread(str(folder / frame_name(a['frame'])))
+            after = cv2.imread(str(folder / frame_name(b['frame'])))
             if before is None or after is None:
                 continue
             changes = bench.slot_changes(before, after)
@@ -135,19 +136,19 @@ def main():
                 continue
             dest = OUT_DIR / name
             dest.mkdir(parents=True, exist_ok=True)
-            cv2.imwrite(str(dest / f"{prefix}__f{b['frame']:06d}_s{slot}.jpg"), bench.crop(after, slot))
+            cv2.imwrite(str(dest / f"{prefix}__f{frame_tag(b['frame'])}_s{slot}.jpg"), bench.crop(after, slot))
             saved += 1
 
         # Empty-slot examples: the bench's right end during stage 1 is almost always empty.
         early = [r for r in rows if r.get("stage") == 1 and r.get("shop_visible")][::6][:12]
         for r in early:
-            frame = cv2.imread(str(folder / f"frame_{r['frame']:06d}.jpg"))
+            frame = cv2.imread(str(folder / frame_name(r['frame'])))
             if frame is None:
                 continue
             for slot in (6, 7, 8):
                 dest = OUT_DIR / "_empty"
                 dest.mkdir(parents=True, exist_ok=True)
-                cv2.imwrite(str(dest / f"{prefix}__f{r['frame']:06d}_s{slot}.jpg"), bench.crop(frame, slot))
+                cv2.imwrite(str(dest / f"{prefix}__f{frame_tag(r['frame'])}_s{slot}.jpg"), bench.crop(frame, slot))
                 empties += 1
 
     champions = [p for p in OUT_DIR.iterdir() if p.is_dir() and p.name != "_empty"]

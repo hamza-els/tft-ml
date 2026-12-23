@@ -10,7 +10,7 @@ find the games, moved the lobby out, then read every game frame back to drop
   1. probe(): one frame every PROBE_SEC seconds, straight from the video
      (OpenCV seeking), to find roughly where games are. About 22% of stream
      time is outside games (9-42% per VOD, 2026-11-20); it is never decoded.
-  2. Each stretch with a game (plus margins) is decoded by ffmpeg at 2 fps and
+  2. Each stretch with a game (plus margins) is decoded by ffmpeg at EXTRACT_FPS (4 since 2026-12-23) and
      piped in as raw frames; stretches are done in parallel.
   3. As frames arrive, the old rules run on them unchanged:
        games: segment_games() logic over every 5th frame number (the same
@@ -55,6 +55,7 @@ import shutil
 import subprocess
 import sys
 import time
+from collections import deque
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -67,22 +68,25 @@ from src.data_collection.frame_dedup import CHANGE_THRESHOLD, COMBAT_REGIONS, _h
 from src.data_collection.frame_game_splitter import HudSample, segment_games
 from src.vision.arena import is_planning
 from src.vision.hud import HudDetector
+from src.utils.frames import frame_name
 
-FPS = 2.0
+FPS = 2.0                    # frame numbers count half seconds, whatever the rate (src/utils/frames.py)
+EXTRACT_FPS = 4.0            # frames taken a second (Hamza, 2026-12-23; 2 before): in-between ones are numbered x.5
 W, H = 1920, 1080
 PROBE_SEC = 20.0
-STEP = 5                     # scan step in frame numbers (old scan_step_sec 2.5 at 2 fps)
+STEP = 5                     # scan step in frame numbers: 2.5 s
 MAX_GAP_SEC, MIN_GAME_SEC, RESTART_SEC = 90.0, 600.0, 300.0
 KEEP_GAP_SEC = 5.0
 JPEG_QUALITY = 88            # same size as the old extractor's ffmpeg -q:v 2 (~355 KB a frame; 95 was ~575)
 
 
-def frame_no(t: float) -> int:
-    """Frame number of the 2-fps frame at t seconds (ffmpeg's image2 numbering starts at 1)."""
-    return int(round(t * FPS)) + 1
+def frame_no(t: float) -> int | float:
+    """Number of the frame at t seconds (starts at 1), on the grid of the frames taken."""
+    n = round(t * EXTRACT_FPS) * FPS / EXTRACT_FPS + 1
+    return int(n) if n == int(n) else n
 
 
-def frame_time(n: int) -> float:
+def frame_time(n: float) -> float:
     return (n - 1) / FPS
 
 
@@ -135,7 +139,7 @@ def decode_ranges(samples: list[HudSample], duration: float, step_sec: float = P
     for start, end in coarse:
         lo = max(0.0, frame_time(start) - pad)
         hi = min(duration, frame_time(end) + pad + MAX_GAP_SEC)       # room to see the run close
-        lo = round(lo * 2) / 2                                        # on the 2-fps grid
+        lo = round(lo * 2) / 2                                        # on whole frame numbers
         if out and lo <= out[-1][1]:
             out[-1][1] = max(out[-1][1], hi)
         else:
@@ -189,18 +193,17 @@ class _Run:
 
 
 def _ffmpeg_frames(video: str, start: float, end: float):
-    """Raw BGR frames at 2 fps from start to end seconds, with their frame numbers."""
+    """Raw BGR frames at EXTRACT_FPS from start to end seconds, with their frame numbers."""
     cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-ss", f"{start:.3f}", "-i", video,
-           "-t", f"{end - start:.3f}", "-vf", f"fps={FPS}", "-f", "rawvideo", "-pix_fmt", "bgr24", "pipe:1"]
+           "-t", f"{end - start:.3f}", "-vf", f"fps={EXTRACT_FPS}", "-f", "rawvideo", "-pix_fmt", "bgr24", "pipe:1"]
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=W * H * 3 * 4)
     size, k = W * H * 3, 0
-    first = frame_no(start)
     try:
         while True:
             buf = proc.stdout.read(size)
             if len(buf) < size:
                 break
-            yield first + k, np.frombuffer(buf, np.uint8).reshape(H, W, 3)
+            yield frame_no(start + k / EXTRACT_FPS), np.frombuffer(buf, np.uint8).reshape(H, W, 3)
             k += 1
     finally:
         proc.stdout.close()
@@ -224,7 +227,7 @@ def stream_range(video: str, start: float, end: float, out_dir: str, tag: str, d
     runs: list[_Run] = []
     closed: list[_Run] = []
     current: _Run | None = None
-    recent: list[tuple[int, np.ndarray, object]] = []      # last STEP frames, for the start padding
+    recent: deque = deque(maxlen=int(STEP * EXTRACT_FPS / FPS))   # (number, frame, hud) of the last STEP, for the start padding
 
     def close(run: _Run, next_start: int | None):
         """End a run: trim frames past its end (+ padding, never past the midpoint to the next game)."""
@@ -235,7 +238,7 @@ def stream_range(video: str, start: float, end: float, out_dir: str, tag: str, d
             if next_start is not None:
                 hi = min(hi, (run.end + next_start) // 2)
         for n in [n for n in run.written if n > hi]:
-            (run.folder / f"frame_{n:06d}.jpg").unlink(missing_ok=True)
+            (run.folder / frame_name(n)).unlink(missing_ok=True)
         run.written = [n for n in run.written if n <= hi]
         run.hi = hi
         closed.append(run)
@@ -267,7 +270,7 @@ def stream_range(video: str, start: float, end: float, out_dir: str, tag: str, d
                 # frames already streamed past that belong to the game (the padding)
                 for n, f, h in recent:
                     if n >= lo and current.dedup_keep(f, n, h):
-                        cv2.imwrite(str(folder / f"frame_{n:06d}.jpg"), f, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])
+                        cv2.imwrite(str(folder / frame_name(n)), f, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])
                         current.written.append(n)
             current.last_stage = number
             if not hud.stage_one_layout and current.normal_since is None:
@@ -276,11 +279,9 @@ def stream_range(video: str, start: float, end: float, out_dir: str, tag: str, d
                 current.end = number
         if current is not None:
             if current.dedup_keep(frame, number, hud):
-                cv2.imwrite(str(current.folder / f"frame_{number:06d}.jpg"), frame, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])
+                cv2.imwrite(str(current.folder / frame_name(number)), frame, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])
                 current.written.append(number)
         recent.append((number, frame.copy(), hud))
-        if len(recent) > STEP:
-            recent.pop(0)
     if current is not None:
         close(current, None)
     return [{"start": r.start, "end": r.end, "lo": r.lo, "hi": r.hi, "folder": str(r.folder),

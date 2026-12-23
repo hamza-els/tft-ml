@@ -1,0 +1,1373 @@
+{
+ "set": "TFTSet19",
+ "source": "https://data.metatft.com/lookups/TFTSet19_latest_en_us.json",
+ "champions": {
+  "Accordion": {
+   "api_name": "DA_BaronNashor19_Accordian",
+   "cost": 2,
+   "traits": [],
+   "pool": null,
+   "unlock": null,
+   "bench_only": true
+  },
+  "Ahri": {
+   "api_name": "DA_19_Ahri",
+   "cost": 4,
+   "traits": [
+    "K/DA",
+    "Choreographer"
+   ],
+   "pool": 10,
+   "unlock": null
+  },
+  "Akali (K/DA)": {
+   "api_name": "DA_AkaliKDA19",
+   "cost": 5,
+   "traits": [
+    "K/DA"
+   ],
+   "pool": 9,
+   "unlock": "12 unique star levels of K/DA without True Damage Akali unlocked."
+  },
+  "Akali (True Damage)": {
+   "api_name": "DA_Akali_TrueDamage19",
+   "cost": 5,
+   "traits": [
+    "True Damage",
+    "Freestyle"
+   ],
+   "pool": 9,
+   "unlock": "Earn 320 True Damage Bling without K/DA Akali unlocked."
+  },
+  "Alistar": {
+   "api_name": "DA_Alistar19",
+   "cost": 4,
+   "traits": [
+    "Country"
+   ],
+   "pool": 10,
+   "unlock": "A Chain Vest equipped to a Caster or Marksman."
+  },
+  "Alune": {
+   "api_name": "DA_Alune19",
+   "cost": 4,
+   "traits": [
+    "Heartsteel",
+    "Manager",
+    "Prodigy"
+   ],
+   "pool": 10,
+   "unlock": "4 unique Heartsteel or Prodigy champions."
+  },
+  "Amumu": {
+   "api_name": "DA_Amumu19",
+   "cost": 3,
+   "traits": [
+    "Emo"
+   ],
+   "pool": 18,
+   "unlock": null
+  },
+  "Annie": {
+   "api_name": "DA_Annie19",
+   "cost": 2,
+   "traits": [
+    "Ionic Spark",
+    "Arcanist",
+    "Juggernaut"
+   ],
+   "pool": 25,
+   "unlock": null
+  },
+  "Aphelios": {
+   "api_name": "DA_Aphelios19",
+   "cost": 5,
+   "traits": [
+    "Heartsteel"
+   ],
+   "pool": 9,
+   "unlock": "2-star Alune or Yone."
+  },
+  "Ashe": {
+   "api_name": "DA_Ashe19",
+   "cost": 2,
+   "traits": [
+    "Beach Pop",
+    "Swiftstriker"
+   ],
+   "pool": 25,
+   "unlock": "A Beach Pop champion with 2 items."
+  },
+  "Aurora": {
+   "api_name": "DA_Aurora19",
+   "cost": 4,
+   "traits": [
+    "Ionic Spark",
+    "Renegade"
+   ],
+   "pool": 10,
+   "unlock": null
+  },
+  "Bard": {
+   "api_name": "DA_Bard19",
+   "cost": 3,
+   "traits": [
+    "Jazz",
+    "Swiftstriker"
+   ],
+   "pool": 18,
+   "unlock": null
+  },
+  "Baron Nashor": {
+   "api_name": "DA_BaronNashor19",
+   "cost": 7,
+   "traits": [
+    "One Monster Band"
+   ],
+   "pool": 9,
+   "unlock": "Collect all 5 members of Baron's ensemble. / Deal 60000 damage with your strongest Malzahar.",
+   "team_slots": 2
+  },
+  "Braum": {
+   "api_name": "DA_Braum19",
+   "cost": 3,
+   "traits": [
+    "Illbeats",
+    "Juggernaut"
+   ],
+   "pool": 18,
+   "unlock": null
+  },
+  "Briar": {
+   "api_name": "DA_Briar19",
+   "cost": 3,
+   "traits": [
+    "Ionic Spark",
+    "Slayer"
+   ],
+   "pool": 18,
+   "unlock": null
+  },
+  "Camille": {
+   "api_name": "DA_Camille19",
+   "cost": 2,
+   "traits": [
+    "Rock",
+    "Slayer"
+   ],
+   "pool": 25,
+   "unlock": null
+  },
+  "Cello": {
+   "api_name": "DA_BaronNashor19_Banjo",
+   "cost": 3,
+   "traits": [],
+   "pool": null,
+   "unlock": null,
+   "bench_only": true
+  },
+  "Dr. Mundo": {
+   "api_name": "DA_DrMundo19",
+   "cost": 5,
+   "traits": [
+    "Record Mogul",
+    "Manager"
+   ],
+   "pool": 9,
+   "unlock": null
+  },
+  "Draven": {
+   "api_name": "DA_Draven19",
+   "cost": 3,
+   "traits": [
+    "Illbeats",
+    "Trickshot"
+   ],
+   "pool": 18,
+   "unlock": null
+  },
+  "Drum": {
+   "api_name": "DA_BaronNashor19_Drum",
+   "cost": 1,
+   "traits": [],
+   "pool": null,
+   "unlock": null,
+   "bench_only": true
+  },
+  "Ekko": {
+   "api_name": "DA_Ekko19",
+   "cost": 3,
+   "traits": [
+    "True Damage",
+    "Juggernaut",
+    "Prodigy"
+   ],
+   "pool": 18,
+   "unlock": null
+  },
+  "Elise": {
+   "api_name": "DA_Elise19",
+   "cost": 1,
+   "traits": [
+    "Ionic Spark",
+    "Frontman"
+   ],
+   "pool": 30,
+   "unlock": null
+  },
+  "Evelynn": {
+   "api_name": "DA_Evelynn19",
+   "cost": 3,
+   "traits": [
+    "K/DA",
+    "Renegade"
+   ],
+   "pool": 18,
+   "unlock": "3 unique K/DA or Renegade champions."
+  },
+  "Ezreal": {
+   "api_name": "DA_Ezreal19",
+   "cost": 2,
+   "traits": [
+    "Heartsteel",
+    "Encore"
+   ],
+   "pool": 25,
+   "unlock": null
+  },
+  "Galio": {
+   "api_name": "DA_Galio19",
+   "cost": 3,
+   "traits": [
+    "Jazz",
+    "Frontman"
+   ],
+   "pool": 18,
+   "unlock": null
+  },
+  "Garen": {
+   "api_name": "DA_Garen19",
+   "cost": 4,
+   "traits": [
+    "Synthwave",
+    "Choreographer"
+   ],
+   "pool": 10,
+   "unlock": null
+  },
+  "Gnar": {
+   "api_name": "DA_Gnar19",
+   "cost": 1,
+   "traits": [
+    "Pentakill",
+    "Trickshot"
+   ],
+   "pool": 30,
+   "unlock": null
+  },
+  "Gragas": {
+   "api_name": "DA_Gragas19",
+   "cost": 2,
+   "traits": [
+    "K/DA",
+    "Juggernaut"
+   ],
+   "pool": 25,
+   "unlock": null
+  },
+  "Graves": {
+   "api_name": "DA_Graves19",
+   "cost": 4,
+   "traits": [
+    "Beach Pop",
+    "Renegade"
+   ],
+   "pool": 10,
+   "unlock": null
+  },
+  "Gwen": {
+   "api_name": "DA_Gwen19",
+   "cost": 5,
+   "traits": [
+    "Ionic Spark",
+    "Melodic Heart"
+   ],
+   "pool": 9,
+   "unlock": "Ionic Spark fans cheer 250 times."
+  },
+  "Illaoi": {
+   "api_name": "DA_Illaoi19",
+   "cost": 2,
+   "traits": [
+    "Illbeats",
+    "Frontman"
+   ],
+   "pool": 25,
+   "unlock": null
+  },
+  "Janna": {
+   "api_name": "DA_Janna19",
+   "cost": 5,
+   "traits": [
+    "Windblessed",
+    "Gu Feng",
+    "Prodigy"
+   ],
+   "pool": 9,
+   "unlock": "Earn 25 interest while fielding Xayah."
+  },
+  "Jax": {
+   "api_name": "DA_Jax19",
+   "cost": 2,
+   "traits": [
+    "EDM",
+    "Bodyguard",
+    "Swiftstriker"
+   ],
+   "pool": 25,
+   "unlock": null
+  },
+  "Jhin": {
+   "api_name": "DA_Jhin19",
+   "cost": 4,
+   "traits": [
+    "Classical",
+    "Encore"
+   ],
+   "pool": 10,
+   "unlock": null
+  },
+  "Jinx": {
+   "api_name": "DA_Jinx19",
+   "cost": 4,
+   "traits": [
+    "Ionic Spark",
+    "Hitmaker"
+   ],
+   "pool": 10,
+   "unlock": "3 items on an Ionic Spark or Hitmaker champion."
+  },
+  "K'Sante": {
+   "api_name": "DA_KSante19",
+   "cost": 3,
+   "traits": [
+    "Heartsteel",
+    "Bodyguard"
+   ],
+   "pool": 18,
+   "unlock": null
+  },
+  "Kai'Sa": {
+   "api_name": "DA_Kaisa19",
+   "cost": 3,
+   "traits": [
+    "K/DA",
+    "Trickshot"
+   ],
+   "pool": 18,
+   "unlock": null
+  },
+  "Karthus": {
+   "api_name": "DA_Karthus19",
+   "cost": 2,
+   "traits": [
+    "Pentakill",
+    "Arcanist"
+   ],
+   "pool": 25,
+   "unlock": null
+  },
+  "Katarina": {
+   "api_name": "DA_Katarina19",
+   "cost": 1,
+   "traits": [
+    "Classical",
+    "Slayer"
+   ],
+   "pool": 30,
+   "unlock": null
+  },
+  "Kayle": {
+   "api_name": "DA_Kayle19",
+   "cost": 4,
+   "traits": [
+    "Pentakill",
+    "Swiftstriker"
+   ],
+   "pool": 10,
+   "unlock": "4 unique Pentakill or Swiftstriker champions."
+  },
+  "Kayn": {
+   "api_name": "DA_Kayn19",
+   "cost": 1,
+   "traits": [
+    "Heartsteel",
+    "Slayer"
+   ],
+   "pool": 30,
+   "unlock": null
+  },
+  "Kennen": {
+   "api_name": "DA_Kennen19",
+   "cost": 1,
+   "traits": [
+    "True Damage",
+    "Bodyguard"
+   ],
+   "pool": 30,
+   "unlock": null
+  },
+  "Kobuko": {
+   "api_name": "DA_Kobuko19",
+   "cost": 1,
+   "traits": [
+    "Hyperpop",
+    "Frontman"
+   ],
+   "pool": 30,
+   "unlock": "2-star Ziggs with 1 item"
+  },
+  "Lee Sin": {
+   "api_name": "DA_LeeSin19",
+   "cost": 5,
+   "traits": [
+    "Gu Feng"
+   ],
+   "pool": 9,
+   "unlock": "Deal 40 player damage while fielding Xayah."
+  },
+  "Leona": {
+   "api_name": "DA_Leona19",
+   "cost": 4,
+   "traits": [
+    "K/DA",
+    "Bodyguard",
+    "Manager"
+   ],
+   "pool": 10,
+   "unlock": null
+  },
+  "Lillia": {
+   "api_name": "DA_Lillia19",
+   "cost": 1,
+   "traits": [
+    "K/DA",
+    "Bodyguard"
+   ],
+   "pool": 30,
+   "unlock": null
+  },
+  "Locke": {
+   "api_name": "DA_Locke19",
+   "cost": 4,
+   "traits": [
+    "Rock",
+    "Swiftstriker"
+   ],
+   "pool": 10,
+   "unlock": null
+  },
+  "Lucian": {
+   "api_name": "DA_Lucian19",
+   "cost": 2,
+   "traits": [
+    "Jazz",
+    "Hitmaker",
+    "Encore"
+   ],
+   "pool": 25,
+   "unlock": null
+  },
+  "Lulu": {
+   "api_name": "DA_Lulu19",
+   "cost": 2,
+   "traits": [
+    "Hyperpop",
+    "Choreographer"
+   ],
+   "pool": 25,
+   "unlock": "Have your Hyperpop champions cast 10 times with the trait active."
+  },
+  "Lux": {
+   "api_name": "DA_Lux19",
+   "cost": 2,
+   "traits": [
+    "Ionic Spark",
+    "Prodigy"
+   ],
+   "pool": 25,
+   "unlock": null
+  },
+  "Malzahar": {
+   "api_name": "DA_Malzahar19",
+   "cost": 3,
+   "traits": [
+    "Composer",
+    "Prodigy"
+   ],
+   "pool": 18,
+   "unlock": null
+  },
+  "Mel": {
+   "api_name": "DA_Mel19",
+   "cost": 4,
+   "traits": [
+    "R&B",
+    "Arcanist"
+   ],
+   "pool": 10,
+   "unlock": null
+  },
+  "Miss Fortune": {
+   "api_name": "DA_MissFortune19",
+   "cost": 5,
+   "traits": [
+    "8-Bit",
+    "Hitmaker"
+   ],
+   "pool": 9,
+   "unlock": null
+  },
+  "Mordekaiser": {
+   "api_name": "DA_Mordekaiser19",
+   "cost": 5,
+   "traits": [
+    "Pentakill"
+   ],
+   "pool": 9,
+   "unlock": "9 unique star levels of Pentakill."
+  },
+  "Nasus": {
+   "api_name": "DA_Nasus19",
+   "cost": 2,
+   "traits": [
+    "Classical",
+    "Bodyguard"
+   ],
+   "pool": 25,
+   "unlock": null
+  },
+  "Neeko": {
+   "api_name": "DA_Neeko19",
+   "cost": 1,
+   "traits": [
+    "K/DA",
+    "Encore",
+    "Prodigy"
+   ],
+   "pool": 30,
+   "unlock": null
+  },
+  "Nidalee": {
+   "api_name": "DA_Nidalee19",
+   "cost": 5,
+   "traits": [
+    "Mariachi",
+    "Choreographer"
+   ],
+   "pool": 9,
+   "unlock": null
+  },
+  "Nunu & Willump": {
+   "api_name": "DA_Nunu19",
+   "cost": 5,
+   "traits": [
+    "Disco",
+    "Frontman"
+   ],
+   "pool": 9,
+   "unlock": null
+  },
+  "Olaf": {
+   "api_name": "DA_Olaf19",
+   "cost": 1,
+   "traits": [
+    "Pentakill",
+    "Rock",
+    "Juggernaut"
+   ],
+   "pool": 30,
+   "unlock": null
+  },
+  "Pyke": {
+   "api_name": "DA_Pyke19",
+   "cost": 5,
+   "traits": [
+    "Rock",
+    "Renegade"
+   ],
+   "pool": 9,
+   "unlock": "Have 85 or more gold at the end of combat."
+  },
+  "Qiyana": {
+   "api_name": "DA_Qiyana19",
+   "cost": 2,
+   "traits": [
+    "True Damage",
+    "Renegade"
+   ],
+   "pool": 25,
+   "unlock": null
+  },
+  "Rakan": {
+   "api_name": "DA_Rakan19",
+   "cost": 7,
+   "traits": [
+    "Boy Band",
+    "Choreographer"
+   ],
+   "pool": 9,
+   "unlock": "Win 4 combats in a row at Level 8+ / Lose 3 combats in a row at Level 8+"
+  },
+  "Rell": {
+   "api_name": "DA_Rell19",
+   "cost": 5,
+   "traits": [
+    "R&B",
+    "Beat Master"
+   ],
+   "pool": 9,
+   "unlock": null
+  },
+  "Renata Glasc": {
+   "api_name": "DA_RenataGlasc19",
+   "cost": 2,
+   "traits": [
+    "Classical",
+    "Choreographer"
+   ],
+   "pool": 25,
+   "unlock": null
+  },
+  "Renekton": {
+   "api_name": "DA_Renekton19",
+   "cost": 2,
+   "traits": [
+    "Beach Pop",
+    "Frontman"
+   ],
+   "pool": 25,
+   "unlock": null
+  },
+  "Riff Herald": {
+   "api_name": "DA_BaronNashor19_RiftHerald",
+   "cost": 5,
+   "traits": [],
+   "pool": null,
+   "unlock": null,
+   "bench_only": true
+  },
+  "Samira": {
+   "api_name": "DA_Samira19",
+   "cost": 2,
+   "traits": [
+    "Classical",
+    "Renegade",
+    "Trickshot"
+   ],
+   "pool": 25,
+   "unlock": "2 items on a Classical, Renegade, or Trickshot champion."
+  },
+  "Senna": {
+   "api_name": "DA_Senna19",
+   "cost": 3,
+   "traits": [
+    "True Damage",
+    "Hitmaker"
+   ],
+   "pool": 18,
+   "unlock": null
+  },
+  "Seraphine": {
+   "api_name": "DA_Seraphine19_Indie",
+   "cost": 2,
+   "traits": [
+    "Indie"
+   ],
+   "pool": 25,
+   "unlock": "Reroll 4 times before Stage 2 Carousel."
+  },
+  "Sett": {
+   "api_name": "DA_Sett19",
+   "cost": 1,
+   "traits": [
+    "Heartsteel",
+    "Frontman"
+   ],
+   "pool": 30,
+   "unlock": null
+  },
+  "Shyvana": {
+   "api_name": "DA_Shyvana19",
+   "cost": 4,
+   "traits": [
+    "Ionic Spark",
+    "Frontman"
+   ],
+   "pool": 10,
+   "unlock": null
+  },
+  "Smeech": {
+   "api_name": "DA_Smeech19",
+   "cost": 7,
+   "traits": [
+    "Jazz",
+    "Slayer"
+   ],
+   "pool": 9,
+   "unlock": "Activate 9 or more non-unique traits."
+  },
+  "Sona": {
+   "api_name": "DA_Sona19",
+   "cost": 7,
+   "traits": [
+    "Producer",
+    "Collab"
+   ],
+   "pool": 9,
+   "unlock": "Collab champions are inspired 20 times during player combat."
+  },
+  "Swain": {
+   "api_name": "DA_Swain19",
+   "cost": 3,
+   "traits": [
+    "Rock",
+    "Arcanist",
+    "Frontman"
+   ],
+   "pool": 18,
+   "unlock": null
+  },
+  "Syndra": {
+   "api_name": "DA_Syndra19",
+   "cost": 3,
+   "traits": [
+    "Beach Pop",
+    "Choreographer"
+   ],
+   "pool": 18,
+   "unlock": null
+  },
+  "Taliyah": {
+   "api_name": "DA_Taliyah19",
+   "cost": 5,
+   "traits": [
+    "Beach Pop",
+    "Encore"
+   ],
+   "pool": 9,
+   "unlock": "A champion of each cost starts in a Beach Pop hex."
+  },
+  "Taric": {
+   "api_name": "DA_Taric19",
+   "cost": 1,
+   "traits": [
+    "Beach Pop",
+    "Juggernaut"
+   ],
+   "pool": 30,
+   "unlock": null
+  },
+  "Teemo": {
+   "api_name": "DA_Teemo19",
+   "cost": 5,
+   "traits": [
+    "Hyperpop",
+    "Hype Man"
+   ],
+   "pool": 9,
+   "unlock": "Collect 900 Hyperpop Hype."
+  },
+  "Thresh": {
+   "api_name": "DA_Thresh19",
+   "cost": 4,
+   "traits": [
+    "Classical",
+    "Frontman"
+   ],
+   "pool": 10,
+   "unlock": "Enemies spend 275 seconds Captivated by Classical."
+  },
+  "Tibbers": {
+   "api_name": "DA_Tibbers19",
+   "cost": 3,
+   "traits": [
+    "Ionic Spark",
+    "Bodyguard"
+   ],
+   "pool": 18,
+   "unlock": "2-star Annie holding 1 item."
+  },
+  "Tristana": {
+   "api_name": "DA_Tristana19",
+   "cost": 2,
+   "traits": [
+    "Hyperpop",
+    "Hitmaker"
+   ],
+   "pool": 25,
+   "unlock": "Get 5 kills with Hyperpop active."
+  },
+  "Trumpet": {
+   "api_name": "DA_BaronNashor19_Trumpet",
+   "cost": 4,
+   "traits": [],
+   "pool": null,
+   "unlock": null,
+   "bench_only": true
+  },
+  "Twisted Fate": {
+   "api_name": "DA_TwistedFate19",
+   "cost": 5,
+   "traits": [
+    "Tango",
+    "Trickshot"
+   ],
+   "pool": 9,
+   "unlock": null
+  },
+  "Varus": {
+   "api_name": "DA_Varus19",
+   "cost": 1,
+   "traits": [
+    "Rock",
+    "Encore"
+   ],
+   "pool": 30,
+   "unlock": null
+  },
+  "Vayne": {
+   "api_name": "DA_Vayne19",
+   "cost": 4,
+   "traits": [
+    "Rock",
+    "Trickshot"
+   ],
+   "pool": 10,
+   "unlock": "5 unique star levels of Rock or Trickshot."
+  },
+  "Vi": {
+   "api_name": "DA_Vi19",
+   "cost": 5,
+   "traits": [
+    "EDM",
+    "Juggernaut"
+   ],
+   "pool": 9,
+   "unlock": null
+  },
+  "Viego": {
+   "api_name": "DA_Viego19",
+   "cost": 3,
+   "traits": [
+    "Pentakill",
+    "Choreographer",
+    "Slayer"
+   ],
+   "pool": 18,
+   "unlock": null
+  },
+  "Vladimir": {
+   "api_name": "DA_Vladimir19",
+   "cost": 5,
+   "traits": [
+    "Classical",
+    "Arcanist"
+   ],
+   "pool": 9,
+   "unlock": "Only 1 champion in the 2 front rows of the battlefield."
+  },
+  "Wukong": {
+   "api_name": "DA_Wukong19",
+   "cost": 4,
+   "traits": [
+    "Gu Feng"
+   ],
+   "pool": 10,
+   "unlock": "Allies deal 25000 damage while fielding Xayah."
+  },
+  "Xayah": {
+   "api_name": "DA_Xayah19",
+   "cost": 4,
+   "traits": [
+    "Gu Feng",
+    "Hitmaker"
+   ],
+   "pool": 10,
+   "unlock": null
+  },
+  "Yasuo": {
+   "api_name": "DA_Yasuo19",
+   "cost": 4,
+   "traits": [
+    "True Damage",
+    "Slayer"
+   ],
+   "pool": 10,
+   "unlock": "6 unique star levels of True Damage or Slayer champions."
+  },
+  "Yone": {
+   "api_name": "DA_Yone19",
+   "cost": 4,
+   "traits": [
+    "Heartsteel",
+    "Slayer"
+   ],
+   "pool": 10,
+   "unlock": null
+  },
+  "Yorick": {
+   "api_name": "DA_Yorick19",
+   "cost": 4,
+   "traits": [
+    "Pentakill",
+    "Juggernaut"
+   ],
+   "pool": 10,
+   "unlock": null
+  },
+  "Yunara": {
+   "api_name": "DA_Yunara19",
+   "cost": 1,
+   "traits": [
+    "Ionic Spark",
+    "Swiftstriker"
+   ],
+   "pool": 30,
+   "unlock": null
+  },
+  "Yuumi": {
+   "api_name": "DA_Yuumi19",
+   "cost": 4,
+   "traits": [
+    "Illbeats",
+    "Encore"
+   ],
+   "pool": 10,
+   "unlock": null
+  },
+  "Zac": {
+   "api_name": "DA_Zac19",
+   "cost": 4,
+   "traits": [
+    "Beach Pop",
+    "Juggernaut"
+   ],
+   "pool": 10,
+   "unlock": "5 unique Beach Pop or Juggernaut champions."
+  },
+  "Zeri": {
+   "api_name": "DA_Zeri19",
+   "cost": 5,
+   "traits": [
+    "Goth",
+    "Swiftstriker"
+   ],
+   "pool": 9,
+   "unlock": null
+  },
+  "Ziggs": {
+   "api_name": "DA_Ziggs19",
+   "cost": 1,
+   "traits": [
+    "Hyperpop",
+    "Arcanist",
+    "Swiftstriker"
+   ],
+   "pool": 30,
+   "unlock": null
+  },
+  "Zoe": {
+   "api_name": "DA_Zoe19",
+   "cost": 1,
+   "traits": [
+    "Beach Pop",
+    "Arcanist"
+   ],
+   "pool": 30,
+   "unlock": null
+  }
+ },
+ "traits": {
+  "8-Bit": {
+   "api_name": "DA_MissFortune19_UniqueTrait",
+   "breakpoints": [
+    1
+   ]
+  },
+  "Arcanist": {
+   "api_name": "DA_Arcanist19",
+   "breakpoints": [
+    2,
+    4,
+    6
+   ]
+  },
+  "Beat Master": {
+   "api_name": "DA_Rell19_UniqueTrait",
+   "breakpoints": [
+    1
+   ]
+  },
+  "Bodyguard": {
+   "api_name": "DA_Bodyguard19",
+   "breakpoints": [
+    2,
+    4,
+    6
+   ]
+  },
+  "Boy Band": {
+   "api_name": "DA_Rakan19_UniqueTrait",
+   "breakpoints": [
+    1
+   ]
+  },
+  "Choreographer": {
+   "api_name": "DA_Choreographer19",
+   "breakpoints": [
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "Classical": {
+   "api_name": "DA_Virtuosos19",
+   "breakpoints": [
+    2,
+    4,
+    6
+   ]
+  },
+  "Collab": {
+   "api_name": "DA_Collab19",
+   "breakpoints": [
+    3,
+    5
+   ]
+  },
+  "Composer": {
+   "api_name": "DA_Malzahar19_UniqueTrait",
+   "breakpoints": [
+    1
+   ]
+  },
+  "Country": {
+   "api_name": "DA_Alistar19_UniqueTrait",
+   "breakpoints": [
+    1
+   ]
+  },
+  "Disco": {
+   "api_name": "DA_Nunu19_UniqueTrait",
+   "breakpoints": [
+    1
+   ]
+  },
+  "EDM": {
+   "api_name": "DA_EDM19",
+   "breakpoints": [
+    2
+   ]
+  },
+  "Emo": {
+   "api_name": "DA_Amumu19_UniqueTrait",
+   "breakpoints": [
+    1
+   ]
+  },
+  "Encore": {
+   "api_name": "DA_Encore19",
+   "breakpoints": [
+    2,
+    4
+   ]
+  },
+  "Freestyle": {
+   "api_name": "DA_Akali_TrueDamage19_UniqueTrait",
+   "breakpoints": [
+    1
+   ]
+  },
+  "Frontman": {
+   "api_name": "DA_Frontman19",
+   "breakpoints": [
+    2,
+    4,
+    6
+   ]
+  },
+  "Goth": {
+   "api_name": "DA_Zeri19_UniqueTrait",
+   "breakpoints": [
+    1
+   ]
+  },
+  "Gu Feng": {
+   "api_name": "DA_Heavenscale19",
+   "breakpoints": [
+    2,
+    3,
+    4
+   ]
+  },
+  "Heartsteel": {
+   "api_name": "DA_Heartsteel19",
+   "breakpoints": [
+    1,
+    3,
+    5,
+    7
+   ]
+  },
+  "Hitmaker": {
+   "api_name": "DA_Hitmaker19",
+   "breakpoints": [
+    2,
+    4
+   ]
+  },
+  "Hype Man": {
+   "api_name": "DA_Teemo19_UniqueTrait",
+   "breakpoints": [
+    1
+   ]
+  },
+  "Hyperpop": {
+   "api_name": "DA_GlitterBomb19",
+   "breakpoints": [
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "Illbeats": {
+   "api_name": "DA_Illbeats19",
+   "breakpoints": [
+    2,
+    3,
+    4
+   ]
+  },
+  "Indie": {
+   "api_name": "DA_Seraphine19_IndieTrait",
+   "breakpoints": [
+    1
+   ]
+  },
+  "Ionic Spark": {
+   "api_name": "DA_IonicSpark19",
+   "breakpoints": [
+    3,
+    5,
+    7,
+    10
+   ]
+  },
+  "Jazz": {
+   "api_name": "DA_Jazz19",
+   "breakpoints": [
+    2,
+    3,
+    4
+   ]
+  },
+  "Juggernaut": {
+   "api_name": "DA_Juggernaut19",
+   "breakpoints": [
+    2,
+    4,
+    6
+   ]
+  },
+  "K/DA": {
+   "api_name": "DA_KDA19",
+   "breakpoints": [
+    3,
+    5,
+    7,
+    10,
+    13,
+    15,
+    21
+   ]
+  },
+  "Manager": {
+   "api_name": "DA_Manager19",
+   "breakpoints": [
+    2,
+    3,
+    4
+   ]
+  },
+  "Mariachi": {
+   "api_name": "DA_Nidalee19_UniqueTrait",
+   "breakpoints": [
+    1
+   ]
+  },
+  "Melodic Heart": {
+   "api_name": "DA_Gwen19_UniqueTrait",
+   "breakpoints": [
+    1
+   ]
+  },
+  "One Monster Band": {
+   "api_name": "DA_BaronNashor19_UniqueTrait",
+   "breakpoints": [
+    1
+   ],
+   "team_slots": 2
+  },
+  "Pentakill": {
+   "api_name": "DA_Pentakill19",
+   "breakpoints": [
+    3,
+    5,
+    7
+   ]
+  },
+  "Prodigy": {
+   "api_name": "DA_Prodigy19",
+   "breakpoints": [
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "Producer": {
+   "api_name": "DA_Sona19_UniqueTrait",
+   "breakpoints": [
+    1
+   ]
+  },
+  "R&B": {
+   "api_name": "DA_RnB19",
+   "breakpoints": [
+    1,
+    2
+   ]
+  },
+  "Record Mogul": {
+   "api_name": "DA_DrMundo19_UniqueTrait",
+   "breakpoints": [
+    1
+   ]
+  },
+  "Renegade": {
+   "api_name": "DA_Renegade19",
+   "breakpoints": [
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "Rising Star": {
+   "api_name": "DA_Seraphine19_RisingStarTrait",
+   "breakpoints": [
+    1
+   ]
+  },
+  "Rock": {
+   "api_name": "DA_DemonVision19",
+   "breakpoints": [
+    3,
+    4,
+    5,
+    7
+   ]
+  },
+  "Slayer": {
+   "api_name": "DA_Mosher19",
+   "breakpoints": [
+    2,
+    4,
+    6
+   ]
+  },
+  "Superstar": {
+   "api_name": "DA_Seraphine19_SuperstarTrait",
+   "breakpoints": [
+    1
+   ]
+  },
+  "Swiftstriker": {
+   "api_name": "DA_Swiftstriker19",
+   "breakpoints": [
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "Synthwave": {
+   "api_name": "DA_Garen19_UniqueTrait",
+   "breakpoints": [
+    1
+   ]
+  },
+  "Tango": {
+   "api_name": "DA_TwistedFate19_UniqueTrait",
+   "breakpoints": [
+    1
+   ]
+  },
+  "Trickshot": {
+   "api_name": "DA_Trickshot19",
+   "breakpoints": [
+    2,
+    3,
+    4
+   ]
+  },
+  "True Damage": {
+   "api_name": "DA_TrueDamage19",
+   "breakpoints": [
+    3,
+    5
+   ]
+  },
+  "Windblessed": {
+   "api_name": "DA_Janna19_UniqueTrait",
+   "breakpoints": [
+    1
+   ]
+  }
+ },
+ "team_size_items": {
+  "Tactician's Cape": 1,
+  "Tactician's Crown": 1,
+  "Tactician's Shield": 1
+ },
+ "emblems": {
+  "Arcanist Emblem": "Arcanist",
+  "Bodyguard Emblem": "Bodyguard",
+  "Choreographer Emblem": "Choreographer",
+  "Classical Emblem": "Classical",
+  "Frontman Emblem": "Frontman",
+  "Heartsteel Emblem": "Heartsteel",
+  "Hitmaker Emblem": "Hitmaker",
+  "Hyperpop Emblem": "Hyperpop",
+  "IllBeats Emblem": "Illbeats",
+  "Ionic Spark Emblem": "Ionic Spark",
+  "Jazz Emblem": "Jazz",
+  "Juggernaut Emblem": "Juggernaut",
+  "K/DA Emblem": "K/DA",
+  "Manager Emblem": "Manager",
+  "Pentakill Emblem": "Pentakill",
+  "Prodigy Emblem": "Prodigy",
+  "Renegade Emblem": "Renegade",
+  "Rock Emblem": "Rock",
+  "Slayer Emblem": "Slayer",
+  "Swiftstriker Emblem": "Swiftstriker",
+  "True Damage Emblem": "True Damage"
+ },
+ "team_size_augments": {
+  "Cursed Crown": 2
+ },
+ "augment_items": {}
+}

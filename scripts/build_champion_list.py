@@ -34,7 +34,7 @@ def main():
     parser.add_argument("--samples", type=int, default=1200, help="Frames to OCR in total")
     parser.add_argument("--min-count", type=int, default=4,
                         help="Keep names read at least this many times")
-    parser.add_argument("--out", default=vision_cfg["ocr"]["champion_list"])
+    parser.add_argument("--out", default="assets/champions.txt")
     args = parser.parse_args()
 
     ocr_pipeline.CHAMPIONS = []   # read raw names, don't snap to an older list

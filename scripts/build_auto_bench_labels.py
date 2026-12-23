@@ -46,6 +46,7 @@ from src.utils import paths
 from src.vision.bench import BENCH_OBJECTS, BenchSlots, game_bench
 from src.vision.tooltip import panel_in_crop
 from src.vision.unit_reader import slot_crops
+from src.utils.frames import frame_name, frame_tag
 
 AWAY_SHIFTS = list(range(-100, 101, 10))
 
@@ -150,7 +151,7 @@ def main():
                     pick = sub[::max(1, len(sub) // n)][:n] if sub else []
                     kind = "home" if want else "away"
                     bench = fitted if want else BenchSlots(bar_top=fitted.bar_top)   # another player's arena
-                    loaded = [(i, cv2.imread(str(frames_root / vod / game / f"frame_{clean[i]['frame']:06d}.jpg")))
+                    loaded = [(i, cv2.imread(str(frames_root / vod / game / frame_name(clean[i]['frame']))))
                               for i in pick]
                     loaded = [(i, fr) for i, fr in loaded if fr is not None]
                     if not loaded:
@@ -177,7 +178,7 @@ def main():
                             continue
                         if label == NONE and rng.random() > args.empty_share:
                             continue
-                        name = f"{vod}__{game}__{f:06d}__s{s}__{kind}{dx:+d}.jpg"
+                        name = f"{vod}__{game}__{frame_tag(f)}__s{s}__{kind}{dx:+d}.jpg"
                         cv2.imwrite(str(out / "images" / name), crop, [cv2.IMWRITE_JPEG_QUALITY, 95])
                         labels[name] = label
                         where[name] = {"kind": kind, "dx": dx}
