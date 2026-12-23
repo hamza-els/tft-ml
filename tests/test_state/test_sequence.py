@@ -242,3 +242,12 @@ def test_own_span_keeps_a_normal_game():
     rows = _framed(_hud(20, 1, 1, 100, 1) + _hud(20, 2, 1, 90, 4) + _hud(20, 3, 2, 70, 6)
                    + _hud(20, 4, 2, 72, 7) + _hud(20, 5, 1, 40, 8))      # a small heal is fine
     assert own_span(rows) == (0, len(rows), None)
+
+
+def test_xp_never_falls_within_a_level():
+    # QLRxiF-_y_4/game_05 27283-27310: "12/20" read as "1/20" for 20 frames, taken as five XP buys at the level-up
+    xp = [(5, 8, 20)] * 6 + [(5, 1, 20)] * 4 + [(6, 1, 20)] + [(6, 0, 36)] * 6
+    rows = [{"frame": 100 + i, "stage": 4, "round_num": 2, "level": lv, "xp_current": x, "xp_needed": n, "gold": 30}
+            for i, (lv, x, n) in enumerate(xp)]
+    got = [(r["level"], r["xp_current"]) for r in clean_game(rows)]
+    assert got == [(5, 8)] * 10 + [(6, 0)] * 7          # nor does a level start with the last one's XP

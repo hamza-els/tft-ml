@@ -86,6 +86,21 @@ def _monotonic(values: list, increasing: bool) -> list:
     return out
 
 
+def _xp_readings(xp: list, levels: list) -> list:
+    """
+    XP never falls within a level: the best-supported rising sequence of (level, XP) is kept, the rest are
+    misreads ("12/20" read as "1/20" for 20 frames, QLRxiF-_y_4/game_05 27283; 82 falls in 79 games). A level
+    whose first reading was dropped or missing starts at its first kept one, not at the last level's XP.
+    """
+    pairs = _monotonic([None if x is None or lv is None else (lv, x) for x, lv in zip(xp, levels)], increasing=True)
+    out = [p[1] if p else None if lv is not None else x for p, x, lv in zip(pairs, xp, levels)]
+    for i in range(1, len(out)):
+        if levels[i - 1] is not None and levels[i] != levels[i - 1] and out[i] is None:
+            end = next((j for j in range(i, len(out)) if levels[j] != levels[i]), len(out))
+            out[i] = next((v for v in out[i:end] if v is not None), None)
+    return out
+
+
 GOLD_SPIKE = 15        # a one-frame gold reading this far off is a misread; less is a sale spent on the next frame
 
 
@@ -453,10 +468,10 @@ def clean_game(rows: list[dict], augment_label: dict | None = None) -> list[dict
         "level": _monotonic(raw["level"], increasing=True),
         "hp": _drop_blips(raw["hp"]),
         "gold": _despike(raw["gold"], GOLD_SPIKE),
-        "xp_current": _despike(raw["xp_current"]),
         "xp_needed": _monotonic(raw["xp_needed"], increasing=True),
         "streak": _despike_read(raw["streak"]),
     }
+    checked["xp_current"] = _xp_readings(_despike(raw["xp_current"]), _forward_fill(checked["level"]))
     final = {k: _forward_fill(v) for k, v in checked.items()}
 
     home = home_board_rows(rows)
