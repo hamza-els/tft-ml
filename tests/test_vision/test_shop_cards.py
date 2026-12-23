@@ -1,0 +1,44 @@
+"""What each shop slot holds and its printed price (src/vision/shop_cards.py)."""
+
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from src.vision.shop_cards import X0, read_cards  # noqa: E402
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "shop_cards"
+
+
+def _frame(name: str, dx: int = 0) -> np.ndarray:
+    crop = cv2.imread(str(FIXTURES / f"{name}.png"))
+    frame = np.zeros((1080, 1920, 3), np.uint8)
+    frame[920:1080, X0 + dx:X0 + dx + crop.shape[1]] = crop
+    return frame
+
+
+@pytest.mark.parametrize("dx", [0, -105])
+def test_bought_out_shop_is_five_empty_slots(dx):
+    assert read_cards(_frame("all_empty", dx), dx) == (["empty"] * 5, [None] * 5)
+
+
+def test_special_cards_and_their_prices():
+    # Plated Shields 2, Nature's Ally 2, Homing Fireflies 2, Blaze 3, Combust 3 (kLX5YxRApcc/game_02 15502)
+    assert read_cards(_frame("all_special")) == (["special"] * 5, [2, 2, 2, 3, 3])
+
+
+def test_sell_panel_is_neither():
+    assert read_cards(_frame("panel")) == ([None] * 5, [None] * 5)
+
+
+@pytest.mark.parametrize("name, slot, kind, price", [
+    ("price_1", 0, "champion", 1), ("price_5", 2, "champion", 5),
+    ("price_6", 0, "champion", 6),                                 # a 2-star 2-cost card
+    ("price_7", 4, "special", 7)])
+def test_printed_price(name, slot, kind, price):
+    kinds, prices = read_cards(_frame(name))
+    assert (kinds[slot], prices[slot]) == (kind, price)
