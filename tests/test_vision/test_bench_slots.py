@@ -103,3 +103,20 @@ def test_away_bench_read_where_its_arena_shows(tmp_path):
     read_slots_pass(rows, shown.get, _reader())
     got = {r["frame"]: [s[0] for s in r["bench_slots"]] for r in rows if r.get("bench_slots")}
     assert got == {1: SLOTS, 4: SLOTS, 5: sold, 6: empty, 8: sold}
+
+
+def test_away_bench_read_on_every_look_of_the_arena_that_shows_it():
+    # the "Combat" banner darkens the arena for a moment: matched there only, the rest of the fight looked like
+    # another arena and was left out (Cu-Mg0jpCSs/game_02 13063-13128)
+    from scripts.read_units import read_slots_pass
+    bar = {"name": "Ashe", "p": 0.95, "star": 1, "items": []}
+    plan = [dict(bar, at="s0"), dict(bar, at="s2", name="Vi"), dict(bar, at="s8", name="Vi")]
+
+    def look(slots, ground):
+        f = _frame(slots, 70)
+        f[(f == 100).all(axis=2)] = (100, ground, ground)
+        return f
+    shown = {1: _frame(SLOTS, 0), 2: look(SLOTS, 130), **{f: look(SLOTS, 180) for f in (3, 4, 5)}, 6: look(["_none"] * 9, 230)}
+    rows = [{"frame": 1, "units_raw": plan}] + [{"frame": f, "bench_raw": [], "bench_away": True} for f in range(2, 7)]
+    assert read_slots_pass(rows, shown.get, _reader()) == 5
+    assert [r["frame"] for r in rows if r.get("bench_slots")] == [1, 2, 3, 4, 5]

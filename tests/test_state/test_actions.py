@@ -1047,6 +1047,35 @@ def test_panel_sale_takes_the_unit_that_just_left_among_equals():
     assert ("sell", "Diana", 15) in [(a["kind"], a.get("name"), a["frame"]) for a in actions]
 
 
+def test_equal_units_all_sold_over_a_fight_are_named_whichever_went_first():
+    # ev6dfSvJuJ8/game_04 24334-24344, 4U1ElMhf6m8/game_03 15867-15906: as many sales at that price as units of
+    # that price gone: the panel says a unit was sold, not which, but every one of them was
+    two = [("Azir", 1, 0), ("Diana", 1, 1), ("Varus", 1, 2)]
+    away = dict(planning=False)
+    rows = [_row(10, 5, SHOP_A, bench=two), _row(11, 5, SHOP_A, bench=two)] + [
+        dict(r, home_board=False, bench=[]) for r in (
+            _row(20, 5, SHOP_A, **away), _held(22, 5, 3, **away), _row(23, 8, SHOP_A, **away), _row(24, 8, SHOP_A, **away),
+            _row(30, 11, SHOP_A, **away), _row(31, 11, SHOP_A, **away))] + [
+        _row(60, 11, SHOP_A, bench=two[2:]), _row(61, 11, SHOP_A, bench=two[2:])]
+    actions, _ = derive_actions(rows, GAME)
+    assert sorted((a["kind"], a["name"], a.get("value"), proven(a)) for a in actions) == [
+        ("sell", "Azir", 3, True), ("sell", "Diana", 3, True)]
+    assert sorted(a["frame"] for a in actions) == [23, 30]
+
+
+def test_panel_sale_that_could_be_either_of_two_units_stays_nameless():
+    two = [("Azir", 1, 0), ("Diana", 1, 1), ("Varus", 1, 2)]
+    rows = [_row(10, 5, SHOP_A, bench=two), _row(11, 5, SHOP_A, bench=two)] + [
+        dict(r, home_board=False, bench=[]) for r in (
+            _row(20, 5, SHOP_A, planning=False), _held(22, 5, 3, planning=False),
+            _row(23, 8, SHOP_A, planning=False), _row(24, 8, SHOP_A, planning=False))] + [
+        _row(60, 8, SHOP_A, bench=two[2:]), _row(61, 8, SHOP_A, bench=two[2:])]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a.get("name"), a["value"]) for a in actions if a["frame"] == 23] == [(None, 3)]
+    assert not any(proven(a) for a in actions)
+    assert {a["name"] for a in actions if a["frame"] == 60} == {"Azir", "Diana"}
+
+
 # --- the shop slots' kinds and printed prices (2026-12-23) ---------------------------------------
 
 def _seen(row, kinds, prices=(None,) * 5):

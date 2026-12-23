@@ -1368,7 +1368,7 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
         fell = {e["name"]: left_bench(e["name"], g) for e in may if e["from"] is not None and e["from"][0] == "s"}
         may = [e for e in may if e["from"] is None or e["from"][0] != "s" or fell[e["name"]] != []]
         out, kinds, seen = [], set(), []
-        for size in range(1, SALES_AT_ONCE + 1):
+        for size in range(1, (1 if g.get("_panel") else SALES_AT_ONCE) + 1):       # the panel prices one unit
             for sold in combinations(may, size):
                 what = tuple(sorted((e["name"], e.get("star", 1)) for e in sold))      # two Azirs: one answer
                 if what in kinds or sum(worth[id(e)] for e in sold) != g["gold"]:
@@ -1415,6 +1415,7 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
             return late_by.get(best[0]) or {"name": best[0], "star": 1, "from": None}
         return may[0] if len(late_by) == 1 else None
 
+    nameless = []
     for i, q, price in facts:
         g = next((g for g in income if row_of[g["state_frame"]] <= q <= g["_row"] and g["gold"] >= price), None)
         if g is None:
@@ -1427,26 +1428,36 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
         if "_srow" in e:
             home[-1].update(unit_frame=e["frame"], unit_state_frame=e["state_frame"])
             drop.add(id(e))
+        elif e["name"] is None:
+            nameless.append((home[-1], {"gold": price, "state_frame": home[-1]["state_frame"], "_row": q, "_panel": True}))
         stats["panel_sell"] += 1
         g["gold"] -= price
         if not g["gold"]:
             income.remove(g), home.remove(g)
     # gold rises and the units that may explain them, in groups that share units: when a group's rises use
     # up all its units, each was sold, even if equal prices leave open which came first
+    # (a sale the panel proved without a name takes part: of two 5-costs gone and two sales at 5, both were sold)
     groups = []
-    for g in income:
+    for g in income + [g for _, g in nameless]:
         ids = {id(e) for sold in sales_for(g) for e in sold}
         if ids:
             near = [x for x in groups if x & ids]
             groups = [x for x in groups if not x & ids] + [ids.union(*near)]
-    found_sales = []
+    found_sales, named = [], []
     # the gold rises only one set of gone units can explain first, each leaving fewer for the rest
     while True:
-        fits = [(g, sales_for(g)) for g in income]
-        fits = sorted(((g, f) for g, f in fits if f), key=lambda x: (len(x[1]), len(x[1][0]), x[0]["_row"]))
+        fits = [(g, sales_for(g)) for g in income + [g for _, g in nameless]]
+        fits = sorted(((g, f) for g, f in fits if f),
+                      key=lambda x: (len(x[1]), bool(x[0].get("_panel")), len(x[1][0]), x[0]["_row"]))
         if not fits:
             break
         g, sets = fits[0]
+        if g.get("_panel"):
+            x = next(x for x, y in nameless if y is g)
+            nameless = [t for t in nameless if t[1] is not g]
+            named.append((x, sets[0][0], len(sets) == 1))
+            drop.add(id(sets[0][0]))
+            continue
         income.remove(g)
         gold_in = g.pop("gold")
         _, home = next((q, ev) for q, ev in events_by_stretch.items() if any(e is g for e in ev))
@@ -1466,6 +1477,12 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
     for u, x, pve in found_sales:
         if not pve and all(q in drop for q in next((ids for ids in groups if u in ids), {None})):
             x["linked"] = True
+    for x, e, sure in named:
+        if sure or all(q in drop for q in next((ids for ids in groups if id(e) in ids), {None})):
+            x.update(name=e["name"], star=e.get("star", 1), unit_frame=e["frame"], unit_state_frame=e["state_frame"],
+                     **{"from": e["from"]})
+        else:
+            drop.discard(id(e))                         # one of several: sold, but which stays open
     # a stretch whose assumed income turned out to be such sales is proven with them: a unit sold and a card
     # bought with its gold at the same moment (4U1ElMhf6m8/game_04 18851: Aphelios for Ahri)
     for sid, ev in events_by_stretch.items():

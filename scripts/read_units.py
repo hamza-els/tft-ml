@@ -120,25 +120,26 @@ def read_slots_pass(rows: list[dict], load, reader) -> int:
             continue
         # the fight starts on his own arena, its bench already gone, may show other arenas in between and ends
         # in the carousel: one frame that shows his bench is enough, and tells the arena to read it on
-        best = (0, 0.0, None)                           # shift, share, index in run
+        anchors = []                                    # (share, index in run, shift)
         for q in sorted({round(i * (len(run) - 1) / (AWAY_PICKS - 1)) for i in range(AWAY_PICKS)}):
             frame = load(run[q]["frame"])
             if frame is not None:
                 dx, share = align_slots([frame], known, reader.bench, reader.classifier)
-                if share > best[1]:
-                    best = (dx, share, q)
-        dx, share, q = best
-        if share < SLOT_AGREE:
-            continue
-        for part in (run[q:], run[:q][::-1]):            # from that frame on, then back
-            arena = scenery(load(run[q]["frame"]))
-            for x in part:
-                frame = load(x["frame"])
-                here = None if frame is None else scenery(frame)
-                if here is None or scenery_change(arena, here) >= SAME_ARENA:
-                    continue
-                x["bench_slots"], arena = reader.read_slots(frame, dx), here
-                n += 1
+                if share >= SLOT_AGREE:
+                    anchors.append((share, q, dx))
+        # best first; the others for the looks of the arena it doesn't cover (the "Combat" banner darkens it)
+        for _, q, dx in sorted(anchors, key=lambda a: (-a[0], a[1])):
+            if run[q].get("bench_slots"):
+                continue
+            for part in (run[q:], run[:q][::-1]):       # from that frame on, then back
+                arena = scenery(load(run[q]["frame"]))
+                for x in part:
+                    frame = None if x.get("bench_slots") else load(x["frame"])
+                    here = None if frame is None else scenery(frame)
+                    if here is None or scenery_change(arena, here) >= SAME_ARENA:
+                        continue
+                    x["bench_slots"], arena = reader.read_slots(frame, dx), here
+                    n += 1
         last = next((x["bench_slots"] for x in reversed(run) if x.get("bench_slots")), [])
         known = {i: s[0] for i, s in enumerate(last) if s and s[0] not in ("_none", "_unknown", *BENCH_OBJECTS)} or known
     return n
