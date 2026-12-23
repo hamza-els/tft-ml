@@ -218,10 +218,11 @@ def test_three_rerolls_between_two_readings():
 
 
 def test_rerolls_capped_per_shop_change_seen():
-    # 8 gold gone with one new shop seen: four rerolls is more than one shop change allows (3)
+    # 8 gold gone with one new shop seen: four rerolls is more than one shop change allows (3);
+    # the one seen is recorded, unconfirmed
     rows = [_row(10, 20, SHOP_A), _row(11, 20, SHOP_A), _row(12, 12, SHOP_B), _row(13, 12, SHOP_B)]
     actions, stats = derive_actions(rows, GAME)
-    assert not [a for a in actions if a["kind"] == "reroll"]
+    assert _rolls(actions) == [(12, False, False)]
     assert stats["stretch_unexplained"] == 1
 
 
@@ -510,3 +511,148 @@ def test_units_appearing_without_their_card_in_the_shop_were_not_bought():
     assert [(a["name"], a["slot"]) for a in actions if a["kind"] == "buy"] == [("Karma", 0)]
     assert sorted(a["name"] for a in actions if a["kind"] == "gain") == ["Azir", "Diana", "Leona", "Shen"]
     assert not [a for a in actions if a["kind"] == "income"]
+
+
+# --- the reroll button's free count (2026-12-22): row["free_rerolls"] = free rolls left, 0 = a paid roll, None = unread
+
+SHOP_C = ["Vi", "Sett", "Zyra", "Taric", "Ashe"]
+SHOP_D = ["Lillia", "Sivir", "Draven", "Ornn", "Teemo"]
+
+
+def _free(row, count):
+    return {**row, "free_rerolls": count}
+
+
+def _rolls(actions):
+    return [(a["frame"], bool(a.get("free")), a["confirmed"]) for a in actions if a["kind"] == "reroll"]
+
+
+def test_free_count_falling_confirms_a_free_reroll():
+    # a free roll and 2 gold spent elsewhere look like a paid roll by gold alone: the button decides
+    rows = [_free(_row(10, 20, SHOP_A), 3), _free(_row(11, 20, SHOP_A), 3),
+            _free(_row(12, 20, SHOP_B), 2), _free(_row(13, 20, SHOP_B), 2)]
+    actions, _ = derive_actions(rows, GAME)
+    assert _rolls(actions) == [(12, True, True)]
+    assert all(a["check"] == "confirmed" for a in actions if a["kind"] == "reroll")
+
+
+def test_two_free_rerolls_between_two_frames_are_both_counted():
+    rows = [_free(_row(10, 20, SHOP_A), 5), _free(_row(11, 20, SHOP_A), 5),
+            _free(_row(12, 20, SHOP_B), 3), _free(_row(13, 20, SHOP_B), 3)]
+    actions, _ = derive_actions(rows, GAME)
+    assert _rolls(actions) == [(12, True, True), (12, True, True)]
+
+
+def test_last_free_reroll_then_a_paid_one_in_one_stretch():
+    rows = [_free(_row(10, 20, SHOP_A), 1), _free(_row(11, 20, SHOP_A), 1),
+            _free(_row(12, None, SHOP_B), 0), _free(_row(13, 18, SHOP_C), 0), _free(_row(14, 18, SHOP_C), 0)]
+    actions, _ = derive_actions(rows, GAME)
+    assert _rolls(actions) == [(12, True, True), (13, False, True)]
+
+
+def test_buy_and_free_reroll_together_do_not_turn_into_a_paid_one():
+    # Yorick (1g) bought and a free roll: gold 20 -> 19
+    rows = [_free(_row(10, 20, SHOP_A), 2), _free(_row(11, 20, SHOP_A), 2),
+            _free(_row(12, 19, SHOP_B, bench=[("Yorick", 1, 0)]), 1),
+            _free(_row(13, 19, SHOP_B, bench=[("Yorick", 1, 0)]), 1)]
+    actions, _ = derive_actions(rows, GAME)
+    assert _kinds(actions) == [("buy", "Yorick"), ("reroll", None)]
+    assert _rolls(actions) == [(12, True, True)] and actions[0]["confirmed"]
+
+
+def test_no_paid_reroll_while_free_ones_are_left():
+    # gold 20 -> 18 while the count stays at 2 or more: 2 gold went somewhere else, no paid roll
+    rows = [_free(_row(10, 20, SHOP_A), 3), _free(_row(11, 20, SHOP_A), 3),
+            _free(_row(12, 18, SHOP_B), 2), _free(_row(13, 18, SHOP_B), 2)]
+    actions, _ = derive_actions(rows, GAME)
+    assert _rolls(actions) == [(12, True, False)]
+
+
+def test_one_frame_misread_of_the_free_count_is_ignored():
+    rows = [_free(_row(10, 20, SHOP_A), 7), _free(_row(11, 20, SHOP_A), 7), _free(_row(12, 20, SHOP_A), 1),
+            _free(_row(13, 20, SHOP_A), 7), _free(_row(14, 20, SHOP_A), 7)]
+    actions, _ = derive_actions(rows, GAME)
+    assert _rolls(actions) == []
+
+
+def test_free_rolls_handed_out_are_no_rerolls():
+    rows = [_free(_row(10, 20, SHOP_A), 0), _free(_row(11, 20, SHOP_A), 0),
+            _free(_row(12, 20, SHOP_A), 4), _free(_row(13, 20, SHOP_A), 4)]
+    actions, _ = derive_actions(rows, GAME)
+    assert _rolls(actions) == []
+
+
+def test_button_unread_keeps_the_gold_rule():
+    rows = [_row(10, 20, SHOP_A), _row(11, 20, SHOP_A), _row(12, 18, SHOP_B), _row(13, 18, SHOP_B)]
+    actions, _ = derive_actions(rows, GAME)
+    assert _rolls(actions) == [(12, False, True)]
+
+
+# --- a unit hidden for a moment (a card's tooltip over the bench, 2026-12-22)
+
+def _hidden(back, shop_after=None, gold_after=34, gap=3):
+    """Azir and Karma on the bench, Azir hidden for `gap` rows, then the bench `back`."""
+    both, one = [("Azir", 1, 3), ("Karma", 1, 8)], [("Karma", 1, 8)]
+    shop = ["Diana", "Rakan", "Akali", "Azir", "Shen"]
+    rows = [_row(10, 34, shop, bench=both), _row(11, 34, shop, bench=both)]
+    rows += [_row(12 + k, 34, shop, bench=one) for k in range(gap)]
+    n = 12 + gap
+    return rows + [_row(n + k, gold_after, shop_after or shop, bench=back) for k in range(2)]
+
+
+def test_unit_hidden_for_a_moment_was_not_sold_and_bought_back():
+    # ZXj0GIXDaV0/game_09 at 4 fps: Alistar and Ezreal under a shop card's tooltip for a second
+    actions, _ = derive_actions(_hidden([("Azir", 1, 3), ("Karma", 1, 8)]), GAME)
+    assert actions == []
+
+
+def test_unit_gone_and_bought_again_from_the_shop_is_sold_and_bought():
+    bench = [("Azir", 1, 3), ("Karma", 1, 8)]
+    actions, _ = derive_actions(_hidden(bench, ["Diana", "Rakan", "Akali", None, "Shen"], gold_after=34), GAME)
+    assert sorted(k for k, _ in _kinds(actions)) == ["buy", "sell"]
+
+
+def test_unit_gone_for_long_is_not_filled_in():
+    actions, _ = derive_actions(_hidden([("Azir", 1, 3), ("Karma", 1, 8)], gap=12), GAME)
+    assert "sell" in [k for k, _ in _kinds(actions)] or "vanished" in [k for k, _ in _kinds(actions)] \
+        or "reread" in [k for k, _ in _kinds(actions)]
+
+
+def test_rerolls_while_the_button_is_covered_are_free_when_free_ones_are_left_after():
+    # ev6dfSvJuJ8/game_04 23436-23476: 13 free rolls, a pop-up over the button, then 3: none was paid
+    rows = [_free(_row(10, 20, SHOP_A), 4), _free(_row(11, 20, SHOP_A), 4),
+            _row(12, 18, SHOP_B), _row(13, 18, SHOP_B),                          # 2 gold went, not on a reroll
+            _row(14, 18, SHOP_C), _row(15, 18, SHOP_C), _free(_row(16, 18, SHOP_C), 2), _free(_row(17, 18, SHOP_C), 2)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(f, free) for f, free, _ in _rolls(actions)] == [(12, True), (14, True)]
+
+
+def test_covered_button_that_shows_none_left_after_may_have_been_paid():
+    rows = [_free(_row(10, 20, SHOP_A), 1), _free(_row(11, 20, SHOP_A), 1),
+            _row(12, 20, SHOP_B), _row(13, 20, SHOP_B), _row(14, 18, SHOP_C), _row(15, 18, SHOP_C),
+            _free(_row(16, 18, SHOP_C), 0), _free(_row(17, 18, SHOP_C), 0)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(f, free) for f, free, _ in _rolls(actions)] == [(12, True), (14, False)]
+
+
+def test_new_shop_in_a_stretch_whose_gold_does_not_close_is_still_a_reroll():
+    # kLX5YxRApcc/game_02 13677: 5 gold gone and a new shop: a reroll, though the gold is not explained
+    rows = [_row(10, 20, SHOP_A), _row(11, 20, SHOP_A), _row(12, 13, SHOP_B), _row(13, 13, SHOP_B)]
+    actions, _ = derive_actions(rows, GAME)
+    assert _rolls(actions) == [(12, False, False)]
+
+
+def test_shop_replaced_by_a_special_card_is_no_reroll():
+    # ZXj0GIXDaV0/game_09 43796: the free count stays at 12 while the shop changes and gold falls: a Wisp's shop
+    rows = [_free(_row(10, 20, SHOP_A), 12), _free(_row(11, 20, SHOP_A), 12),
+            _free(_row(12, 18, SHOP_B), 12), _free(_row(13, 18, SHOP_B), 12)]
+    actions, _ = derive_actions(rows, GAME)
+    assert _rolls(actions) == []
+
+
+def test_free_count_read_a_moment_after_the_new_shop_is_one_reroll():
+    # 4U1ElMhf6m8/game_04 19431-19435: the last free roll, the button covered on the frame of the new shop
+    rows = [_free(_row(10, 20, SHOP_A), 1), _free(_row(11, 20, SHOP_A), 1), _row(12, 20, SHOP_B),
+            _free(_row(13, 20, SHOP_B), 0), _free(_row(14, 20, SHOP_B), 0)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(f, free) for f, free, _ in _rolls(actions)] == [(12, True)]

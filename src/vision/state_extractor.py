@@ -18,6 +18,7 @@ from src.vision.champion_detector import ChampionDetector, Detection
 from src.vision.hud import HudDetector
 from src.vision.items import ItemColumnReader
 from src.vision.ocr_pipeline import OcrCache, extract_ui_and_lobby, read_shop
+from src.vision.reroll_button import free_rerolls
 
 _ROOT = Path(__file__).resolve().parents[2]
 AUG_CHANGED = 3.0     # mean abs pixel change over the augment bars that means "re-match" (8 missed real changes on 49 of 600 frames)
@@ -52,6 +53,8 @@ class StateVector:
     xp_current: float | None = None
     xp_needed: float | None = None
     streak: float | None = None   # signed: + win streak, - loss streak
+
+    free_rerolls: int | None = None   # free rerolls left on the reroll button; 0 = a reroll costs gold
 
     # --- Lobby ---
     other_hp: list[float] = field(default_factory=list)  # other players' HP, top to bottom
@@ -178,6 +181,7 @@ class StateExtractor:
 
         # 3. Shop via OCR of card names
         if hud.shop_visible:
+            sv.free_rerolls = free_rerolls(frame, hud.bottom_dx)
             sv.shop_slots = read_shop(frame, hud, self.ocr_cache)
             sv.shop = [UnitState(name=name, star=1, items=[], region="shop")
                        for name in sv.shop_slots if name is not None]

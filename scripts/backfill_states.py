@@ -20,6 +20,7 @@ With --augments-only just the two augment bars are read again (after a
 change to src/vision/augments.py). With --planning-only just the planning flag is
 checked again, on rows where it is False (after a change to arena.is_planning that only
 frees frames, e.g. the nameplate rule of 2026-12-05); then `read_units.py --missing`.
+With --free-rerolls-only just the reroll button is read (free_rerolls, on frames with the shop bar).
 """
 
 import sys
@@ -34,7 +35,9 @@ from tqdm import tqdm
 
 from src.vision.arena import arena_signature, is_planning, timer_fill
 from src.vision.augments import AugmentReader, expected_counts
+from src.vision.hud import HudDetector
 from src.vision.items import ItemColumnReader
+from src.vision.reroll_button import free_rerolls
 
 
 def main():
@@ -46,9 +49,10 @@ def main():
     parser.add_argument("--augments-only", action="store_true", help="Only read the augment bars again")
     parser.add_argument("--planning-only", action="store_true",
                         help="Only check the planning flag again, on rows where it is False")
+    parser.add_argument("--free-rerolls-only", action="store_true", help="Only read the reroll button")
     args = parser.parse_args()
 
-    augments, items = AugmentReader(), ItemColumnReader()
+    augments, items, hud = AugmentReader(), ItemColumnReader(), HudDetector()
     if args.reread_hp:
         from src.vision.ocr_pipeline import hp_panel_open, read_hp
     vod_dir = Path(args.frames).expanduser()
@@ -71,6 +75,22 @@ def main():
                     freed += 1
             states.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
             print(f"  {states.name}: {freed} rows now planning, {missing} frames missing", flush=True)
+            continue
+        if args.free_rerolls_only:
+            read = shown = 0
+            for row in rows:
+                row["free_rerolls"] = None
+                if not row.get("in_game") or not row.get("shop_visible"):
+                    continue
+                frame = cv2.imread(str(vod_dir / states.stem / f"frame_{row['frame']:06d}.jpg"))
+                if frame is None:
+                    missing += 1
+                    continue
+                shown += 1
+                row["free_rerolls"] = free_rerolls(frame, hud.detect(frame).bottom_dx)
+                read += row["free_rerolls"] is not None
+            states.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+            print(f"  {states.name}: button read on {read} of {shown} shop frames, {missing} frames missing", flush=True)
             continue
         for row in tqdm(rows, desc=states.stem, unit="row", dynamic_ncols=True,
                         smoothing=0, mininterval=1.0):

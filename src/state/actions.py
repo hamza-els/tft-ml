@@ -253,6 +253,71 @@ def _rerolled(a: list | None, b: list | None) -> bool | None:
     return changed >= 2 or (changed == 1 and sum(1 for x, y in zip(a, b) if y and x != y) >= 3)
 
 
+HIDDEN_S = 4                   # a unit out of view at most this long and back at its spot never left
+
+
+def fill_hidden(snaps: list, rows: list[dict], shops: list) -> int:
+    """
+    A unit gone from its spot and back there within HIDDEN_S, with none of its cards leaving the shop meanwhile,
+    was hidden (a shop card's tooltip covers half the bench: ZXj0GIXDaV0/game_09 42935, Alistar and
+    Ezreal "sold" and "bought back" in a second), not sold: put it back in the sets in between.
+    Not when a copy stood elsewhere meanwhile (moved there and back) or another unit took the spot.
+    Changes snaps in place; returns how many were put back.
+    """
+    ok = [i for i, s in enumerate(snaps) if s is not None]
+    count = 0
+    for k, i in enumerate(ok[:-1]):
+        for u in set(snaps[i]) - set(snaps[ok[k + 1]]):
+            gap = []
+            for j in ok[k + 1:]:
+                if rows[j]["frame"] - rows[i]["frame"] > 2 * HIDDEN_S:
+                    gap = []
+                    break
+                if u in snaps[j]:
+                    break
+                gap.append(j)
+            else:
+                gap = []
+            cards = [sum(1 for c in shops[q] if c == u[0]) for q in range(i, j + 1) if shops[q] is not None]
+            if not gap or any(b < a for a, b in zip(cards, cards[1:])):
+                continue
+            others = sum(1 for x in snaps[i] if x[0] == u[0]) - 1
+            if any(x[2] == u[2] for q in gap for x in snaps[q]) or any(
+                    sum(1 for x in snaps[q] if x[0] == u[0]) > others for q in gap):
+                continue
+            for q in gap:
+                snaps[q] = tuple(sorted(snaps[q] + (u,)))
+            count += 1
+    return count
+
+
+def free_counts(rows: list[dict]) -> list[int | None]:
+    """
+    Free rerolls left per row, as the reroll button shows them (src/vision/reroll_button.py; 0 = the
+    button asks for gold). A one-reading blip between two equal readings is a misread.
+    """
+    v = [r.get("free_rerolls") for r in rows]
+    read = [i for i, x in enumerate(v) if x is not None]
+    out = list(v)
+    for p, i, q in zip(read, read[1:], read[2:]):
+        if v[p] == v[q] != v[i]:
+            out[i] = None
+    return out
+
+
+def free_left(counts: list[int | None]) -> list[bool]:
+    """
+    Rows with free rerolls left for sure: the button shows some, or it is covered between two readings
+    above 0 that did not rise (13 before a pop-up and 3 after it: none left in between, no roll was paid).
+    """
+    read = [i for i, x in enumerate(counts) if x is not None]
+    out = [bool(x) for x in counts]
+    for i, j in zip(read, read[1:]):
+        if 0 < counts[j] <= counts[i]:
+            out[i:j] = [True] * (j - i)
+    return out
+
+
 def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[list[dict], dict]:
     """
     One game's cleaned rows (frame order) -> (actions, stats). Each action:
@@ -272,6 +337,8 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
     # (units bought in combat show up at the next planning frame; the shop dates the purchase)
     snaps = [None if sell_panel(r) or not r.get("home_board") or not r.get("planning") else _snapshot(r, skip)
              for r in rows]
+    shops = [_shop(r) for r in rows]
+    stats["hidden_put_back"] = fill_hidden(snaps, rows, shops)
     ok = [i for i in range(n) if snaps[i] is not None]
     nxt = {i: j for i, j in zip(ok, ok[1:])}
 
@@ -405,8 +472,9 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
 
     # 2. gold check over stretches between checkpoints
     need = _xp_table(rows)
-    shops = [_shop(r) for r in rows]
     gold = steady_gold(rows)
+    button = free_counts(rows)
+    has_free = free_left(button)
     specials = special_cards(rows, shops, gold, need, tuple(p["row"] for p in shop_buys))
     stats["buy_special_found"] += len(specials)
     # gold is checked on every frame with gold; on planning frames only where the units are
@@ -435,6 +503,26 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
         shop_new = turns > 0
         rolled_away = {nm for i, j in zip(seen, seen[1:]) if _rerolled(shops[i], shops[j]) for nm in shops[i] if nm}
         shop_known = len(seen) >= 2 and seen[0] == a and seen[-1] == b
+        # the reroll button's count: each fall is that many free rerolls (they are always used up
+        # before a reroll costs gold), so what the gold says is left for paid ones only
+        shown = [i for i in range(a, b + 1) if button[i] is not None]
+        new_at = [j for i, j in zip(seen, seen[1:]) if _rerolled(shops[i], shops[j])]
+        drops_f = []                                     # (row, burst): at the new shops seen, the rest at the fall
+        for i, j in zip(shown, shown[1:]):
+            c = max(0, button[i] - button[j])
+            at = [t for t in new_at if i < t <= j][:c]
+            drops_f += [(t, False) for t in at] + [(at[-1] if at else j, bool(at) or q > 0) for q in range(c - len(at))]
+        F = len(drops_f) if len(shown) >= 2 and shown[0] == a and shown[-1] == b else None
+        paid_ok = not all(has_free[a:b + 1])
+        if F is None and not paid_ok:                    # covered button, free ones left: every new shop was free
+            drops_f = [(j, False) for j in new_at]
+            F = len(drops_f)
+
+        def rolls_fit(R: int) -> bool:
+            # every reroll shows a new shop; between two readings a few can pass unseen
+            if not 0 <= R <= min(max_r, MAX_ROLLS_PER_TURN * turns) or (R and not paid_ok):
+                return False
+            return not shop_known or (R + (F or 0) > 0) == shop_new
         buys = [e for e in ev if e["kind"] == "buy"]
         sells = [e for e in ev if e["kind"] == "sell" and not e.get("_late")]
         # shop cards bought here whose unit never showed (bench unread, merged away)
@@ -460,7 +548,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
         if xp is None or xp < 0 or xp % XP_PER_BUY or xp // XP_PER_BUY > max_r:
             if not fixes_max:
                 return None
-            return {"status": "xp_unread" if xp is None else "xp_odd", "ev": ev + extra}
+            return {"status": "xp_unread" if xp is None else "xp_odd", "ev": ev + extra, "free_rows": drops_f}
         X = xp // XP_PER_BUY
         cost = {id(e): e["cost"] if e["kind"] == "buy_special" else game.cost(e["name"]) for e in buys}
         val = {id(e): sell_value(game.cost(e["name"]), e.get("star", 1)) for e in sells}
@@ -482,11 +570,10 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
                         if resid > 0 or resid % REROLL_COST:
                             continue
                         R = -resid // REROLL_COST
-                        # every reroll shows a new shop; between two readings a few can pass unseen
-                        if R > max_r or (shop_known and (R > 0) != shop_new) or R > MAX_ROLLS_PER_TURN * turns:
+                        if not rolls_fit(R):
                             continue
                         return {"status": "confirmed" if not fixes else "confirmed_fixed", "ev": ev + extra,
-                                "g": g, "d": d, "R": R, "X": X, "cost": cost, "val": val}
+                                "g": g, "d": d, "R": R, "X": X, "cost": cost, "val": val, "free_rows": drops_f}
         if fixes_max:
             # units whose card was in no shop shown around their appearance were not bought, however
             # many (back in view after a tooltip, a landing...; 4U1ElMhf6m8/game_04 20260: Zyra bought,
@@ -500,19 +587,18 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
             if never:
                 resid = dg - sum(val.values()) + sum(v for k, v in cost.items() if k not in never) + XP_COST * X
                 R = -resid // REROLL_COST
-                out = {"ev": ev + extra, "g": never, "d": set(), "X": X, "cost": cost, "val": val}
-                if (resid <= 0 and resid % REROLL_COST == 0 and R <= max_r and not (shop_known and (R > 0) != shop_new)
-                        and R <= MAX_ROLLS_PER_TURN * turns):
+                out = {"ev": ev + extra, "g": never, "d": set(), "X": X, "cost": cost, "val": val, "free_rows": drops_f}
+                if resid <= 0 and resid % REROLL_COST == 0 and rolls_fit(R):
                     return {"status": "confirmed_fixed", "R": R, **out}
-                if resid > 0 and not (shop_known and shop_new):
+                if resid > 0 and (F or not (shop_known and shop_new)):
                     return {"status": "income", "R": 0, "income": resid, **out}
                 if resid == 0 and shop_known and shop_new:
                     return {"status": "free_reroll", "R": 0, "free": True, **out}
             # gold that came from no action of his: round-win gold, orbs, augments, traits
             resid = dg - sum(val.values()) + sum(cost.values()) + XP_COST * X
-            if resid > 0 and not (shop_known and shop_new):
+            if resid > 0 and (F or not (shop_known and shop_new)):
                 return {"status": "income", "ev": ev + extra, "g": set(), "d": set(), "R": 0, "X": X,
-                        "cost": cost, "val": val, "income": resid}
+                        "cost": cost, "val": val, "income": resid, "free_rows": drops_f}
             # the shop turned over and no gold went: free rerolls (augments, items, traits)
             if resid == 0 and shop_known and shop_new:
                 return {"status": "free_reroll", "ev": ev + extra, "g": set(), "d": set(), "R": 0, "X": X,
@@ -521,7 +607,13 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
             debug.append({"a": a, "b": b, "dg": dg, "X": X, "buys": [(e.get("name", "special"), cost[id(e)]) for e in buys],
                           "sells": [(e["name"], e.get("star"), val[id(e)]) for e in sells],
                           "shop_new": shop_new, "shop_known": shop_known, "planning": rb.get("planning")})
-        return {"status": "unexplained", "ev": ev + extra} if fixes_max else None
+        return {"status": "unexplained", "ev": ev + extra, "free_rows": drops_f} if fixes_max else None
+
+    def gold_fall(j: int) -> int:
+        """Gold lost from the last reading before row j to the one at or after it."""
+        before = next((gold[q] for q in range(j - 1, -1, -1) if gold[q] is not None), None)
+        after = next((gold[q] for q in range(j, n) if gold[q] is not None), None)
+        return 0 if before is None or after is None else before - after
 
     # stretches: from one gold checkpoint to the next of the same round; one that does not close
     # exactly is extended over the next checkpoints (the gold counter updates a moment after a
@@ -577,8 +669,14 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
                 e["confirmed"] = True
             seen = [i for i in range(a, b + 1) if shops[i] is not None]
             turns = [j for i, j in zip(seen, seen[1:]) if _rerolled(shops[i], shops[j])]
+            for j, _ in found.get("free_rows") or ():    # shops a free reroll brought are not a paid one's
+                near = min(turns, key=lambda t: abs(t - j), default=None)
+                if near is not None and len(turns) > R:
+                    turns.remove(near)
             if found.get("free"):
                 R = len(turns)
+            elif len(turns) > R:                         # the paid ones are where the gold fell most
+                turns = sorted(sorted(turns, key=lambda t: -gold_fall(t))[:R])
             if found.get("income"):
                 ev.append({"kind": "income", "gold": found["income"], "state_frame": rows[a]["frame"],
                            "frame": rows[b]["frame"], "_row": b, "confirmed": True})
@@ -594,6 +692,22 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
                 j = xp_rows[q] if q < len(xp_rows) else (xp_rows[-1] if xp_rows else b)
                 ev.append({"kind": "buy_xp", "level": rows[b].get("level"), "state_frame": rows[max(a, j - 1)]["frame"],
                            "frame": rows[j]["frame"], "_row": j, "confirmed": True})
+        for j, burst in found.get("free_rows") or ():     # free rerolls the button counted down
+            ev.append({"kind": "reroll", "state_frame": rows[max(a, j - 1)]["frame"], "frame": rows[j]["frame"],
+                       "_row": j, "confirmed": "R" in found, "free": True, **({"burst": True} if burst else {})})
+        # a new shop within the round is a reroll even where the gold can't tell which kind: free when free
+        # ones were left or the gold is all accounted for without it, else taken as paid, unconfirmed.
+        # Not when the free count stands still above 0: a special card's shop (Set 18's Wisps)
+        if found["status"] != "rounds":
+            have = Counter(e["_row"] for e in ev if e["kind"] == "reroll" and not e.get("burst"))
+            seen = [i for i in range(a, b + 1) if shops[i] is not None]
+            for i, j in zip(seen, seen[1:]):
+                if not _rerolled(shops[i], shops[j]) or have[j] or (button[i] and button[i] == button[j]):
+                    continue
+                ev.append({"kind": "reroll", "state_frame": rows[max(a, j - 1)]["frame"], "frame": rows[j]["frame"],
+                           "_row": j, "confirmed": False,
+                           **({"free": True} if has_free[i] or ("R" in found and button[i] != 0) else {})})
+                stats["reroll_shop_only"] += 1
         events_by_stretch[sid] = ev
         k, sid = m, sid + 1
     # 3. units read only in planning: a card bought mid-fight is a buy found by the shop whose unit
