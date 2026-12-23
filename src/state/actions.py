@@ -1645,6 +1645,26 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
                     e.setdefault("cost", game.cost(e["name"]) * WEIGHT[e.get("star", 1)])
             e["check"] = "linked" if e.pop("linked", False) else st
             actions.append(e)
+    # a bench unit whose own gold came in: a rise of exactly its price, at the reading its spot is seen emptied on
+    # or right after the sell panel showed that price. Loot around it leaves the stretch's gold open, not this
+    read = [q for q in range(n) if gold[q] is not None]
+    rises = {(x, y): gold[y] - gold[x] for x, y in zip(read, read[1:]) if gold[y] > gold[x]}
+    taken = {row_of[e["frame"]] for e in actions if e["kind"] == "sell" and proven(e)}
+    for e in actions:
+        if e["kind"] != "sell" or e["check"] != "income" or not e.get("name") or not e.get("value") or (e.get("from") or "h")[0] != "s":
+            continue
+        for (x, y), up in rises.items():
+            if up != e["value"] or y in taken or not e.get("_srow", row_of[e["state_frame"]]) <= x < y <= e["_row"]:
+                continue
+            x0 = next((q for q in range(x, max(-1, x - 3), -1) if on_bench[q] is not None), None)   # not under the panel
+            leaves = (x0 is not None and on_bench[y] is not None
+                      and on_bench[y][e["name"]] < on_bench[x0][e["name"]])
+            if leaves or any(rows[q].get("sell_price") == up for q in range(x, y + 1)):
+                e["check"], e["confirmed"] = "linked", True
+                e["_row"], e["frame"], e["state_frame"] = y, rows[y]["frame"], rows[x]["frame"]
+                taken.add(y)
+                stats["sell_by_own_gold"] += 1
+                break
     # a unit sold off the bench, seen gone only at the next settled set: when the bench reading shows it leave
     for e in actions:
         if e["kind"] != "sell" or e["check"] == "linked" or not e.get("_wide") or (e.get("from") or "h")[0] != "s":

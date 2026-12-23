@@ -1285,3 +1285,23 @@ def test_new_shop_after_a_long_hidden_one_is_not_proven_a_paid_reroll_by_the_but
         r["free_rerolls"] = 0
     # 3 gold came in as well: the gold alone closes nothing
     assert any(a["kind"] == "reroll" and proven(a) for a in derive_actions(rows, GAME)[0]) == sure
+
+
+@pytest.mark.parametrize("golds, panel, sure", [
+    ((62, 63, 65), 2, True),          # +1 is loot, then the 2 gold the sell panel showed
+    ((62, 63, 65), None, True),       # no panel read: Shen is gone from the bench as the 2 gold come in
+    ((62, 64, 65), None, False),      # 2 gold came in while he still stood there
+])
+def test_sale_is_proven_where_its_own_gold_comes_in(golds, panel, sure):
+    # Cu-Mg0jpCSs/game_02 11914-11919: three loot units appear right after, so the stretch as a whole has loot
+    # gold in it and proves nothing; the gold at the very reading Shen leaves does
+    shen, loot = [("Shen", 1, 4)], [("Warwick", 1, 4), ("Kayle", 1, 5), ("Elise", 1, 6)]
+    a, b, c = golds
+    rows = [_row(10, a, SHOP_A), _row(12, a, SHOP_A), _fight_row(20, a, ()), _fight_row(21, a, ()),
+            _fight_row(22, a, shen), _fight_row(23, a, shen), _fight_row(24, b, shen),
+            _fight_row(25, c, ()), _fight_row(27, c, loot), _fight_row(28, c, loot), _fight_row(30, c, loot),
+            _row(60, c + 9, SHOP_A, loot, round_num=5), _row(62, c + 9, SHOP_A, loot, round_num=5)]
+    rows[6].update(sell_price=panel, shop_slots=[None] * 5)           # he is dragged: the sell panel lies over the shop
+    sell = next(e for e in derive_actions(rows, GAME)[0] if e["kind"] == "sell")
+    assert (sell["name"], proven(sell)) == ("Shen", sure)
+    assert not sure or (sell["state_frame"], sell["frame"]) == (24, 25)
