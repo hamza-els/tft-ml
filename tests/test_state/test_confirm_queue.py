@@ -57,3 +57,24 @@ def test_not_a_unit_is_a_label(tmp_path):
     s.confirm()
     s.fix("Lulu0.jpg", NONE)
     assert json.loads((tmp_path / "labels.json").read_text()) == {"Lulu0.jpg": "_none"}
+
+
+def _cand(name, unit, game, how="learned", n=0, seen=9):
+    return {"name": name, "unit": unit, "g": game, "how": how, "n": n, "seen": seen, "p": 0.9}
+
+
+def test_the_queue_holds_a_few_pages_per_champion_from_all_games():
+    """20 games give thousands of pictures; the first look of every unit and all games come first."""
+    from scripts.infer_unit_labels import choose
+    cands = [_cand("Lulu", u, g, n=n) for g in range(3) for u in range(g * 100, g * 100 + 40) for n in range(4)]
+    kept = choose(cands, per_champion=60)
+    assert len(kept) == 60
+    assert {k["g"] for k in kept} == {0, 1, 2} and all(k["n"] == 0 for k in kept)
+    assert max(sum(k["g"] == g for k in kept) for g in range(3)) == 20
+
+
+def test_bought_units_come_first_and_a_unit_seen_once_is_left_out():
+    from scripts.infer_unit_labels import choose
+    cands = [_cand("Lulu", u, 0) for u in range(50)] + [_cand("Lulu", 99, 1, how="bought"), _cand("Lulu", 98, 1, seen=1), _cand("Jax", 97, 1, how="bought", seen=1)]
+    kept = choose(cands, per_champion=10)
+    assert 99 in {k["unit"] for k in kept} and 97 in {k["unit"] for k in kept} and 98 not in {k["unit"] for k in kept}

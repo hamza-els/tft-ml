@@ -40,6 +40,7 @@ QUEUE = paths.CROPS / "confirm_queue.json"
 LOOKS_MODEL = paths.REPO / "assets" / "unit_classifier.pt"      # the previous set's: used for its features only
 NEW_LOOK = 0.85        # a unit's further pictures are kept when less alike than this to the kept ones
 MAX_LOOKS = 4          # pictures per unit
+PER_CHAMPION = 108     # pictures of one champion in the queue (3 pages)
 MIN_NAMED = 2          # named units a champion needs before others are guessed to be it
 
 
@@ -240,22 +241,47 @@ def different_looks(look: np.ndarray, places: list[str]) -> list[int]:
     return kept
 
 
+def choose(cands: list[dict], per_champion: int = PER_CHAMPION) -> list[dict]:
+    """
+    The pictures worth confirming, per champion: bought units first, then every unit's first look before
+    second looks ("n"), the games taking turns. A unit seen on one frame only ("seen") is mostly an effect.
+    """
+    by_name = defaultdict(list)
+    for c in cands:
+        if c["how"] == "bought" or c["seen"] > 1:
+            by_name[c["name"]].append(c)
+    kept = []
+    for cs in by_name.values():
+        turn = Counter()
+        ranked = []
+        for c in sorted(cs, key=lambda c: (c["how"] != "bought", c["n"], -c["p"])):
+            key = (c["how"] != "bought", c["n"], c["g"])
+            ranked.append(((c["how"] != "bought", c["n"], turn[key]), c))
+            turn[key] += 1
+        kept += [c for _, c in sorted(ranked, key=lambda r: r[0])[:per_champion]]
+    return kept
+
+
 def write_queue(games: list[dict], units: list[dict]):
     paths.CROP_IMAGES.mkdir(parents=True, exist_ok=True)
     paths.CROP_DIR.mkdir(parents=True, exist_ok=True)
     queue, index, by_frame = {}, {}, defaultdict(list)
+    cands = []
     for n, u in enumerate(units):
-        g = games[u["g"]]
-        z, pics = g["z"], u["pics"]
-        for k in different_looks(g["look"][pics], [str(z["at"][p]) for p in pics]):
-            k = pics[k]
-            f, at = float(z["frame"][k]), str(z["at"][k])
-            name = f"{g['vod']}__{g['game']}__f{frame_tag(f)}__{at}.jpg"
-            src = paths.FRAMES / g["vod"] / g["game"] / frame_name(f)
-            x, y, w, h = (int(v) for v in z["window"][k])
-            queue[name] = {"name": u["name"], "how": u["how"], "p": round(u["p"], 3), "alt": u["alt"], "unit": n}
-            index[name] = {"frame_path": str(src), "window": [x, y, w, h], "where": "bench" if at[0] == "s" else "board"}
-            by_frame[src].append((name, (x, y, w, h)))
+        g, pics = games[u["g"]], u["pics"]
+        looks = different_looks(g["look"][pics], [str(g["z"]["at"][p]) for p in pics])
+        cands += [{"name": u["name"], "unit": n, "g": u["g"], "how": u["how"], "p": u["p"], "n": i, "seen": len(pics), "k": pics[k]}
+                  for i, k in enumerate(looks)]
+    for c in choose(cands):
+        u, g, k = units[c["unit"]], games[c["g"]], c["k"]
+        z = g["z"]
+        f, at = float(z["frame"][k]), str(z["at"][k])
+        name = f"{g['vod']}__{g['game']}__f{frame_tag(f)}__{at}.jpg"
+        src = paths.FRAMES / g["vod"] / g["game"] / frame_name(f)
+        x, y, w, h = (int(v) for v in z["window"][k])
+        queue[name] = {"name": u["name"], "how": u["how"], "p": round(u["p"], 3), "alt": u["alt"], "unit": c["unit"]}
+        index[name] = {"frame_path": str(src), "window": [x, y, w, h], "where": "bench" if at[0] == "s" else "board"}
+        by_frame[src].append((name, (x, y, w, h)))
     for src, crops in by_frame.items():
         todo = [c for c in crops if not (paths.CROP_IMAGES / c[0]).exists()]
         img = cv2.imread(str(src)) if todo else None
@@ -267,7 +293,7 @@ def write_queue(games: list[dict], units: list[dict]):
     QUEUE.write_text(json.dumps(queue, indent=0), encoding="utf-8")
     per = Counter(q["name"] for q in queue.values())
     missing = [n for n in load_game_data().champion_names if n not in per]
-    print(f"{len(queue)} pictures of {len(units)} units -> {QUEUE}\n  fewest: {per.most_common()[:-16:-1]}\n  no picture: {missing}")
+    print(f"{len(queue)} pictures of {len({q['unit'] for q in queue.values()})} of {len(units)} units -> {QUEUE}\n  fewest: {per.most_common()[:-16:-1]}\n  no picture: {missing}")
 
 
 def main():
