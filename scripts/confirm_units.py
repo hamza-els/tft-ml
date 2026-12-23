@@ -30,7 +30,7 @@ NONE, UNKNOWN = "_none", "_unknown"
 QUEUE = paths.CROPS / "confirm_queue.json"
 PORTRAITS = paths.REPO / "assets" / "templates" / "unit_portraits"
 COLS, ROWS = 9, 4
-W, H = 124, 164
+W, H = 106, 140  # 4 rows fit above the taskbar of a 960 px high screen
 
 
 def _read(path: Path) -> dict:
@@ -159,6 +159,7 @@ class Window:
         page = self.s.page()
         if page:
             self.entry.pack_forget()
+            self.root.focus_set()  # else the hidden box keeps the keys
             name = self.s.queue[page[0]]["name"]
             c = self.game.champions.get(name)
             same = [p for p in self.s.pages if self.s.queue[p[0]]["name"] == name]

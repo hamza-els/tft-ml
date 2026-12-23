@@ -1,8 +1,20 @@
 # TFT ML project
 
-## Current priority (Hamza, 2026-12-04): a highly accurate action reader
+## Current priority (Hamza, 2026-12-23): Set 19
 
-A new TFT set has started, so the champion reader will be retrained for it anyway (not improved further on Set 18), and there won't be enough new-set games to train on for about a week. Until then the goal is a really accurate action reader (`src/state/actions.py`, `derive_actions.py`), developed on the 11 Set 18 full-frame VODs. **Keep those frames** (step 6 is on hold: they are the action reader's test bed). The plan below is paused at 5c(4); remind him of it when the action work is done or the new-set data arrives.
+Only the new set counts now. The full-frame Set 18 VODs were deleted on 2026-12-23 (their states, labels, crops and models are kept); the full pass over them is off. Steps: ~20 Set 19 games at 4 fps, unit names inferred from purchases, Hamza confirms them, train the Set 19 unit model, read units, clean. What changed in the set and what is still to do: `docs/superpowers/specs/2026-12-23-set19-review.md`.
+
+- **VODs:** channel `https://www.youtube.com/@BoxBoxVoD/videos`, list `data/raw/urls_set19.txt`. Full frames stay until the Set 19 unit model is good.
+- **Set data** comes from MetaTFT (Community Dragon stopped at Set 18): `scripts/fetch_metatft_set.py`, then `scripts/switch_set_templates.py` for the augment templates. The set in use is `game_data.set` in the config, with one entry per set under `game_data.sets` (extra units, aliases, max level). Tests are pinned to Set 18 (`tests/conftest.py`).
+- **Labels, crops and models are per set** (`paths.SET_SUFFIX`: "" for Set 18, "_set19"): `data/processed/unit_crops_set19/`, `~/tft_data/unit_crops_set19/`, `assets/unit_classifier_set19.pt`, `assets/bench_slot_classifier_set19.pt`. Until those models exist `read_units.py` can't run on Set 19.
+- **4 fps is the default** (`stream_extract.EXTRACT_FPS`). Frame numbers still count half seconds: frame n is at (n-1)/2 s, the frames in between are n.5, file `frame_041556_5.jpg` (`src/utils/frames.py`). `extract_states.py --fps 2.0` is that numbering unit and stays 2.0. The old path without `--stream` is still 2 fps: don't use it.
+- **Unit labels from purchases:** `scripts/infer_unit_labels.py --scan VOD...` (crops and looks), then `--name` (a card leaves the shop, a unit lands on the bench, it is followed by place and look; writes the queue); `scripts/confirm_units.py` is the window where Hamza confirms them, page per champion.
+- **Bottom bar** sits 72 px left in Set 19 (`bottom_bar_offsets`).
+- No Wisps in Set 19; their rules only react to the brown special card and stay silent.
+
+## Action reader work, Set 18 (2026-12-04 to 2026-12-23, over)
+
+It was developed on the 11 Set 18 full-frame VODs (now deleted). The plan further below was paused at 5c(4). `~/tft_vods_temp/fps_test` is gone too.
 
 **Work on small samples until the reader is final (Hamza, 2026-12-22):** no re-reading or re-cleaning of all VODs for an improvement; one full pass once he says the reader is done. The stored states therefore have none of the changes below. That pass, per VOD: `backfill_states.py --shop-bar-only` (reroll button, shop slot kinds and prices, sell price), `read_units.py --missing` (planning frames never read; it now also reads the bench by slot), clean, derive, encode. Many of the errors left on stored states are only this: 5-287 planning frames a game have no units yet. Samples (working copies, never `~/tft_data/state_vectors`): `~/tft_data/experiments/{roundstart,barless,research}`.
 
@@ -73,7 +85,7 @@ plain language and say plainly what was and wasn't verified.
 - **Repo:** `G:\My Drive\TFT Project` (Google Drive synced), GitHub `hamza-els/tft-ml`, commits go straight to `main`.
 - **Frames and VODs are NOT in the repo.** They live in `~/tft_frames_temp/<vod_id>/` and `~/tft_vods_temp/`, and get purged between sessions. Check they exist before assuming.
   - `game_00/ … game_NN/` deduped in-game frames; `lobby/` everything else; `.pipeline_steps` records finished steps.
-  - Frame numbers are original: `frame_number / 2` = seconds into the VOD (2 fps).
+  - Frame numbers count half seconds of the VOD, at 4 fps too: `(frame_number - 1) / 2` = seconds; in-between frames are x.5 (`frame_041556_5.jpg`).
   - `~/tft_frames_augments/<vod>/game_XX/` (`paths.AUG_FRAMES`): augment-only copies (`slim_frames.py`) of VODs whose full frames were deleted. Full-size frames, black except the two augment-bar windows, so only augment reading works on them.
 - **Disk (C:, 450 GB, ~40 GB free on 2026-11-19) is the limit on how many VODs fit.** Kept frames are ~6 GB per VOD (~12k in-game frames at ~340 KB, plus `lobby/`); the 8 VODs from before 2026-11-19 still hold ~47 GB. A download is ~1.3 GB per hour of VOD, and yt-dlp's merge briefly holds two copies; before dedup a VOD's raw frames are ~2.4 GB per hour. So a 9 h VOD peaks at ~34 GB. `process_vods.py` stops before a download below `--min-free-gb` (30). It also downloads the next VOD in the background once the current one is split and deduped, but only with `--min-free-gb` + `--prefetch-gb` (30 + 25 GB) free, so with ~26-40 GB free it mostly doesn't (`--no-prefetch` turns it off). After Hamza freed space (~90 GB) it ran in batch 2: the first try got HTTP 403 at once (YouTube; the same VOD then downloaded fine in its own turn; `--download-only` now retries once after 2 min), the next one worked (ZXj0GIXDaV0, ready before its turn).
 - **All pipeline work happens on the local disk, never in the Drive folder** (Hamza's rule, 2026-11-18, after Drive locked a file mid-rename and later dropped out mid-run). Paths in `src/utils/paths.py`, root `~/tft_data` (env `TFT_DATA`):
@@ -198,7 +210,7 @@ Working: game splitting, dedup, stage, gold, level, XP, streak, own and lobby HP
 - `harvest_bench_units.py` crops were roughly a quarter to a third wrong when checked by eye.
 - Action labels: SELL is over-counted and BUY_XP looks under-counted (details in `docs/gameplay_model.md`).
 - `scripts/split_games.py` and `src/data_collection/game_splitter.py` (video-based splitting) use an older brightness heuristic and were not updated or tested with the new regions.
-- `frame_sample_fps` in `vision_config.yaml` is unused; the pipeline's `--fps` (default 2.0) is what counts, and several places assume 2 fps.
+- `frame_sample_fps` in `vision_config.yaml` is unused. The streaming extractor takes 4 fps; only the old non-stream path still takes 2.
 - `tests/fixtures/` holds two stream screenshots showing the streamer's webcam; swap for crops if the repo is public and that matters.
 
 ## Suggestions
