@@ -656,3 +656,55 @@ def test_free_count_read_a_moment_after_the_new_shop_is_one_reroll():
             _free(_row(13, 20, SHOP_B), 0), _free(_row(14, 20, SHOP_B), 0)]
     actions, _ = derive_actions(rows, GAME)
     assert [(f, free) for f, free, _ in _rolls(actions)] == [(12, True)]
+
+
+def _fight_row(frame, gold, bench, board=(), **k):
+    """A fight frame whose bench was read by slot."""
+    return dict(_row(frame, gold, SHOP_A, bench=bench, board=board, planning=False, **k), bench_read=True)
+
+
+def test_bench_units_sold_mid_fight_are_priced_where_they_left():
+    # two sales at once: no single gold rise equals either's value, only the fight's bench tells
+    three, one = [("Azir", 1, 0), ("Karma", 1, 1), ("Rakan", 1, 2)], [("Karma", 1, 1)]
+    rows = [_row(10, 5, SHOP_A, bench=three), _row(12, 5, SHOP_A, bench=three),
+            _fight_row(20, 5, three), _fight_row(22, 5, three), _fight_row(24, 9, one), _fight_row(26, 9, one),
+            _row(60, 19, SHOP_A, bench=one, round_num=5), _row(62, 19, SHOP_A, bench=one, round_num=5)]
+    actions, _ = derive_actions(rows, GAME)
+    assert sorted(_kinds(actions)) == [("sell", "Azir"), ("sell", "Rakan")]
+    assert all(a["confirmed"] and (a["state_frame"], a["frame"]) == (22, 24) for a in actions)
+
+
+def test_board_is_carried_through_a_fight_read_on_the_bench_only():
+    board = [("Rakan", 1, (3, 3))]
+    rows = [_row(10, 5, SHOP_A, bench=[("Karma", 1, 1)], board=board), _row(12, 5, SHOP_A, bench=[("Karma", 1, 1)], board=board),
+            _fight_row(20, 5, [("Karma", 1, 1)]), _fight_row(22, 5, [("Karma", 1, 1)]),
+            _row(30, 5, SHOP_A, bench=[("Karma", 1, 1)], board=board), _row(32, 5, SHOP_A, bench=[("Karma", 1, 1)], board=board)]
+    actions, _ = derive_actions(rows, GAME)
+    assert _kinds(actions) == []
+
+
+def test_star_up_over_a_fight_is_no_sale():
+    # two copies merge into the third mid-fight; without a bar the star is not seen until planning
+    three, one = [("Karma", 1, 0), ("Karma", 1, 1)], [("Karma", 1, 0)]
+    shop2 = [SHOP_A[0], None] + SHOP_A[2:]
+    rows = [_row(10, 5, SHOP_A, bench=three), _row(12, 5, SHOP_A, bench=three),
+            _fight_row(20, 5, three), _fight_row(22, 5, three),
+            dict(_fight_row(24, 4, one), shop_slots=shop2), dict(_fight_row(26, 4, one), shop_slots=shop2),
+            _row(30, 4, shop2, bench=[("Karma", 2, 0)]), _row(32, 4, shop2, bench=[("Karma", 2, 0)])]
+    actions, _ = derive_actions(rows, GAME)
+    assert sorted(k for k, _ in _kinds(actions)) == ["buy", "star_up"]
+
+
+def test_gold_mid_fight_is_not_the_sale_of_a_unit_on_the_board():
+    # a fighting unit can't be sold: of two Azirs gone after the fight, the 3 gold that came in during it
+    # is the bench one's (kLX5YxRApcc/game_02 14301: Lux on the bench sold, not the one on the board)
+    board = [("Azir", 1, (3, 3))]
+    rows = [_row(10, 5, SHOP_A, board=board), _row(12, 5, SHOP_A, board=board),
+            _row(20, 5, SHOP_A, planning=False), _row(22, 5, SHOP_A, planning=False),
+            _row(24, 8, SHOP_A, planning=False), _row(26, 8, SHOP_A, planning=False),
+            _row(60, 8, SHOP_A), _row(62, 8, SHOP_A)]
+    actions, _ = derive_actions(rows, GAME)
+    assert not [a for a in actions if a["kind"] == "sell" and a["frame"] == 24]
+    rows = [dict(r, bench=[{"name": "Azir", "star": 1, "slot": 0}] if r["frame"] < 20 else [], board=[]) for r in rows]
+    actions, _ = derive_actions(rows, GAME)
+    assert [a["frame"] for a in actions if a["kind"] == "sell"] == [24]

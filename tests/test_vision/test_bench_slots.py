@@ -1,0 +1,84 @@
+"""Bench read by slot, bar or no bar (UnitReader.read_slots, unit_reader.align_slots)."""
+
+import numpy as np
+
+from src.vision.bench import BenchSlots
+from src.vision.unit_reader import UnitReader, align_slots
+
+CLASSES = ["Ashe", "Vi", "Component Anvil", "Artifact Anvil", "_none", "_unknown"]
+
+
+class ColourModel:
+    """Stands in for the network: reads the class from the crop's middle pixel (blue = class index x 20 + 20)."""
+    classes = CLASSES
+
+    def probabilities(self, crops):
+        out = np.full((len(crops), len(CLASSES)), 0.02)
+        for row, c in zip(out, crops):
+            row[int(round(int(c[c.shape[0] // 2, c.shape[1] // 2, 0]) / 20)) - 1] = 0.9
+        return out
+
+
+def _frame(slots, dx=0, bench=None):
+    frame = np.full((1080, 1920, 3), 100, np.uint8)
+    bench = bench or BenchSlots()
+    for i, name in enumerate(slots):
+        x, y, w, h = bench.window(i)
+        cx = x + dx + w // 2
+        frame[y:y + h, cx - 40:cx + 40] = 20 * (CLASSES.index(name) + 1)
+    return frame
+
+
+def _reader():
+    r = UnitReader.__new__(UnitReader)
+    r.bench, r.classifier = BenchSlots(), ColourModel()
+    return r
+
+
+SLOTS = ["Ashe", "_none", "Vi", "Component Anvil", "_none", "_none", "_unknown", "_none", "Vi"]
+
+
+def test_every_slot_read_without_a_bar():
+    got = _reader().read_slots(_frame(SLOTS))
+    assert [g[0] for g in got] == SLOTS
+    assert all(g[1] == 0.9 for g in got)
+
+
+def test_slot_under_a_dark_panel_is_not_read():
+    frame = _frame(SLOTS)
+    x, y, w, h = BenchSlots().window(2)
+    frame[y - 20:y + h + 20, x - 5:x + w + 5] = 8
+    got = _reader().read_slots(frame)
+    assert got[2] is None and got[0][0] == "Ashe" and got[8][0] == "Vi"
+
+
+def test_shifted_bench_of_another_arena_is_found():
+    known = {0: "Ashe", 2: "Vi", 8: "Vi"}
+    frames = [_frame(SLOTS, dx=70)] * 2
+    dx, share = align_slots(frames, known, BenchSlots(), ColourModel(), range(-100, 101, 10))
+    assert abs(dx - 70) <= 30 and share == 1.0
+    assert [g[0] for g in _reader().read_slots(frames[0], dx)][:3] == SLOTS[:3]
+
+
+def test_someone_elses_bench_agrees_with_none_of_his():
+    dx, share = align_slots([_frame(["_none"] * 9)], {0: "Ashe", 2: "Vi"}, BenchSlots(), ColourModel(), [0])
+    assert share == 0.0
+
+
+def test_bench_slots_stored_per_row_and_someone_elses_bench_left_out(tmp_path):
+    import json
+    import cv2
+    from scripts.read_units import read_slots_pass
+    bar = {"name": "Ashe", "p": 0.95, "star": 1, "items": []}
+    plan = [dict(bar, at="s0"), dict(bar, at="s2", name="Vi"), dict(bar, at="h30", name="Vi")]
+    his, other = SLOTS, ["Vi", "Vi", "_none", "Ashe"] + ["_none"] * 5
+    rows = [{"frame": 1, "units_raw": plan}, {"frame": 2, "bench_raw": []},
+            {"frame": 3, "bench_raw": [], "bench_away": True}, {"frame": 4, "bench_raw": [], "bench_away": True},
+            {"frame": 5, "units_raw": plan}, {"frame": 6, "bench_raw": [], "bench_away": True}, {"frame": 7}]
+    for f, slots, dx in ((1, his, 0), (2, his, 0), (3, his, 70), (4, his, 70), (5, his, 0), (6, other, 0), (7, his, 0)):
+        cv2.imwrite(str(tmp_path / f"frame_{f:06d}.png"), _frame(slots, dx))
+    n = read_slots_pass(rows, lambda f: cv2.imread(str(tmp_path / f"frame_{f:06d}.png")), _reader())
+    assert n == 5
+    assert [r.get("bench_slots") is not None for r in rows] == [True] * 5 + [False] * 2
+    assert all([s[0] for s in r["bench_slots"]] == his for r in rows[:5])
+    json.dumps(rows)

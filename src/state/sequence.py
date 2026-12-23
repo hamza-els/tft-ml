@@ -483,6 +483,8 @@ def clean_game(rows: list[dict], augment_label: dict | None = None) -> list[dict
         new.pop("units_raw", None)
         new.pop("bench_raw", None)
         new.pop("bench_away", None)
+        new.pop("bench_slots", None)
+        new["bench_objects"], new["bench_read"] = units[i]["bench_objects"], units[i]["bench_read"]   # anvils; slots read
         new.pop("board_counter", None)
         new["board"], new["bench"] = units[i]["board"], units[i]["bench"]
         new["item_events"] = units[i].get("item_events", [])     # src/state/items.py

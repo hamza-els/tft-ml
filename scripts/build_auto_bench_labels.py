@@ -43,8 +43,9 @@ from collections import Counter
 import cv2
 
 from src.utils import paths
-from src.vision.bench import BenchSlots
+from src.vision.bench import BENCH_OBJECTS, BenchSlots, game_bench
 from src.vision.tooltip import panel_in_crop
+from src.vision.unit_reader import slot_crops
 
 AWAY_SHIFTS = list(range(-100, 101, 10))
 
@@ -95,15 +96,6 @@ def fights(clean: list[dict], raw: dict) -> list[tuple[dict, list[int]]]:
     return out
 
 
-def slot_crops(frame, bench, dx: int) -> list:
-    out = []
-    for s in range(bench.slots):
-        x, y, w, h = bench.window(s)
-        x += dx
-        out.append(frame[max(0, y):y + h, max(0, x):x + w])
-    return out
-
-
 def align(frames: list, known: dict, bench, clf, shifts: list[int]) -> tuple[int, float]:
     """(shift, share of known units read right at it) over a fight's frames; ties -> smallest shift."""
     if not known:
@@ -128,15 +120,17 @@ def main():
     ap.add_argument("--min-agree", type=float, default=0.5,
                     help="a fight's frames are used only when the aligned crops read this share of the known bench")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--out", type=Path, default=OUT, help="folder for images/, labels.json and where.json")
     args = ap.parse_args()
     rng = random.Random(args.seed)
     frames_root = Path.home() / "tft_frames_temp"
     vods = args.vods or sorted(p.name for p in frames_root.iterdir()
                                if p.is_dir() and any(p.glob("game_*/frame_*.jpg")))
-    bench = BenchSlots()
+    out = args.out
     from src.vision.unit_classifier import UnitClassifier
     clf = UnitClassifier()
-    (OUT / "images").mkdir(parents=True, exist_ok=True)
+    objects = [i for i, c in enumerate(clf.classes) if c in BENCH_OBJECTS]
+    (out / "images").mkdir(parents=True, exist_ok=True)
     labels, where = {}, {}
     stats = Counter()
     for vod in vods:
@@ -148,12 +142,14 @@ def main():
                 if l:
                     r = json.loads(l)
                     raw[r["frame"]] = r
+            fitted = game_bench(cp.parent / f"{game}.jsonl")       # some arenas move the bench
             for known, mid in fights(clean, raw):
                 stats["fights"] += 1
                 for want, n in ((True, args.per_fight), (False, args.per_fight_away)):
                     sub = [i for i in mid if bool(clean[i].get("home_board")) == want]
                     pick = sub[::max(1, len(sub) // n)][:n] if sub else []
                     kind = "home" if want else "away"
+                    bench = fitted if want else BenchSlots(bar_top=fitted.bar_top)   # another player's arena
                     loaded = [(i, cv2.imread(str(frames_root / vod / game / f"frame_{clean[i]['frame']:06d}.jpg")))
                               for i in pick]
                     loaded = [(i, fr) for i, fr in loaded if fr is not None]
@@ -168,22 +164,28 @@ def main():
                     for i, frame in loaded:
                       f = clean[i]["frame"]
                       covered = bench.covered(frame)
-                      for s, crop in enumerate(slot_crops(frame, bench, dx)):
+                      crops = slot_crops(frame, bench, dx)
+                      # "empty" by the health bars may be an anvil, which has none: not a label then
+                      p_object = clf.probabilities(crops)[:, objects].sum(axis=1) if objects else [0.0] * len(crops)
+                      for s, crop in enumerate(crops):
                         if covered[s] or panel_in_crop(crop):
                             stats["covered"] += 1
                             continue
                         label = known.get(s, NONE)
+                        if label == NONE and p_object[s] >= 0.2:
+                            stats["maybe anvil"] += 1
+                            continue
                         if label == NONE and rng.random() > args.empty_share:
                             continue
                         name = f"{vod}__{game}__{f:06d}__s{s}__{kind}{dx:+d}.jpg"
-                        cv2.imwrite(str(OUT / "images" / name), crop, [cv2.IMWRITE_JPEG_QUALITY, 95])
+                        cv2.imwrite(str(out / "images" / name), crop, [cv2.IMWRITE_JPEG_QUALITY, 95])
                         labels[name] = label
                         where[name] = {"kind": kind, "dx": dx}
                         stats[f"{kind} {'empty' if label == NONE else 'unit'}"] += 1
         print(f"{vod}: {dict(stats)}", flush=True)
-    (OUT / "labels.json").write_text(json.dumps(labels, indent=0), encoding="utf-8")
-    (OUT / "where.json").write_text(json.dumps(where, indent=0), encoding="utf-8")
-    print(f"{len(labels)} crops, {len(set(labels.values()))} labels -> {OUT}")
+    (out / "labels.json").write_text(json.dumps(labels, indent=0), encoding="utf-8")
+    (out / "where.json").write_text(json.dumps(where, indent=0), encoding="utf-8")
+    print(f"{len(labels)} crops, {len(set(labels.values()))} labels -> {out}")
 
 
 if __name__ == "__main__":

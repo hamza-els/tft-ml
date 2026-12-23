@@ -80,9 +80,56 @@ def _frame_clf():
     return _FRAME_CLF or None
 
 
+SLOT_AGREE = 0.6          # share of his known bench units an away fight's bench must show to be taken as his
+                          # (half is not enough: with two units a neighbour's slot fits one by chance)
+
+
+def read_slots_pass(rows: list[dict], load, reader) -> int:
+    """
+    `bench_slots` for every row with a unit reading (UnitReader.read_slots: the bench by slot, no
+    health bar needed). load(frame number) -> image or None. On another player's arena the bench can
+    sit sideways off: each run of away frames is lined up with his last own-board planning bench
+    (unit_reader.align_slots), and left out when it doesn't match it (a fight he only watches).
+    Returns the number of rows read.
+    """
+    from src.vision.unit_reader import align_slots
+    for r in rows:
+        r.pop("bench_slots", None)
+    todo = [r for r in rows if r.get("units_raw") is not None or r.get("bench_raw") is not None]
+    known, n, k = {}, 0, 0
+    while k < len(todo):
+        r = todo[k]
+        if not r.get("bench_away"):
+            if r.get("units_raw") is not None:
+                known = {int(u["at"][1:]): u["name"] for u in r["units_raw"]
+                         if u["at"][0] == "s" and u.get("name") and u["name"] != "_unknown"}
+            frame = load(r["frame"])
+            if frame is not None:
+                r["bench_slots"] = reader.read_slots(frame)
+                n += 1
+            k += 1
+            continue
+        end = k
+        while end < len(todo) and todo[end].get("bench_away"):
+            end += 1
+        run, k = todo[k:end], end
+        if not known:
+            continue
+        picks = [load(x["frame"]) for x in run[::max(1, len(run) // 3)][:3]]
+        dx, share = align_slots([f for f in picks if f is not None], known, reader.bench, reader.classifier)
+        if share < SLOT_AGREE:
+            continue
+        for x in run:
+            frame = load(x["frame"])
+            if frame is not None:
+                x["bench_slots"] = reader.read_slots(frame, dx)
+                n += 1
+    return n
+
+
 def process_game(states_path: str, vod_dir_path: str, light: bool, progress: bool = True,
                  bench_pass: bool = False, fit_only: bool = False, refit_bench: bool = False,
-                 only_missing: bool = False) -> str:
+                 only_missing: bool = False, slots_only: bool = False) -> str:
     """Read (or with light, refresh) the units of one game's state file; returns a summary line."""
     states, vod_dir = Path(states_path), Path(vod_dir_path)
     reader = _reader() if not fit_only else None
@@ -115,6 +162,13 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
             if fit_only:
                 return f"  {states.name}: bench fit {fit}"
             reader.bench = BenchSlots.fitted(fit)
+    def load(f):
+        return cv2.imread(str(vod_dir / states.stem / f"frame_{f:06d}.jpg"))
+
+    if slots_only:
+        n = read_slots_pass(rows, load, reader)
+        states.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+        return f"  {states.name}: bench read by slot on {n} frames"
     bar = tqdm(rows, desc=states.stem, unit="row", dynamic_ncols=True, smoothing=0, mininterval=1.0,
                disable=not progress)
     read = missing = 0
@@ -246,6 +300,8 @@ def main():
                         help="Measure each game's bench geometry again instead of reusing game_XX.bench.json")
     parser.add_argument("--missing", action="store_true",
                         help="Only read own-board planning frames that have no units_raw yet")
+    parser.add_argument("--slots-only", action="store_true",
+                        help="Only (re)read the bench by slot (bench_slots) on frames that have a unit reading")
     parser.add_argument("--jobs", type=int, default=1,
                         help="Games read in parallel, one worker process each (models load per worker)")
     args = parser.parse_args()
@@ -255,12 +311,12 @@ def main():
     if args.jobs <= 1:
         for g in games:
             print(process_game(g, vod_dir, args.light, bench_pass=args.bench_only, fit_only=args.fit_only,
-                               refit_bench=args.refit_bench, only_missing=args.missing))
+                               refit_bench=args.refit_bench, only_missing=args.missing, slots_only=args.slots_only))
         return
     # Whole games per worker: each file is read and written by one process only.
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
         futures = [pool.submit(process_game, g, vod_dir, args.light, False, args.bench_only, args.fit_only,
-                               args.refit_bench, args.missing) for g in games]
+                               args.refit_bench, args.missing, args.slots_only) for g in games]
         for f in futures:
             print(f.result(), flush=True)
 

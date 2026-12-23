@@ -25,8 +25,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import argparse
 import json
+import queue
 import random
 import re
+import threading
 from collections import Counter, defaultdict
 
 import cv2
@@ -37,13 +39,22 @@ import torch.nn as nn
 from src.utils import paths
 from src.vision.unit_classifier import WEIGHTS, build_model, to_tensor
 
+TEST = "test"
+
+
+def held_out(name: str, holdout: str, games: list[str] | None) -> bool:
+    """Whether a crop file belongs to the test games: VOD/game_XX in games, or (without games) every VOD's holdout game."""
+    vod, game = re.match(r"(.+?)__(game_\d+)__", name).groups()
+    return f"{vod}/{game}" in games if games else game == holdout
+
+
 CROP_DIR = paths.CROP_DIR          # index.json, labels.json (repo)
 IMAGES = paths.CROP_IMAGES         # crop images (local disk, src/utils/paths.py)
 AUTO = paths.LOCAL / "unit_crops" / "auto_bench"
 
 
-def load_examples() -> list[tuple[np.ndarray, str, str]]:
-    """(crop, label, game) for every labelled crop still on disk."""
+def load_examples(test=lambda name: False) -> list[tuple[np.ndarray, str, str]]:
+    """(crop, label, "test" or its game) for every labelled crop still on disk; test(name): kept out of training."""
     labels = json.loads((CROP_DIR / "labels.json").read_text(encoding="utf-8"))
     out = []
     for name, label in sorted(labels.items()):
@@ -52,19 +63,19 @@ def load_examples() -> list[tuple[np.ndarray, str, str]]:
         img = cv2.imread(str(IMAGES / name))
         m = re.search(r"__(game_\d+)__", name)
         if img is not None and m:
-            out.append((img, label, m.group(1)))
+            out.append((img, label, TEST if test(name) else m.group(1)))
     return out
 
 
-def load_auto() -> list[tuple[np.ndarray, str, str, str]]:
-    """(crop, label, game, "home"/"away") for every automatic bench crop."""
-    labels = json.loads((AUTO / "labels.json").read_text(encoding="utf-8"))
+def load_auto(folder: Path = AUTO, test=lambda name: False) -> list[tuple[np.ndarray, str, str, str]]:
+    """(crop, label, "test" or its game, "home"/"away") for every automatic bench crop."""
+    labels = json.loads((folder / "labels.json").read_text(encoding="utf-8"))
     out = []
     for name, label in sorted(labels.items()):
-        img = cv2.imread(str(AUTO / "images" / name))
+        img = cv2.imread(str(folder / "images" / name))
         m = re.search(r"__(game_\d+)__", name)
         if img is not None and m:
-            out.append((img, label, m.group(1), "away" if "__away" in name else "home"))
+            out.append((img, label, TEST if test(name) else m.group(1), "away" if "__away" in name else "home"))
     return out
 
 
@@ -82,6 +93,40 @@ def augment(img: np.ndarray, rng: random.Random) -> np.ndarray:
     return np.ascontiguousarray(out)
 
 
+def prefetch(items, ahead: int = 8):
+    """The same items in the same order, prepared in a background thread up to `ahead` in advance
+    (the GPU waited more than half the time for the CPU to augment the next batch, 2026-12-23)."""
+    q, done = queue.Queue(ahead), object()
+
+    def fill():
+        try:
+            for x in items:
+                q.put((x, None))
+            q.put((done, None))
+        except BaseException as e:      # raised again where the batches are used
+            q.put((done, e))
+
+    threading.Thread(target=fill, daemon=True).start()
+    while True:
+        x, error = q.get()
+        if error is not None:
+            raise error
+        if x is done:
+            return
+        yield x
+
+
+def batches(examples, index: dict, epochs: int, rng: random.Random, size: int = 32):
+    """(epoch, crops, labels) of every training step, augmented; all randomness from rng, in order."""
+    for epoch in range(epochs):
+        order = list(range(len(examples)))
+        rng.shuffle(order)
+        for start in range(0, len(order), size):
+            batch = [examples[i] for i in order[start:start + size]]
+            yield (epoch, torch.stack([to_tensor(augment(img, rng)) for img, _, _ in batch]),
+                   torch.tensor([index[label] for _, label, _ in batch]))
+
+
 def train(examples, classes, epochs: int, device: str, seed: int = 0) -> nn.Module:
     torch.manual_seed(seed)
     rng = random.Random(seed)
@@ -95,23 +140,21 @@ def train(examples, classes, epochs: int, device: str, seed: int = 0) -> nn.Modu
     opt = torch.optim.AdamW(model.parameters(), lr=3e-4, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=1e-3, total_steps=epochs * ((len(examples) + 31) // 32))
 
-    for epoch in range(epochs):
-        model.train()
-        order = list(range(len(examples)))
-        rng.shuffle(order)
-        total = 0.0
-        for start in range(0, len(order), 32):
-            batch = [examples[i] for i in order[start:start + 32]]
-            x = torch.stack([to_tensor(augment(img, rng)) for img, _, _ in batch]).to(device)
-            y = torch.tensor([index[label] for _, label, _ in batch], device=device)
-            loss = loss_fn(model(x), y)
-            opt.zero_grad()
-            loss.backward()
-            opt.step()
-            sched.step()
-            total += loss.item() * len(batch)
-        if (epoch + 1) % 10 == 0 or epoch == epochs - 1:
-            print(f"    epoch {epoch + 1}/{epochs}  loss {total / len(examples):.3f}")
+    model.train()
+    total, seen = 0.0, 0
+    for epoch, x, y in prefetch(batches(examples, index, epochs, rng)):
+        x, y = x.to(device), y.to(device)
+        loss = loss_fn(model(x), y)
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+        sched.step()
+        total += loss.item() * len(y)
+        seen += len(y)
+        if seen == len(examples):
+            if (epoch + 1) % 5 == 0 or epoch == epochs - 1:
+                print(f"    epoch {epoch + 1}/{epochs}  loss {total / seen:.3f}", flush=True)
+            total, seen = 0.0, 0
     return model.eval()
 
 
@@ -139,25 +182,35 @@ def main():
     parser.add_argument("--no-final", action="store_true", help="Only run the held-out check, don't save a model")
     parser.add_argument("--auto-bench", action="store_true", help="Also train on the automatic bar-less bench crops")
     parser.add_argument("--compare", action="store_true", help="Accuracy check with and without --auto-bench")
+    parser.add_argument("--auto-dir", type=Path, default=AUTO, help="Folder of the automatic bench crops")
+    parser.add_argument("--holdout-games", nargs="*", metavar="VOD/game_XX",
+                        help="Keep these games out of training instead of every VOD's --holdout game")
+    parser.add_argument("--save-check", type=Path, help="Save the model of the accuracy check (never saw the test games)")
     args = parser.parse_args()
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    examples = load_examples()
-    auto = load_auto() if (args.auto_bench or args.compare) else []
+    def test(name):
+        return held_out(name, args.holdout, args.holdout_games)
+
+    examples = load_examples(test)
+    auto = load_auto(args.auto_dir, test) if (args.auto_bench or args.compare) else []
     classes = sorted({label for _, label, _ in examples} | {a[1] for a in auto})
     print(f"{len(examples)} labelled crops, {len(auto)} automatic bench crops, {len(classes)} classes, device {device}")
 
-    train_set = [e for e in examples if e[2] != args.holdout]
-    test_set = [e for e in examples if e[2] == args.holdout]
-    auto_train = [a[:3] for a in auto if a[2] != args.holdout]
-    auto_test = {k: [a[:3] for a in auto if a[2] == args.holdout and a[3] == k] for k in ("home", "away")}
+    train_set = [e for e in examples if e[2] != TEST]
+    test_set = [e for e in examples if e[2] == TEST]
+    auto_train = [a[:3] for a in auto if a[2] != TEST]
+    auto_test = {k: [a[:3] for a in auto if a[2] == TEST and a[3] == k] for k in ("home", "away")}
     if test_set and train_set:
         runs = [False, True] if args.compare else [args.auto_bench]
         for with_auto in runs:
             data = train_set + (auto_train if with_auto else [])
             print(f"\n1. Accuracy check{' WITH' if with_auto else ''}{' automatic bench crops' if with_auto else ''}: "
-                  f"train on {len(data)}, test on {len(test_set)} crops from {args.holdout}")
+                  f"train on {len(data)}, test on {len(test_set)} crops from {args.holdout_games or args.holdout}")
             model = train(data, classes, args.epochs, device)
+            if args.save_check:
+                torch.save({"classes": classes, "state_dict": model.state_dict(), "trained_on": len(data),
+                            "auto_bench": with_auto}, args.save_check)
             acc, top3, per_class = evaluate(model, test_set, classes, device)
             train_counts = Counter(label for _, label, _ in data)
             print(f"\n   Hamza's labels: right first guess {acc:.1%}   right answer in top 3 {top3:.1%}")

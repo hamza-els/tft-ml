@@ -16,6 +16,12 @@ import numpy as np
 from src.utils.config import vision_cfg
 from src.vision.board import BAR_WIDTH, anchored
 
+# Objects that sit on the bench without being units (Hamza, 2026-11-25): classes of the model,
+# labelled so bar-less bench crops can tell them from champions and from empty slots. They
+# have no health bar, so a crop found by its bar is never one (UnitReader leaves them out).
+BENCH_OBJECTS = ("Component Anvil", "Completed Item Anvil", "Artifact Anvil", "Support Anvil",
+                 "Radiant Anvil", "The Golden Egg", "Bench object (other)")
+
 
 class BenchSlots:
     def __init__(self, cfg: dict | None = None, offset: float = 0.0, pitch_adjust: float = 0.0,

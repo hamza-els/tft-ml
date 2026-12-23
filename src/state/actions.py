@@ -253,6 +253,7 @@ def _rerolled(a: list | None, b: list | None) -> bool | None:
     return changed >= 2 or (changed == 1 and sum(1 for x, y in zip(a, b) if y and x != y) >= 3)
 
 
+FIGHT_BENCH = True             # use the bench read by slot during fights (fight_snaps)
 HIDDEN_S = 4                   # a unit out of view at most this long and back at its spot never left
 
 
@@ -291,6 +292,36 @@ def fill_hidden(snaps: list, rows: list[dict], shops: list) -> int:
     return count
 
 
+def fight_snaps(snaps: list, rows: list[dict], skip: set) -> list:
+    """
+    Unit sets on fight frames whose bench was read by slot (`bench_read`, Hamza 2026-12-22): the board
+    of the last planning frame and the bench as read. The planning frames either side of the fight
+    decide WHAT changed, the fight only WHEN: a champion whose copies are the same on both, or that
+    starred up (no bar, no star to see until planning), keeps its last planning copies throughout, and
+    one on neither is a misread. Returns snaps with those frames filled in.
+    """
+    out = list(snaps)
+    plan = [i for i, s in enumerate(snaps) if s is not None]
+    for p, q in zip(plan, plan[1:]):
+        inside = [i for i in range(p + 1, q) if rows[i].get("bench_read") and not rows[i].get("planning")
+                  and not sell_panel(rows[i])]
+        if not inside:
+            continue
+        copies, top = [Counter(), Counter()], [Counter(), Counter()]
+        for t, i in enumerate((p, q)):
+            for name, star, _ in snaps[i]:
+                copies[t][name] += WEIGHT.get(star, 1)
+                top[t][name] = max(top[t][name], star)
+        follow = {n for n in copies[0] | copies[1]
+                  if copies[0][n] != copies[1][n] and (not copies[0][n] or top[1][n] <= top[0][n])
+                  and (copies[0][n] or top[1][n] == 1)}
+        kept = [u for u in snaps[p] if u[0] not in follow or u[2][0] == "h"]
+        for i in inside:
+            seen = [u for u in _snapshot(dict(rows[i], board=[]), skip) if u[0] in follow]
+            out[i] = tuple(sorted(kept + seen))
+    return out
+
+
 def free_counts(rows: list[dict]) -> list[int | None]:
     """
     Free rerolls left per row, as the reroll button shows them (src/vision/reroll_button.py; 0 = the
@@ -325,7 +356,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
     """
     skip = NOT_UNITS | set(game.extra_units)
     try:
-        from src.vision.unit_classifier import BENCH_OBJECTS
+        from src.vision.bench import BENCH_OBJECTS
         skip |= set(BENCH_OBJECTS)
     except Exception:
         pass
@@ -339,6 +370,9 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
              for r in rows]
     shops = [_shop(r) for r in rows]
     stats["hidden_put_back"] = fill_hidden(snaps, rows, shops)
+    plan_snaps = snaps
+    if FIGHT_BENCH:
+        snaps = fight_snaps(snaps, rows, skip)
     ok = [i for i in range(n) if snaps[i] is not None]
     nxt = {i: j for i, j in zip(ok, ok[1:])}
 
@@ -411,6 +445,11 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
         for e in ev:
             e["state_frame"], e["frame"] = rows[a[1]]["frame"], rows[b[0]]["frame"]
             e["_row"], e["_srow"] = b[0], a[1]
+            # first seen at a planning frame after a fight: it can have happened any time since the
+            # planning frame before it (the fight's bench may not have shown it)
+            if plan_snaps[b[0]] is not None and plan_snaps[a[1]] is None:
+                e["_srow"] = max(i for i in range(a[1]) if plan_snaps[i] is not None)
+                e["state_frame"], e["_wide"] = rows[e["_srow"]]["frame"], True
         changes.append(ev)
     unit_events = [e for ev in changes for e in ev]
 
@@ -435,10 +474,12 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
                              if _stands(rows[q], e["name"], e["from"])), None)
                 if last is not None:
                     e["_srow"], e["state_frame"] = last, rows[last]["frame"]
-            if e["kind"] == "sell" and any(not rows[i].get("planning") or not rows[i].get("home_board")
+            if e["kind"] == "sell" and any((snaps[i] is None or e.get("_wide"))
+                                           and (not rows[i].get("planning") or not rows[i].get("home_board"))
+                                           and not (rows[i].get("bench_read") and sell_panel(rows[i]))
                                            for i in range(e["_srow"] + 1, e["_row"])):
                 e["_late"] = True
-            if e["kind"] != "buy" or all(snaps[i] is not None for i in range(e["_srow"] + 1, e["_row"])):
+            if e["kind"] != "buy" or all(plan_snaps[i] is not None for i in range(e["_srow"] + 1, e["_row"])):
                 continue
             p = next((p for p in shop_buys if id(p) not in linked and p["name"] == e["name"]
                       and e["_srow"] < p["row"] <= e["_row"]), None)
@@ -717,6 +758,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
     unseen = [e for e in every if e["kind"] == "buy" and e.get("unit_unseen")]
     income = [e for e in every if e["kind"] == "income"]
     drop = set()
+
     for e in unit_events:
         if e.get("confirmed") or "_srow" not in e:
             continue
@@ -730,7 +772,9 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
                 stats["linked_buy"] += 1
         elif e["kind"] in ("sell", "vanished"):
             value = sell_value(game.cost(e["name"]), e.get("star", 1))
-            g = next((g for g in income if g["gold"] == value and e["_srow"] < g["_row"] <= e["_row"]), None)
+            g = next((g for g in income if g["gold"] == value and e["_srow"] < g["_row"] <= e["_row"]
+                      # a unit on the board can't be sold while it fights
+                      and (e["from"][0] != "h" or rows[g["_row"]].get("planning"))), None)
             if g is not None:
                 income.remove(g)
                 g.update(kind="sell", name=e["name"], star=e.get("star", 1), value=value, unit_frame=e["frame"],

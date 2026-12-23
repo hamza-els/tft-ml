@@ -426,3 +426,114 @@ def test_away_bench_used_only_where_it_is_his():
     assert stats["away_bench_rejected"] == 1 and stats["away_bench_frames"] == 3
     assert all("Zed" not in [u["name"] for u in o["bench"]] for o in out)
     assert sorted(u["name"] for u in out[2]["bench"]) == ["Jinx", "Lux", "Vi"]
+
+
+def _fight(rows, span, slots):
+    """rows[span] become fight frames without bars; slots: {slot: (name, p)}, every other slot a sure empty."""
+    for i in span:
+        rows[i].pop("units_raw", None)
+        rows[i]["bench_raw"] = []
+        rows[i]["bench_slots"] = [list(slots.get(s, ("_none", 0.99))) for s in range(9)]
+
+
+def _names(o):
+    return sorted(u["name"] for u in o["bench"])
+
+
+def test_unit_gone_from_its_slot_mid_fight_leaves_then_and_not_at_the_next_planning():
+    before, after = [_unit("s0", "Vi"), _unit("s1", "Lux")], [_unit("s0", "Vi")]
+    rows = _rows([before] * 2 + [None] * 8 + [after] * 2)
+    _fight(rows, range(2, 5), {0: ("Vi", 0.95), 1: ("Lux", 0.95)})
+    _fight(rows, range(5, 10), {0: ("Vi", 0.95)})
+    out, _ = clean_units(rows, [5] * 12)
+    assert [_names(o) for o in out] == [["Lux", "Vi"]] * 5 + [["Vi"]] * 7
+
+
+def test_unsure_slot_mid_fight_is_no_evidence():
+    plan = [_unit("s0", "Vi"), _unit("s1", "Lux")]
+    rows = _rows([plan] * 2 + [None] * 6 + [plan] * 2)
+    _fight(rows, range(2, 8), {0: ("Vi", 0.95), 1: ("_none", 0.3)})
+    out, _ = clean_units(rows, [5] * 10)
+    assert all(_names(o) == ["Lux", "Vi"] for o in out)
+
+
+def test_unit_bought_mid_fight_is_seen_without_its_bar_and_keeps_the_star_read_later():
+    rows = _rows([[_unit("s0", "Vi")]] * 2 + [None] * 6 + [[_unit("s0", "Vi"), _unit("s2", "Lux", star=2)]] * 2)
+    _fight(rows, range(2, 5), {0: ("Vi", 0.95)})
+    _fight(rows, range(5, 8), {0: ("Vi", 0.95), 2: ("Lux", 0.95)})
+    out, _ = clean_units(rows, [5] * 10)
+    assert [_names(o) for o in out] == [["Vi"]] * 5 + [["Lux", "Vi"]] * 5
+    assert [u["star"] for u in out[6]["bench"] if u["name"] == "Lux"] == [2]
+
+
+def test_anvil_is_no_unit_and_is_listed_apart():
+    plan = [_unit("s0", "Vi")]
+    rows = _rows([plan] * 2 + [None] * 4 + [plan] * 2)
+    _fight(rows, range(2, 6), {0: ("Vi", 0.95), 3: ("Component Anvil", 0.97)})
+    for r in rows[:2] + rows[6:]:
+        r["bench_slots"] = [["Component Anvil", 0.97] if s == 3 else ["_none", 0.99] for s in range(9)]
+    out, _ = clean_units(rows, [5] * 8)
+    assert all(_names(o) == ["Vi"] for o in out)
+    assert all(o["bench_objects"] == [{"name": "Component Anvil", "slot": 3}] for o in out)
+
+
+def test_planning_bench_still_goes_by_the_bars():
+    # a planning slot without a bar stays empty whatever the slot reading says
+    rows = _rows([[_unit("s0", "Vi")]] * 4)
+    for r in rows:
+        r["bench_slots"] = [["Vi", 0.95], ["Lux", 0.95]] + [["_none", 0.99]] * 7
+    out, _ = clean_units(rows, [5] * 4)
+    assert all(_names(o) == ["Vi"] for o in out)
+
+
+def test_empty_slot_counts_from_a_lower_confidence_than_a_unit():
+    # the model says "empty" with ~0.8 at most, champions with 0.9+
+    before, after = [_unit("s0", "Vi"), _unit("s1", "Lux")], [_unit("s0", "Vi")]
+    rows = _rows([before] * 2 + [None] * 6 + [after] * 2)
+    _fight(rows, range(2, 8), {0: ("Vi", 0.95), 1: ("_none", 0.75), 4: ("Zyra", 0.75)})
+    out, _ = clean_units(rows, [5] * 10)
+    assert [_names(o) for o in out[2:]] == [["Vi"]] * 8
+
+
+def test_bench_travelling_to_an_away_fight_is_not_empty():
+    # his units teleport to the other arena first: his own board stands empty for 2-3 s, then the
+    # camera follows, there too before the units land (kLX5YxRApcc/game_02 12322-12325)
+    plan = [_unit("s0", "Vi"), _unit("s1", "Lux")]
+    rows = _rows([plan] * 2 + [None] * 9 + [plan] * 2)
+    _fight(rows, range(2, 7), {})
+    _fight(rows, range(7, 11), {0: ("Vi", 0.95), 1: ("Lux", 0.95)})
+    for r in rows[5:11]:
+        r["bench_away"] = True
+    out, _ = clean_units(rows, [5] * 13)
+    assert all(_names(o) == ["Lux", "Vi"] for o in out)
+    assert [o["bench_read"] for o in out[2:11]] == [False] * 5 + [True] * 4
+
+
+def test_unit_sold_during_an_away_fight_is_still_seen():
+    before, after = [_unit("s0", "Vi"), _unit("s1", "Lux")], [_unit("s0", "Vi")]
+    rows = _rows([before] * 2 + [None] * 8 + [after] * 2)
+    _fight(rows, range(2, 6), {0: ("Vi", 0.95), 1: ("Lux", 0.95)})
+    _fight(rows, range(6, 10), {0: ("Vi", 0.95)})
+    for r in rows[2:10]:
+        r["bench_away"] = True
+    out, _ = clean_units(rows, [5] * 12)
+    assert [_names(o) for o in out] == [["Lux", "Vi"]] * 6 + [["Vi"]] * 6
+
+
+def test_last_bench_unit_sold_in_a_fight_at_home_is_seen():
+    rows = _rows([[_unit("s1", "Lux")]] * 2 + [None] * 6 + [[]] * 2)
+    _fight(rows, range(2, 5), {1: ("Lux", 0.95)})
+    _fight(rows, range(5, 8), {})
+    out, _ = clean_units(rows, [5] * 10)
+    assert [_names(o) for o in out] == [["Lux"]] * 5 + [[]] * 5
+
+
+def test_half_sure_empty_slot_counts_as_empty():
+    # eUOJYk4MKaY/game_00 2912: Sett sold, the slot then reads "_none" at ~0.45 for 80 s
+    from src.state.units import slot_evidence
+    slots = [["_none", 0.45], ["_none", 0.35], ["Sett", 0.6]] + [None] * 6
+    units, empty, _ = slot_evidence({"bench_slots": slots})
+    assert empty == {"s0"} and units == []
+    # on an away board the slots sit slightly off: kLX5YxRApcc/game_02 13781-13794 Hecarim, plainly there, read so
+    assert slot_evidence({"bench_slots": slots, "bench_away": True})[1] == set()
+    assert slot_evidence({"bench_slots": [["_none", 0.75]] + slots[1:], "bench_away": True})[1] == {"s0"}

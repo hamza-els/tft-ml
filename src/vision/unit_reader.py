@@ -67,6 +67,21 @@ class UnitReader:
                 if covered_share(boxes, self.bench.window(i)) >= share]
         return out
 
+    def read_slots(self, frame: np.ndarray, dx: int = 0) -> list[list | None]:
+        """
+        Every bench slot by its place alone, health bar or not (Hamza, 2026-12-22: the game hides
+        most bench bars mid-fight): [name, p] per slot, name a champion, a bench object (anvils),
+        "_none" (empty) or "_unknown"; None under a tooltip or panel. dx: align_slots().
+        """
+        boxes, share = tooltip_boxes(frame), TOOLTIP_CFG["covered_share"]
+        crops = slot_crops(frame, self.bench, dx)
+        windows = [self.bench.window(i) for i in range(self.bench.slots)]
+        hidden = [panel_in_crop(c) or bool(boxes) and covered_share(boxes, (x + dx, y, w, h)) >= share
+                  for c, (x, y, w, h) in zip(crops, windows)]
+        probs = self.classifier.probabilities(crops)
+        return [None if hid else [self.classifier.classes[int(np.argmax(p))], round(float(np.max(p)), 3)]
+                for hid, p in zip(hidden, probs)]
+
     def read(self, frame: np.ndarray, bench_only: bool = False) -> list[dict]:
         """
         Units seen on the board and bench. A position under a tooltip is
@@ -145,6 +160,38 @@ class UnitReader:
                 **({"loose": True} if id(bar) in loose_ids else {}),
             })
         return units
+
+
+def slot_crops(frame: np.ndarray, bench: BenchSlots, dx: int = 0) -> list[np.ndarray]:
+    """The nine bench slots' bar-less windows, moved dx px sideways (another player's arena)."""
+    out = []
+    for s in range(bench.slots):
+        x, y, w, h = bench.window(s)
+        out.append(frame[max(0, y):y + h, max(0, x + dx):x + dx + w])
+    return out
+
+
+AWAY_SHIFTS = range(-100, 101, 10)      # px a visitor's bench can sit off on other arenas (seen: ~75)
+
+
+def align_slots(frames: list[np.ndarray], known: dict[int, str], bench: BenchSlots, classifier,
+                shifts=AWAY_SHIFTS) -> tuple[int, float]:
+    """
+    (shift, share of the known bench units read right at it) over up to 3 frames of one fight.
+    known: slot -> champion, his bench before the fight. Of equally good shifts the middle one. A low share
+    also means the bench shown is not his (a fight he only watches).
+    """
+    frames, shares = frames[:3], {}
+    if not known or not frames:
+        return 0, 0.0
+    for dx in sorted(shifts):
+        crops = [c for f in frames for c in slot_crops(f, bench, dx)]
+        names = [classifier.classes[int(np.argmax(p))] for p in classifier.probabilities(crops)]
+        hit = sum(names[k * bench.slots + s] == n for k in range(len(frames)) for s, n in known.items())
+        shares[dx] = hit / (len(known) * len(frames))
+    top = max(shares.values())
+    good = [dx for dx, v in shares.items() if v == top]
+    return (good[len(good) // 2], top) if top else (0, 0.0)
 
 
 def occupied(frame: np.ndarray, board: BoardHexes, bench: BenchSlots) -> list[tuple[str, tuple, Bar]]:

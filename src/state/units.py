@@ -93,9 +93,11 @@ Frames that were not read (combat, away fights, scouting) carry the last
 planning board forward: the units only move during combat and come back.
 """
 
+from bisect import bisect_left
 from collections import Counter, defaultdict
 
 from src.state.items import track_items
+from src.vision.bench import BENCH_OBJECTS
 
 MAX_STABLE_SECONDS = 10.0
 MAX_BLIP_FRAMES = 2
@@ -388,6 +390,70 @@ def _units_of(row: dict) -> list[dict]:
     return row["units_raw"] if row.get("units_raw") is not None else row["bench_raw"]
 
 
+SLOT_SURE = 0.8           # a champion or anvil read by its bench slot alone counts from this confidence on
+SLOT_EMPTY = 0.4          # ...and an empty slot from this one (the model says "empty" with ~0.8 at most, a just
+SLOT_EMPTY_AWAY = 0.7     # emptied slot often ~0.45); higher on away boards, where the slots sit slightly off.
+                          # 6 unseen games' fights, "empty" at 0.4-0.7: at home said on 6 of 3,651 readings of
+                          # slots with a unit and 441 of 9,129 empty ones; away 21 of 1,836 and 186 of 4,233
+
+
+TRAVEL_S = 6              # own-board fight frames this close to an away-fight frame: the bench is on its way
+
+
+def drop_travelling(rows: list[dict]) -> list[dict]:
+    """
+    Rows without the slot readings (bench_slots) that show an empty place, not an empty bench: when he
+    is the visitor his army and bench teleport to the other arena, so his own board stands empty for
+    2-3 s before the camera follows, and the bench there until they land (4U1ElMhf6m8/game_04 18563: six
+    units "sold" and back 2 s later). Left out: own-board fight frames within TRAVEL_S of an away-fight
+    frame, and away frames on which no slot shows a unit.
+    """
+    away = [r["frame"] for r in rows if r.get("bench_away")]
+    out = []
+    for r in rows:
+        slots = r.get("bench_slots")
+        if slots is not None and r.get("units_raw") is None:
+            if r.get("bench_away"):
+                gone = not any(s and s[0] != "_none" and s[0] not in BENCH_OBJECTS for s in slots)
+            else:
+                k = bisect_left(away, r["frame"])
+                gone = any(abs(f - r["frame"]) <= TRAVEL_S * FPS for f in away[max(0, k - 1):k + 1])
+            if gone:
+                r = {k: v for k, v in r.items() if k != "bench_slots"}
+        out.append(r)
+    return out
+
+
+def slot_evidence(row: dict) -> tuple[list[dict], set[str], dict[int, str]]:
+    """
+    What a frame's bar-less bench reading (bench_slots, UnitReader.read_slots) says for sure:
+    (units standing there, on fight frames only; positions empty for sure; slot -> anvil or other
+    bench object). In planning the health bars decide about units, as before.
+    """
+    units, empty, objects = [], set(), {}
+    empty_from = SLOT_EMPTY_AWAY if row.get("bench_away") else SLOT_EMPTY
+    for s, got in enumerate(row.get("bench_slots") or []):
+        if got is None or got[1] < (empty_from if got[0] == "_none" else SLOT_SURE):
+            continue
+        if got[0] in BENCH_OBJECTS:
+            objects[s] = got[0]
+        if got[0] in BENCH_OBJECTS or got[0] == "_none":
+            empty.add(f"s{s}")
+        elif got[0] != "_unknown" and row.get("units_raw") is None:
+            units.append({"at": f"s{s}", "name": got[0], "p": got[1], "star": None, "items": None})
+    return units, empty, objects
+
+
+def _bench_objects(seen: list[dict[int, str]], weights: list[float]) -> list[dict[int, str]]:
+    """Anvils per read frame, flickers smoothed out per slot (smooth)."""
+    out = [{} for _ in seen]
+    for s in {s for o in seen for s in o}:
+        for o, name in zip(out, smooth([x.get(s) for x in seen], weights)):
+            if name is not None:
+                o[s] = name
+    return out
+
+
 AWAY_AGREE = 0.5          # an away fight's bench: share of its units that must match his own bench
 
 
@@ -673,8 +739,13 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
     # the board there is hidden (no evidence), filled from the nearest planning reading.
     # Away fights' benches only where they match his own (away_bench_rejected).
     rejected = away_bench_rejected(rows)
-    rows = [{k: v for k, v in r.items() if k not in ("bench_raw", "bench_away")} if i in rejected else r
+    rows = [{k: v for k, v in r.items() if k not in ("bench_raw", "bench_away", "bench_slots")} if i in rejected else r
             for i, r in enumerate(rows)]
+    # Fight frames: the slots without a health bar, read by their place (a bar's own reading wins)
+    rows = drop_travelling(rows)
+    evidence = [slot_evidence(r) for r in rows]
+    rows = [dict(r, bench_raw=r["bench_raw"] + [u for u in more if u["at"] not in {x["at"] for x in r["bench_raw"]}])
+            if more and r.get("bench_raw") is not None else r for r, (more, _, _) in zip(rows, evidence)]
     read = [i for i, r in enumerate(rows) if r.get("units_raw") is not None or r.get("bench_raw") is not None]
     bench_only = [rows[i].get("units_raw") is None for i in read]
     stats = {"frames_read": len(read), "bench_only_frames": sum(bench_only),
@@ -689,7 +760,7 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
              "items_kept": 0, "item_equip": 0, "item_combine": 0, "item_removed": 0, "item_reforged": 0,
              "item_sold": 0, "item_lost": 0, "bought_renamed": 0, "bought_filled": 0}
     rounds = rounds or [None] * len(rows)
-    out = [{"board": [], "bench": [], "read": False} for _ in rows]
+    out = [{"board": [], "bench": [], "read": False, "bench_objects": [], "bench_read": False} for _ in rows]
     if not read:
         return out, stats
 
@@ -713,8 +784,9 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
         # Under a tooltip: no evidence either way. Left out of the smoothing
         # and given the value of the nearest reading before (else after).
         # Bench-only frames (combat): the board is hidden, and so is an empty bench slot: the game
-        # often hides bench health bars mid-fight, so no bar there is no evidence of no unit.
-        hidden = [bool(u and u.get("covered")) or (bench_only[k] and (at[0] == "h" or u is None))
+        # often hides bench health bars mid-fight, so no bar there is no evidence of no unit,
+        # unless the slot itself was read as empty (slot_evidence).
+        hidden = [bool(u and u.get("covered")) or (bench_only[k] and (at[0] == "h" or (u is None and at not in evidence[read[k]][1])))
                   for k, u in enumerate(seen)]
         known = [k for k in range(len(seen)) if not hidden[k]]
         names = [seen[k]["name"] if seen[k] else EMPTY for k in known]
@@ -738,7 +810,7 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
         conf = [w[k] * (seen[k]["p"] if seen[k] and "p" in seen[k] else EMPTY_WEIGHT) for k in range(len(seen))]
         groups = _stretches(names2)
         stars = [u["star"] if u and u["name"] == n else None for u, n in zip(seen, names2)]
-        items = [tuple(u["items"]) if u and u["name"] == n else None for u, n in zip(seen, names2)]
+        items = [tuple(u["items"]) if u and u["name"] == n and u["items"] is not None else None for u, n in zip(seen, names2)]
         stars = _fill_within(_smooth_within(stars, conf, groups), groups)
         items = _fill_within(_smooth_within(items, conf, groups), groups)
         ps: dict[int, list[float]] = defaultdict(list)
@@ -895,11 +967,17 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
     if ITEM_TRACKS:
         track_items(out, rows, read, game, stats)
 
+    objects = _bench_objects([evidence[i][2] for i in read], w)
+    for k, i in enumerate(read):
+        out[i]["bench_objects"] = [{"name": n, "slot": s} for s, n in sorted(objects[k].items())]
+        out[i]["bench_read"] = rows[i].get("bench_slots") is not None
+
     # Carry the last planning board through combat and away frames.
     last = None
     for i in range(len(rows)):
         if out[i]["read"]:
             last = out[i]
         elif last is not None:
-            out[i] = {"board": last["board"], "bench": last["bench"], "read": False}
+            out[i] = {"board": last["board"], "bench": last["bench"], "read": False,
+                      "bench_objects": last["bench_objects"], "bench_read": False}
     return out, stats
