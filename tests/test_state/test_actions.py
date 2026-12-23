@@ -566,7 +566,7 @@ def test_no_paid_reroll_while_free_ones_are_left():
     rows = [_free(_row(10, 20, SHOP_A), 3), _free(_row(11, 20, SHOP_A), 3),
             _free(_row(12, 18, SHOP_B), 2), _free(_row(13, 18, SHOP_B), 2)]
     actions, _ = derive_actions(rows, GAME)
-    assert _rolls(actions) == [(12, True, False)]
+    assert _rolls(actions) == [(12, True, True)]          # free: the new shop and the count say so
 
 
 def test_one_frame_misread_of_the_free_count_is_ignored():
@@ -1045,3 +1045,82 @@ def test_panel_sale_takes_the_unit_that_just_left_among_equals():
             _row(60, 31, SHOP_A, bench=keep), _row(61, 31, SHOP_A, bench=keep)]
     actions, _ = derive_actions(rows, GAME)
     assert ("sell", "Diana", 15) in [(a["kind"], a.get("name"), a["frame"]) for a in actions]
+
+
+# --- the shop slots' kinds and printed prices (2026-12-23) ---------------------------------------
+
+def _seen(row, kinds, prices=(None,) * 5):
+    row["shop_kinds"] = [{"c": "champion", "w": "special", "e": "empty", ".": None}[x] for x in kinds]
+    row["shop_prices"] = list(prices)
+    return row
+
+
+def test_wisp_bought_costs_what_its_card_says():
+    # the card's price goes first, the gold falls a moment later, then the slot refills; 1 gold came in at
+    # the same moment (as in 4U1ElMhf6m8/game_03 15608), so by the gold alone the card cost 2
+    shop, after, p = SHOP_A[:4] + [None], SHOP_A[:4] + ["Varus"], (1, 1, 1, 1, 3)
+    rows = [_seen(_row(10, 9, shop), "ccccw", p), _seen(_row(11, 9, shop), "ccccw", p),
+            _seen(_row(12, 9, shop), "ccccw"), _seen(_row(13, 7, shop), "ccccw"),
+            _seen(_row(14, 7, after), "ccccc"), _seen(_row(15, 7, after), "ccccc")]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["cost"], a["slot"]) for a in actions if a["kind"] == "buy_special"] == [(3, 4)]
+    assert sum(a["gold"] for a in actions if a["kind"] == "income") == 1
+
+
+def test_wisp_bought_whose_slot_stays_empty():
+    shop, p = SHOP_A[:4] + [None], (1, 1, 1, 1, 4)
+    rows = [_seen(_row(10, 9, shop), "ccccw", p), _seen(_row(11, 9, shop), "ccccw", p),
+            _seen(_row(12, 5, shop), "cccce"), _seen(_row(13, 5, shop), "cccce")]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a["cost"], a["frame"], a["check"]) for a in actions] == [("buy_special", 4, 12, "confirmed")]
+
+
+def test_covered_wisp_and_a_new_shop_are_no_wisp_bought():
+    shop, p = SHOP_A[:4] + [None], (1, 1, 1, 1, 2)
+    rows = [_seen(_row(10, 9, shop), "ccccw", p), _seen(_row(11, 9, shop), "ccccw", p),
+            _seen(_row(12, 9, shop), "cccc."), _seen(_row(13, 9, shop), "ccccw", p),
+            _seen(_row(14, 7, SHOP_B), "ccccc"), _seen(_row(15, 7, SHOP_B), "ccccc")]
+    actions, _ = derive_actions(rows, GAME)
+    assert [a["kind"] for a in actions] == ["reroll"]
+
+
+def test_wisp_that_leaves_when_the_fight_starts_was_not_bought():
+    # knB6dE8Rbgg/game_02 11720: unsold, a Wisp fades as the fight begins and a champion takes the slot
+    shop, after, p = SHOP_A[:4] + [None], SHOP_A[:4] + ["Varus"], (1, 1, 1, 1, 3)
+    rows = [_seen(_row(10, 9, shop), "ccccw", p), _seen(_row(11, 9, shop), "ccccw", p),
+            _seen(_row(12, 9, shop, planning=False), "ccccw"), _seen(_row(13, 9, after, planning=False), "ccccc"),
+            _seen(_row(14, 9, after, planning=False), "ccccc")]
+    assert derive_actions(rows, GAME)[0] == []
+    # bought in the fight: the gold falls
+    for r in rows[3:]:
+        r["gold"] = 6
+    assert [(a["kind"], a["cost"]) for a in derive_actions(rows, GAME)[0]] == [("buy_special", 3)]
+
+
+def test_sale_among_unsettled_frames_is_dated_by_the_one_gold_change_it_explains():
+    # the board is rearranged for some frames (no two readings alike) while Azir is sold and 5 gold go
+    # unexplained: the sale is the one change that closes with it (4U1ElMhf6m8/game_04 17765-17778: Yunara)
+    spots = [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4)]
+    team = lambda k: [("Karma", 1, spots[k])]
+    azir = [("Azir", 1, 0)]
+    rows = [_row(10, 20, SHOP_A, azir, team(0)), _row(11, 20, SHOP_A, azir, team(0)),
+            _row(12, 20, SHOP_A, azir, team(1)), _row(13, 23, SHOP_A, (), team(2)), _row(14, 23, SHOP_A, (), team(3)),
+            _row(15, 18, SHOP_A, (), team(4)),
+            _row(16, 18, SHOP_A, (), team(0)), _row(17, 18, SHOP_A, (), team(0))]
+    sell = next(a for a in derive_actions(rows, GAME)[0] if a["kind"] == "sell")
+    assert (sell["name"], sell["state_frame"], sell["frame"], proven(sell)) == ("Azir", 12, 13, True)
+
+
+def test_purchase_and_reroll_read_off_the_shop_are_proven_where_the_gold_does_not_close():
+    # 1 gold of the 13 lost is unexplained: the slot read empty still proves the purchase, and the reroll
+    # button at 0 free rolls the paid reroll
+    gone, unit = SHOP_A[:1] + [None] + SHOP_A[2:], [("Karma", 1, 0)]
+    rows = [_seen(_row(10, 20, SHOP_A), "ccccc"), _seen(_row(11, 20, SHOP_A), "ccccc"),
+            _seen(_row(12, 14, gone, unit), "ceccc"), _seen(_row(13, 14, gone, unit), "ceccc"),
+            _seen(_row(22, 14, gone, unit), "ceccc"), _seen(_row(23, 14, gone, unit), "ceccc"),
+            _seen(_row(24, 9, SHOP_B, unit), "ccccc"), _seen(_row(25, 9, SHOP_B, unit), "ccccc")]
+    for r in rows:
+        r["free_rerolls"] = 0
+    got = {a["kind"]: a for a in derive_actions(rows, GAME)[0]}
+    assert (got["buy"]["name"], got["buy"]["cost"], got["buy"]["check"], proven(got["buy"])) == ("Karma", 1, "linked", True)
+    assert (got["reroll"]["frame"], got["reroll"].get("free"), got["reroll"]["check"], proven(got["reroll"])) == (24, None, "linked", True)

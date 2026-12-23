@@ -8,7 +8,8 @@ What each shop slot holds and the price printed on it (2026-12-23), beside the O
 Before, an empty slot, a Wisp and an unreadable name were all None, and a bought-out shop looked like the
 sell panel. Kinds are told apart by how far the slot is from two fixed pictures (mean difference of the
 grey levels over 3,510 slots of 26 games: Wisps below 12 and nothing else below 16; empty slots below 8,
-nothing else below 12).
+nothing else below 12). Wisps with long texts, a plain frame or a pink card are further off (14-42): those
+are told by their price on a dark name strip, where a champion's strip has its cost's colour.
 """
 
 from pathlib import Path
@@ -22,6 +23,8 @@ X0, PITCH, WIDTH = 549, 202, 202    # slots for bottom_dx 0
 Y0, Y1 = 934, 1076
 PRICE = (165, 104, 37, 38)          # x, y, w, h inside the slot, right of the coin
 SPECIAL_MAX, EMPTY_MAX = 14.0, 9.0
+STRIP = (12, 116, 138, 20)          # x, y, w, h: the name's strip, coloured by a champion's cost
+STRIP_MAX, STRIP_RED = 46, 0.8       # a Wisp's strip is dark (at most 41) and not blue; a 1-cost's 44+ with red 0.55 of blue
 TEXT_SHARE, TEXT_MIN = 0.65, 105     # white in all three channels: this share of the brightest (dimmed cards)
 DIGIT_H = (12, 19)
 DIGIT_MIN, DIGIT_MARGIN = 0.80, 0.05
@@ -62,6 +65,12 @@ def _price(slot: np.ndarray) -> int | None:
     return int("".join(map(str, got))) if got and len(got) <= 2 and None not in got else None
 
 
+def _dark_strip(slot: np.ndarray) -> bool:
+    x, y, w, h = STRIP
+    b, g, r = np.median(slot[y:y + h, x:x + w].reshape(-1, 3), axis=0)
+    return max(b, g, r) < STRIP_MAX and r >= STRIP_RED * b
+
+
 def read_cards(frame: np.ndarray, dx: int = 0) -> tuple[list[str | None], list[int | None]]:
     """(kind, price) of the five shop slots, left to right. dx: the bottom bar's shift (HudState.bottom_dx)."""
     kinds, prices = [], []
@@ -74,7 +83,7 @@ def read_cards(frame: np.ndarray, dx: int = 0) -> tuple[list[str | None], list[i
             kind = "empty"
         else:
             price = _price(slot)
-            if np.abs(img - _SPECIAL).max(axis=2)[_MASK].mean() <= SPECIAL_MAX:
+            if np.abs(img - _SPECIAL).max(axis=2)[_MASK].mean() <= SPECIAL_MAX or (price is not None and _dark_strip(slot)):
                 kind = "special"
             elif price is not None:
                 kind = "champion"

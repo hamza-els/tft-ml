@@ -20,11 +20,43 @@ GOLD_LAG = 8           # frames (4 s): the gold counter can drop this late after
 
 
 def _shop(row: dict) -> list | None:
-    """The shop's 5 slots, or None where it can't be compared (hidden, or the sell panel)."""
-    slots = row.get("shop_slots") or []
-    if not row.get("shop_visible") or len(slots) != 5 or not any(slots):
+    """
+    The shop's 5 slots, or None where it can't be compared (hidden, or the sell panel). With the slots' kinds
+    read (shop_kinds, src/vision/shop_cards.py) a bought-out shop is a shop, and a Wisp or an empty slot
+    never holds a champion, whatever its name read as.
+    """
+    slots, kinds = row.get("shop_slots") or [], row.get("shop_kinds")
+    if not row.get("shop_visible") or len(slots) != 5:
+        return None
+    if kinds:
+        slots = [None if k in ("special", "empty") else s for s, k in zip(slots, kinds)]
+        if not any(slots) and not all(k in ("special", "empty") for k in kinds):
+            return None
+    elif not any(slots):
         return None
     return list(slots)
+
+
+def read_shops(rows: list[dict]) -> list:
+    """
+    Per row the shop's 5 slots (None: not a shop), one-off misread names corrected, and a card that can't be
+    read just now (the cursor on it, its name unread) taken as the one last seen there while the other cards
+    stand: bought means the slot reads as empty.
+    """
+    out = steady_cards([_shop(r) for r in rows])
+    last = None
+    for r, s in zip(rows, out):
+        if s is None:
+            continue
+        kinds = r.get("shop_kinds")
+        if kinds and last is not None:
+            both = [(x, y) for x, y in zip(last, s) if x and y]
+            if both and all(x == y for x, y in both):
+                for k in range(5):
+                    if s[k] is None and kinds[k] in (None, "champion"):
+                        s[k] = last[k]
+        last = s
+    return out
 
 
 def steady_cards(shops: list) -> list:
@@ -88,18 +120,22 @@ def purchases(rows: list[dict], game) -> list[dict]:
     """
     Champions bought, in frame order: {"row": index of the first row showing
     the empty slot, "frame", "name", "slot", "confirmed": gold dropped by the
-    cards' cost (False: gold not read around it)}. rows: one game's rows in
+    cards' cost (False: gold not read around it), "seen": the slot was read as empty}. rows: one game's rows in
     frame order (all of them, not only planning: units can be bought in combat).
     """
-    shops = [(i, s) for i, s in enumerate(steady_cards([_shop(r) for r in rows])) if s is not None]
+    shops = [(i, s) for i, s in enumerate(read_shops(rows)) if s is not None]
     out = []
-    for n in range(1, len(shops) - 1):
-        (i0, a), (i1, b), (_, c) = shops[n - 1], shops[n], shops[n + 1]
+    for n in range(1, len(shops)):
+        (i0, a), (i1, b) = shops[n - 1], shops[n]
+        c = shops[n + 1][1] if n + 1 < len(shops) else [None] * 5
+        if n + 1 == len(shops) and not rows[i1].get("shop_kinds"):
+            break
         # the slot stays empty on the next shop reading, or the next reading is a new shop (a reroll
         # or the next round's shop: 3+ slots changed or refilled); a card bought right before a reroll
         # was dropped before (SZZrxLQq_gI/game_01 5963: Azir bought, gold 74 -> 71, rerolled next frame)
         new_shop = sum(1 for k in range(5) if c[k] and c[k] != b[k]) >= 3
-        gone = [k for k in range(5) if a[k] and b[k] is None and (c[k] is None or new_shop)]
+        kinds = rows[i1].get("shop_kinds") or [None] * 5
+        gone = [k for k in range(5) if a[k] and b[k] is None and (c[k] is None or new_shop or kinds[k] == "empty")]
         if not gone:
             continue
         if any(a[k] != b[k] for k in range(5) if k not in gone and a[k] and b[k]):
@@ -113,7 +149,9 @@ def purchases(rows: list[dict], game) -> list[dict]:
             continue                                       # not a champion name (OCR misread)
         before, after = _gold_near(rows, i0, -1), _gold_near(rows, i1, 1)
         confirmed = before is not None and after is not None and before - after == cost
-        if before is not None and after is not None and not confirmed and before - after < cost:
+        # only a purchase empties a slot (a new shop comes full): read as empty, the gold needn't say so
+        seen = all(kinds[k] == "empty" for k in gone)
+        if not seen and before is not None and after is not None and not confirmed and before - after < cost:
             # the gold counter can lag the card (knB6dE8Rbgg/game_07 37907: one Gromp card empty,
             # gold 7; next frame the second card empty and gold 3): kept if it drops enough soon after
             late = [r["gold"] for r in rows[i1 + 1:i1 + 1 + 4 * GOLD_LAG]
@@ -121,7 +159,7 @@ def purchases(rows: list[dict], game) -> list[dict]:
             if not any(before - g >= cost for g in late) and not (before > after and _gone_for_good(shops, n, gone)):
                 continue                                   # gold didn't drop enough: not bought
         for k, nm in zip(gone, names):
-            out.append({"row": i1, "frame": rows[i1]["frame"], "name": nm, "slot": k, "confirmed": confirmed,
+            out.append({"row": i1, "frame": rows[i1]["frame"], "name": nm, "slot": k, "confirmed": confirmed, "seen": seen,
                         "_i0": i0, "_cost": game.cost(nm)})
     # cards bought a moment apart whose gold dropped as one (the counter lagging): confirmed together
     for a in range(len(out)):

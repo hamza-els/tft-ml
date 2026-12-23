@@ -548,7 +548,12 @@ def _flags(u: dict) -> dict:
 
 
 def sell_panel(row: dict) -> bool:
-    """The shop bar is up but shows no card: the sell panel, shown while a unit is held."""
+    """
+    The shop bar is up but shows no card: the sell panel, shown while a unit is held. A slot known to be
+    empty or to hold a Wisp (shop_kinds) is a shop.
+    """
+    if any(row.get("shop_kinds") or ()):
+        return False
     return bool(row.get("shop_visible")) and len(row.get("shop_slots") or []) == 5 and not any(row["shop_slots"])
 
 

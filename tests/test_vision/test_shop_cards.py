@@ -38,7 +38,11 @@ def test_sell_panel_is_neither():
 @pytest.mark.parametrize("name, slot, kind, price", [
     ("price_1", 0, "champion", 1), ("price_5", 2, "champion", 5),
     ("price_6", 0, "champion", 6),                                 # a 2-star 2-cost card
-    ("price_7", 4, "special", 7)])
+    ("price_7", 4, "special", 7),
+    ("wisp_pink", 4, "special", 2),                                # Resistant, a pink card (kLX5YxRApcc/game_02 13884)
+    ("wisp_text", 4, "special", 2),                                # Solitude's Cloak, long text (4U1ElMhf6m8/game_04 20273)
+    ("wisp_plain", 4, "special", 2),                               # Cu-Mg0jpCSs/game_02 10306
+    ("dim_1cost", 1, "champion", 1)])                              # the darkest champion's strip seen
 def test_printed_price(name, slot, kind, price):
     kinds, prices = read_cards(_frame(name))
     assert (kinds[slot], prices[slot]) == (kind, price)

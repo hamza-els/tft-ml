@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from src.state.events import purchases
+from src.state.events import purchases, read_shops
 from src.state.game_data import load_game_data
 from src.state.units import clean_units
 
@@ -126,3 +126,56 @@ def test_card_misread_as_it_is_bought_keeps_its_name():
     rows = [{"frame": 10 + i, "shop_visible": True, "shop_slots": s, "gold": g} for i, (s, g) in enumerate(
         [(shop, 20), (shop, 20), (misread, 20), (left, 20 - GD.cost("Maokai")), (left, 20 - GD.cost("Maokai"))])]
     assert [(p["name"], p["slot"], p["confirmed"]) for p in purchases(rows, GD)] == [("Maokai", 3, True)]
+
+
+# --- what each slot holds (src/vision/shop_cards.py: shop_kinds, shop_prices) -------------------
+
+def _kind_rows(shops, kinds, golds, prices=None):
+    letter = {"c": "champion", "w": "special", "e": "empty", ".": None}
+    rows = _shop_rows(shops, golds)
+    for i, r in enumerate(rows):
+        r["shop_kinds"] = [letter[x] for x in kinds[i]]
+        r["shop_prices"] = list(prices[i]) if prices else [None] * 5
+    return rows
+
+
+def test_last_card_of_a_shop_is_a_purchase_when_the_slots_read_empty():
+    # kLX5YxRApcc/game_02 13678: four slots bought out, then the fifth: all five empty is a shop, not the sell panel
+    one = [None, None, "Karma", None, None]
+    rows = _kind_rows([one, one, [None] * 5, [None] * 5], ["eecee", "eecee", "eeeee", "eeeee"], [10, 10, 9, 9])
+    assert [(x["name"], x["slot"], x["confirmed"]) for x in purchases(rows, GD)] == [("Karma", 2, True)]
+    # the sell panel shows none of the five
+    held = _kind_rows([one, one, [None] * 5, [None] * 5], ["eecee", "eecee", ".....", "....."], [10, 10, 9, 9])
+    assert purchases(held, GD) == []
+
+
+def test_covered_card_is_not_bought_unless_its_slot_reads_empty():
+    gone = SHOP[:1] + [None] + SHOP[2:]
+    shops, golds = [SHOP, gone, gone, gone, gone, gone], [10, 9, 9, 9, 9, 9]
+    assert purchases(_kind_rows(shops, ["ccccc"] + ["c.ccc"] * 5, golds), GD) == []           # under the cursor
+    assert purchases(_kind_rows(shops, ["ccccc"] * 6, golds), GD) == []                       # its name unread
+    assert [x["name"] for x in purchases(_kind_rows(shops, ["ccccc"] + ["ceccc"] * 5, golds), GD)] == ["Camille"]
+
+
+def test_wisp_whose_name_reads_as_a_champion_is_no_champion_card():
+    # "Tremors" as Teemo, "Resistant" as Tristana
+    shop = SHOP[:4] + ["Teemo"]
+    rows = _kind_rows([shop] * 3, ["ccccw"] * 3, [10] * 3)
+    assert [s[4] for s in read_shops(rows)] == [None] * 3
+    assert read_shops(rows)[0][:4] == SHOP[:4]
+
+
+def test_rows_without_slot_kinds_read_as_before():
+    rows = _shop_rows([SHOP, [None] * 5, SHOP], [10, 10, 10])
+    assert read_shops(rows) == [SHOP, None, SHOP]
+
+
+def test_slot_read_empty_is_a_purchase_whatever_the_gold_reads():
+    # only a purchase empties a slot (a new shop comes full): a unit sold at the same moment hides the price
+    gone = SHOP[:1] + [None] + SHOP[2:]
+    p = purchases(_kind_rows([SHOP, gone, gone], ["ccccc", "ceccc", "ceccc"], [10, 12, 12]), GD)
+    assert [(x["name"], x["seen"], x["confirmed"]) for x in p] == [("Camille", True, False)]
+    # bought, then a new shop on the very next reading that starts with the same name in that slot
+    new = ["Vi", "Camille", "Sett", "Ahri", "Taric"]
+    p = purchases(_kind_rows([SHOP, gone, new, new], ["ccccc", "ceccc", "ccccc", "ccccc"], [10, 9, 7, 7]), GD)
+    assert [(x["name"], x["row"]) for x in p] == [("Camille", 1)]
