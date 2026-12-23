@@ -20,7 +20,8 @@ With --augments-only just the two augment bars are read again (after a
 change to src/vision/augments.py). With --planning-only just the planning flag is
 checked again, on rows where it is False (after a change to arena.is_planning that only
 frees frames, e.g. the nameplate rule of 2026-12-05); then `read_units.py --missing`.
-With --free-rerolls-only just the reroll button is read (free_rerolls, on frames with the shop bar).
+With --shop-bar-only just the shop bar is read (shop_cards.shop_bar: free rerolls, what each slot holds,
+the printed prices, the sell panel's price), on frames that show it.
 """
 
 import sys
@@ -37,7 +38,7 @@ from src.vision.arena import arena_signature, is_planning, timer_fill
 from src.vision.augments import AugmentReader, expected_counts
 from src.vision.hud import HudDetector
 from src.vision.items import ItemColumnReader
-from src.vision.reroll_button import free_rerolls
+from src.vision.shop_cards import shop_bar
 
 
 def main():
@@ -49,7 +50,8 @@ def main():
     parser.add_argument("--augments-only", action="store_true", help="Only read the augment bars again")
     parser.add_argument("--planning-only", action="store_true",
                         help="Only check the planning flag again, on rows where it is False")
-    parser.add_argument("--free-rerolls-only", action="store_true", help="Only read the reroll button")
+    parser.add_argument("--shop-bar-only", action="store_true",
+                        help="Only read the shop bar: free rerolls, slot kinds, prices, sell price")
     args = parser.parse_args()
 
     augments, items, hud = AugmentReader(), ItemColumnReader(), HudDetector()
@@ -76,10 +78,10 @@ def main():
             states.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
             print(f"  {states.name}: {freed} rows now planning, {missing} frames missing", flush=True)
             continue
-        if args.free_rerolls_only:
+        if args.shop_bar_only:
             read = shown = 0
             for row in rows:
-                row["free_rerolls"] = None
+                row.update(free_rerolls=None, shop_kinds=[], shop_prices=[], sell_price=None)
                 if not row.get("in_game") or not row.get("shop_visible"):
                     continue
                 frame = cv2.imread(str(vod_dir / states.stem / f"frame_{row['frame']:06d}.jpg"))
@@ -87,7 +89,7 @@ def main():
                     missing += 1
                     continue
                 shown += 1
-                row["free_rerolls"] = free_rerolls(frame, hud.detect(frame).bottom_dx)
+                row.update(shop_bar(frame, hud.detect(frame).bottom_dx))
                 read += row["free_rerolls"] is not None
             states.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
             print(f"  {states.name}: button read on {read} of {shown} shop frames, {missing} frames missing", flush=True)

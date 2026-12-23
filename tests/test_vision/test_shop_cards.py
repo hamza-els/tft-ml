@@ -46,3 +46,18 @@ def test_sell_panel_is_neither():
 def test_printed_price(name, slot, kind, price):
     kinds, prices = read_cards(_frame(name))
     assert (kinds[slot], prices[slot]) == (kind, price)
+
+
+def test_shop_bar_fields():
+    from src.vision.shop_cards import shop_bar
+    got = shop_bar(_frame("price_7"))
+    assert got["shop_kinds"][4] == "special" and got["shop_prices"][4] == 7 and got["sell_price"] is None
+    assert set(got) == {"free_rerolls", "shop_kinds", "shop_prices", "sell_price"}
+
+
+def test_shop_bar_reads_the_sell_panels_price(monkeypatch):
+    # the panel covers the cards, so its price is only looked for when no slot shows anything
+    import src.vision.shop_cards as S
+    monkeypatch.setattr(S, "sell_price", lambda frame: 10)
+    assert S.shop_bar(_frame("panel"))["sell_price"] == 10
+    assert S.shop_bar(_frame("all_empty"))["sell_price"] is None

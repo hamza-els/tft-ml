@@ -24,6 +24,7 @@ A position under a tooltip panel, or whose crop the classifier calls
 "_covered", comes back as {"at": ..., "covered": True}: unknown, not empty.
 """
 
+import cv2
 import numpy as np
 
 from src.vision.bench import BenchSlots
@@ -192,6 +193,21 @@ def align_slots(frames: list[np.ndarray], known: dict[int, str], bench: BenchSlo
     top = max(shares.values())
     good = [dx for dx, v in shares.items() if v == top]
     return (good[len(good) // 2], top) if top else (0, 0.0)
+
+
+ARENA_BAND = (300, 690, 1300, 180)      # x, y, w, h: the ground around the bench
+SAME_ARENA = 12.0        # scenery_change below this is the same arena under the same camera (another one: 20+)
+
+
+def scenery(frame: np.ndarray) -> np.ndarray:
+    """A small picture of the ground around the bench, to tell one arena from another (scenery_change)."""
+    x, y, w, h = ARENA_BAND
+    return cv2.resize(frame[y:y + h, x:x + w], (26, 6), interpolation=cv2.INTER_AREA).astype(np.int16)
+
+
+def scenery_change(a: np.ndarray, b: np.ndarray) -> float:
+    """How far two sceneries differ: the median over their cells, so units and effects don't count."""
+    return float(np.median(np.abs(a - b).max(axis=2)))
 
 
 def occupied(frame: np.ndarray, board: BoardHexes, bench: BenchSlots) -> list[tuple[str, tuple, Bar]]:

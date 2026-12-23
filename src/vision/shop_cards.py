@@ -17,6 +17,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from src.vision.reroll_button import free_rerolls
+from src.vision.sell_price import sell_price
+
 _DIR = Path(__file__).resolve().parents[2] / "assets" / "templates" / "shop_cards"
 
 X0, PITCH, WIDTH = 549, 202, 202    # slots for bottom_dx 0
@@ -89,3 +92,13 @@ def read_cards(frame: np.ndarray, dx: int = 0) -> tuple[list[str | None], list[i
                 kind = "champion"
         kinds.append(kind), prices.append(price)
     return kinds, prices
+
+
+def shop_bar(frame: np.ndarray, dx: int = 0) -> dict:
+    """
+    What the shop bar shows beside the card names (OCR): the state fields free_rerolls, shop_kinds,
+    shop_prices and sell_price (the sell panel's, shown instead of the cards while a unit is held).
+    """
+    kinds, prices = read_cards(frame, dx)
+    return {"free_rerolls": free_rerolls(frame, dx), "shop_kinds": kinds, "shop_prices": prices,
+            "sell_price": None if any(kinds) else sell_price(frame)}

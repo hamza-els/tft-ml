@@ -80,6 +80,7 @@ def _frame_clf():
     return _FRAME_CLF or None
 
 
+AWAY_PICKS = 6            # frames of an away fight looked through for the one showing his bench
 SLOT_AGREE = 0.6          # share of his known bench units an away fight's bench must show to be taken as his
                           # (half is not enough: with two units a neighbour's slot fits one by chance)
 
@@ -88,11 +89,13 @@ def read_slots_pass(rows: list[dict], load, reader) -> int:
     """
     `bench_slots` for every row with a unit reading (UnitReader.read_slots: the bench by slot, no
     health bar needed). load(frame number) -> image or None. On another player's arena the bench can
-    sit sideways off: each run of away frames is lined up with his last own-board planning bench
-    (unit_reader.align_slots), and left out when it doesn't match it (a fight he only watches).
+    sit sideways off: each run of away frames is lined up with his last known bench (unit_reader.align_slots)
+    on the frame that shows it best, and read on the frames of that arena; left out when none matches it (a
+    fight he only watches).
     Returns the number of rows read.
     """
-    from src.vision.unit_reader import align_slots
+    from src.vision.bench import BENCH_OBJECTS
+    from src.vision.unit_reader import SAME_ARENA, align_slots, scenery, scenery_change
     for r in rows:
         r.pop("bench_slots", None)
     todo = [r for r in rows if r.get("units_raw") is not None or r.get("bench_raw") is not None]
@@ -115,15 +118,29 @@ def read_slots_pass(rows: list[dict], load, reader) -> int:
         run, k = todo[k:end], end
         if not known:
             continue
-        picks = [load(x["frame"]) for x in run[::max(1, len(run) // 3)][:3]]
-        dx, share = align_slots([f for f in picks if f is not None], known, reader.bench, reader.classifier)
+        # the fight starts on his own arena, its bench already gone, may show other arenas in between and ends
+        # in the carousel: one frame that shows his bench is enough, and tells the arena to read it on
+        best = (0, 0.0, None)                           # shift, share, index in run
+        for q in sorted({round(i * (len(run) - 1) / (AWAY_PICKS - 1)) for i in range(AWAY_PICKS)}):
+            frame = load(run[q]["frame"])
+            if frame is not None:
+                dx, share = align_slots([frame], known, reader.bench, reader.classifier)
+                if share > best[1]:
+                    best = (dx, share, q)
+        dx, share, q = best
         if share < SLOT_AGREE:
             continue
-        for x in run:
-            frame = load(x["frame"])
-            if frame is not None:
-                x["bench_slots"] = reader.read_slots(frame, dx)
+        for part in (run[q:], run[:q][::-1]):            # from that frame on, then back
+            arena = scenery(load(run[q]["frame"]))
+            for x in part:
+                frame = load(x["frame"])
+                here = None if frame is None else scenery(frame)
+                if here is None or scenery_change(arena, here) >= SAME_ARENA:
+                    continue
+                x["bench_slots"], arena = reader.read_slots(frame, dx), here
                 n += 1
+        last = next((x["bench_slots"] for x in reversed(run) if x.get("bench_slots")), [])
+        known = {i: s[0] for i, s in enumerate(last) if s and s[0] not in ("_none", "_unknown", *BENCH_OBJECTS)} or known
     return n
 
 

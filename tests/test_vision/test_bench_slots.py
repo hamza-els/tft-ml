@@ -82,3 +82,24 @@ def test_bench_slots_stored_per_row_and_someone_elses_bench_left_out(tmp_path):
     assert [r.get("bench_slots") is not None for r in rows] == [True] * 5 + [False] * 2
     assert all([s[0] for s in r["bench_slots"]] == his for r in rows[:5])
     json.dumps(rows)
+
+
+def test_away_bench_read_where_its_arena_shows(tmp_path):
+    # an away fight starts on his own arena with the bench already gone, may show others' arenas in between and
+    # ends in the carousel: averaged over the fight his bench matched on a third of the frames and was thrown
+    # out (4U1ElMhf6m8/game_04 19970-20028)
+    from scripts.read_units import read_slots_pass
+    bar = {"name": "Ashe", "p": 0.95, "star": 1, "items": []}
+    plan = [dict(bar, at="s0"), dict(bar, at="s2", name="Vi"), dict(bar, at="s8", name="Vi")]
+    sold, empty = SLOTS[:8] + ["_none"], ["_none"] * 9
+
+    def look(slots, dx, ground):
+        f = _frame(slots, dx)
+        f[(f == 100).all(axis=2)] = (100, ground, ground)          # blue 100 reads as an empty slot
+        return f
+    shown = {1: look(SLOTS, 0, 100), 2: look(empty, 0, 100), 3: look(empty, 0, 100), 4: look(SLOTS, 70, 180),
+             5: look(sold, 70, 180), 6: look(empty, 70, 180), 7: look(["Vi"] * 9, 0, 230), 8: look(sold, 70, 180), 9: look(empty, 0, 30)}
+    rows = [{"frame": 1, "units_raw": plan}] + [{"frame": f, "bench_raw": [], "bench_away": True} for f in range(2, 10)]
+    read_slots_pass(rows, shown.get, _reader())
+    got = {r["frame"]: [s[0] for s in r["bench_slots"]] for r in rows if r.get("bench_slots")}
+    assert got == {1: SLOTS, 4: SLOTS, 5: sold, 6: empty, 8: sold}
