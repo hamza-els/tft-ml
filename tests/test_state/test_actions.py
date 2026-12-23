@@ -1305,3 +1305,17 @@ def test_sale_is_proven_where_its_own_gold_comes_in(golds, panel, sure):
     sell = next(e for e in derive_actions(rows, GAME)[0] if e["kind"] == "sell")
     assert (sell["name"], proven(sell)) == ("Shen", sure)
     assert not sure or (sell["state_frame"], sell["frame"]) == (24, 25)
+
+
+@pytest.mark.parametrize("round_num, offered, sure", [(4, False, True), (4, True, False), (3, False, False)])
+def test_unit_that_came_while_the_carousel_hid_the_shop_came_free(round_num, offered, sure):
+    # 4U1ElMhf6m8/game_04 20254: x-4 is the carousel. The shop is closed all round, so nothing can be bought
+    # there: a unit that arrives is the one he picked (or an orb's)
+    shop, unit = (SHOP_B if offered else SHOP_A), [("Azir", 1, 0)]
+    hide = lambda r: dict(r, shop_visible=False, shop_slots=[None] * 5)
+    rows = [_seen(_row(10, 5, shop), "ccccc"), _seen(_row(11, 5, shop), "ccccc"),
+            _seen(_fight_row(16, 5, ()), "ccccc") | {"shop_slots": list(shop)}]
+    rows += [hide(_fight_row(f, 5, unit if f >= 60 else (), round_num=round_num)) for f in (18, 30, 50, 60, 70)]
+    rows += [_seen(_row(f, 17, SHOP_A, unit, round_num=5), "ccccc") for f in (74, 75)]
+    got = [a for a in derive_actions(rows, GAME)[0] if a.get("name") == "Azir"]
+    assert [(a["kind"], proven(a)) for a in got] == [("gain", sure)]

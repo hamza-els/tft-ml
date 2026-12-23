@@ -385,12 +385,22 @@ def card_star(rows: list[dict], shops: list, row: int, slot: int, cost: int) -> 
     return None
 
 
+def carousel(row: dict) -> bool:
+    """A frame of a carousel round: x-4 from stage 2 on."""
+    return (row.get("stage") or 0) >= 2 and row.get("round_num") == 4
+
+
 def never_offered(rows: list[dict], shops: list, name: str, a: int, b: int) -> bool:
     """
     Whether the shop, its slots read all along from row a to row b, shows that no card of this champion can
     have been bought: none was there, or each one stayed. False when a shop holding one was replaced, or
-    another shop came within a time it was out of view for longer than SHOP_GAP.
+    another shop came within a time it was out of view for longer than SHOP_GAP. The carousel's round (x-4) doesn't
+    count: the shop is closed and he picks a unit there.
     """
+    def open_time(i: int, j: int) -> int:
+        """Frames from row i to row j, without those of a carousel."""
+        return sum(rows[q + 1]["frame"] - rows[q]["frame"] for q in range(i, j) if not carousel(rows[q]) and not carousel(rows[q + 1]))
+
     start = next((i for i in range(a, -1, -1) if shops[i] is not None), None)
     if start is None:
         return False
@@ -401,9 +411,11 @@ def never_offered(rows: list[dict], shops: list, name: str, a: int, b: int) -> b
         if shops[i].count(name) > shops[j].count(name):
             return False
         stands = all(x == y for x, y in zip(shops[i], shops[j]) if x and y) and any(x and x == y for x, y in zip(shops[i], shops[j]))
-        if not stands and rows[j]["frame"] - rows[i]["frame"] > SHOP_GAP:
+        if not stands and open_time(i, j) > SHOP_GAP:
             return False
-    return rows[b]["frame"] - rows[seen[-1]]["frame"] <= SHOP_GAP
+    if name in shops[seen[-1]] and rows[b]["frame"] - rows[seen[-1]]["frame"] > SHOP_GAP:
+        return False                                         # may have been bought as the shop closed
+    return open_time(seen[-1], b) <= SHOP_GAP
 
 
 def steady_gold(rows: list[dict]) -> list[int | None]:
