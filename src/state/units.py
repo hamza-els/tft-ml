@@ -455,6 +455,35 @@ def slot_evidence(row: dict) -> tuple[list[dict], set[str], dict[int, str]]:
     return units, empty, objects
 
 
+def emptied_away(rows: list[dict]) -> dict[int, set[str]]:
+    """
+    Row -> bench positions a unit left during that away fight although no single reading is sure of it: a unit was
+    surely read on the slot on that arena, and from then on it reads "_none", only half sure, frame after frame (2+).
+    """
+    out, stood, half = {}, set(), {}
+    for i, r in enumerate(rows):
+        slots = r.get("bench_slots")
+        if slots is None:
+            continue
+        if not r.get("bench_away"):
+            stood, half = set(), {}
+            continue
+        for s, got in enumerate(slots):
+            if got is None:
+                continue
+            if got[0] == "_none" and got[1] >= SLOT_EMPTY:
+                if s in stood:
+                    half.setdefault(s, []).append(i)
+                    if len(half[s]) >= 2:
+                        for j in half[s]:
+                            out.setdefault(j, set()).add(f"s{s}")
+            else:
+                half.pop(s, None)
+                if got[0] != "_none" and got[1] >= SLOT_SURE:
+                    stood.add(s)
+    return out
+
+
 def _bench_objects(seen: list[dict[int, str]], weights: list[float]) -> list[dict[int, str]]:
     """Anvils per read frame, flickers smoothed out per slot (smooth)."""
     out = [{} for _ in seen]
@@ -759,7 +788,9 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
             for i, r in enumerate(rows)]
     # Fight frames: the slots without a health bar, read by their place (a bar's own reading wins)
     rows = drop_travelling(rows)
-    evidence = [slot_evidence(r) for r in rows]
+    left = emptied_away(rows)
+    evidence = [(more, empty | left.get(i, set()), objects)
+                for i, (more, empty, objects) in enumerate(map(slot_evidence, rows))]
     rows = [dict(r, bench_raw=r["bench_raw"] + [u for u in more if u["at"] not in {x["at"] for x in r["bench_raw"]}])
             if more and r.get("bench_raw") is not None else r for r, (more, _, _) in zip(rows, evidence)]
     read = [i for i, r in enumerate(rows) if r.get("units_raw") is not None or r.get("bench_raw") is not None]

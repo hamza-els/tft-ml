@@ -551,3 +551,31 @@ def test_half_sure_empty_slot_counts_as_empty():
     # on an away board the slots sit slightly off: kLX5YxRApcc/game_02 13781-13794 Hecarim, plainly there, read so
     assert slot_evidence({"bench_slots": slots, "bench_away": True})[1] == set()
     assert slot_evidence({"bench_slots": [["_none", 0.75]] + slots[1:], "bench_away": True})[1] == {"s0"}
+
+
+def _away(rows, span):
+    for i in span:
+        rows[i]["bench_away"] = True
+
+
+def test_slot_a_unit_stood_on_away_and_half_empty_ever_since_is_empty():
+    # ev6dfSvJuJ8/game_04 21401-21425: Akali sold on another arena, her slot then "_none" at ~0.5 on every frame
+    before, after = [_unit("s0", "Vi"), _unit("s1", "Lux")], [_unit("s0", "Vi")]
+    rows = _rows([before] * 2 + [None] * 8 + [after] * 2)
+    _fight(rows, range(2, 5), {0: ("Vi", 0.95), 1: ("Lux", 0.95)})
+    _fight(rows, range(5, 10), {0: ("Vi", 0.95), 1: ("_none", 0.5)})
+    _away(rows, range(2, 10))
+    out, _ = clean_units(rows, [5] * 12)
+    assert [_names(o) for o in out] == [["Lux", "Vi"]] * 5 + [["Vi"]] * 7
+
+
+def test_slot_half_empty_away_all_along_or_for_one_frame_is_no_evidence():
+    # kLX5YxRApcc/game_02 13781-13794: Hecarim, plainly there, read so on that whole arena
+    plan = [_unit("s0", "Vi"), _unit("s1", "Lux")]
+    rows = _rows([plan] * 2 + [None] * 6 + [plan] * 2)
+    _fight(rows, range(2, 8), {0: ("Vi", 0.95), 1: ("_none", 0.5)})
+    _away(rows, range(2, 8))
+    assert all(_names(o) == ["Lux", "Vi"] for o in clean_units(rows, [5] * 10)[0])
+    _fight(rows, range(2, 8), {0: ("Vi", 0.95), 1: ("Lux", 0.95)})
+    _fight(rows, range(4, 5), {0: ("Vi", 0.95), 1: ("_none", 0.5)})
+    assert all(_names(o) == ["Lux", "Vi"] for o in clean_units(rows, [5] * 10)[0])
