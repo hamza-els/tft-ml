@@ -14,6 +14,7 @@ the sell panel (a unit being dragged) or a hidden shop.
 from collections import Counter
 
 GOLD_LOOK = 4          # rows either side searched for a gold reading
+STAY_GONE = 3          # readings a slot must stay empty when the gold fell by less than its card's cost
 GOLD_LAG = 8           # frames (4 s): the gold counter can drop this late after the card empties
 
 
@@ -30,6 +31,22 @@ def _gold_near(rows: list[dict], i: int, step: int) -> float | None:
         if rows[j].get("gold") is not None and rows[j].get("shop_visible"):
             return rows[j]["gold"]
     return None
+
+
+def _gone_for_good(shops: list[tuple], n: int, gone: list[int]) -> bool:
+    """
+    The slots emptied at reading n stay empty for STAY_GONE more readings and to the end of that shop. With
+    gold down by less than the cards' cost: bought at the same moment as something was sold
+    (ev6dfSvJuJ8/game_04 21940), not covered by the cursor.
+    """
+    shop, stood = shops[n][1], 0
+    for _, s in shops[n + 1:]:
+        if any(x and y and x != y for x, y in zip(shop, s)):
+            break                                          # the next shop
+        if any(s[k] for k in gone):
+            return False
+        stood += 1
+    return stood >= STAY_GONE
 
 
 def purchases(rows: list[dict], game) -> list[dict]:
@@ -52,6 +69,8 @@ def purchases(rows: list[dict], game) -> list[dict]:
             continue
         if any(a[k] != b[k] for k in range(5) if k not in gone and a[k] and b[k]):
             continue                                       # other cards changed: a reroll
+        if sum(1 for k in range(5) if a[k] is None and b[k]) >= 3:
+            continue                                       # empty slots filled: a new shop, its empty slot a special card
         names = [a[k] for k in gone]
         try:
             cost = sum(game.cost(nm) for nm in names)
@@ -64,7 +83,7 @@ def purchases(rows: list[dict], game) -> list[dict]:
             # gold 7; next frame the second card empty and gold 3): kept if it drops enough soon after
             late = [r["gold"] for r in rows[i1 + 1:i1 + 1 + 4 * GOLD_LAG]
                     if r["frame"] - rows[i1]["frame"] <= GOLD_LAG and r.get("gold") is not None and r.get("shop_visible")]
-            if not any(before - g >= cost for g in late):
+            if not any(before - g >= cost for g in late) and not (before > after and _gone_for_good(shops, n, gone)):
                 continue                                   # gold didn't drop enough: not bought
         for k, nm in zip(gone, names):
             out.append({"row": i1, "frame": rows[i1]["frame"], "name": nm, "slot": k, "confirmed": confirmed,

@@ -266,7 +266,7 @@ def test_unit_that_came_free_is_a_gain():
             _row(12, 10, SHOP_A, bench=[("Azir", 1, 0)]), _row(13, 10, SHOP_A, bench=[("Azir", 1, 0)])]
     actions, _ = derive_actions(rows, GAME)
     assert _kinds(actions) == [("gain", "Azir")]
-    assert actions[0]["check"] == "confirmed_fixed"
+    assert actions[0]["check"] == "confirmed"
 
 
 def test_buy_seen_in_the_shop_is_never_made_free():
@@ -423,14 +423,13 @@ def test_special_card_that_gives_xp():
     assert actions[0]["confirmed"]
 
 
-def test_gold_drop_over_four_is_not_a_special_card():
-    # as test_special_shop_card_bought, but gold 9 -> 3: special cards cost at most 4, so 6 gold gone
-    # is something else
+def test_dear_special_card():
+    # Set 18's Booster Shot costs 6, Three Me 10 (Cu-Mg0jpCSs/game_02 14026, 11098)
     shop = ["Karma", "Rakan", "Akali", "Kobuko", None]
-    rows = [_row(10, 9, shop), _row(11, 9, shop), _row(12, 3, shop), _row(13, 3, shop),
-            _row(14, 3, shop[:4] + ["Varus"]), _row(15, 3, shop[:4] + ["Varus"])]
+    rows = [_row(10, 19, shop), _row(11, 19, shop), _row(12, 9, shop), _row(13, 9, shop),
+            _row(14, 9, shop[:4] + ["Varus"]), _row(15, 9, shop[:4] + ["Varus"])]
     actions, _ = derive_actions(rows, GAME)
-    assert not [a for a in actions if a["kind"] == "buy_special"]
+    assert [(a["kind"], a["cost"], a["confirmed"]) for a in actions] == [("buy_special", 10, True)]
 
 
 # --- found looking at the unexplained gold (2026-12-22) ------------------------------------------
@@ -708,3 +707,212 @@ def test_gold_mid_fight_is_not_the_sale_of_a_unit_on_the_board():
     rows = [dict(r, bench=[{"name": "Azir", "star": 1, "slot": 0}] if r["frame"] < 20 else [], board=[]) for r in rows]
     actions, _ = derive_actions(rows, GAME)
     assert [a["frame"] for a in actions if a["kind"] == "sell"] == [24]
+
+
+def test_special_card_bought_with_a_champion_costs_the_rest_of_the_gold():
+    # 4U1ElMhf6m8/game_04 18653: gold 50 -> 43 for Aphelios (4) and a Wisp (3), whose slot refills a moment later
+    a = ["Azir", "Karma", "Diana", "Rakan", None]
+    b = [None, "Karma", "Diana", "Rakan", None]
+    c = [None, "Karma", "Diana", "Rakan", "Shen"]
+    unit = [("Azir", 1, 0)]
+    rows = [_row(10, 50, a), _row(11, 50, a), _row(12, 45, b, unit), _row(13, 45, b, unit),
+            _row(14, 45, c, unit), _row(15, 45, c, unit)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(x["kind"], x.get("name"), x["cost"], x["confirmed"], x["check"]) for x in actions] == [
+        ("buy", "Azir", 3, True, "confirmed"), ("buy_special", None, 2, True, "confirmed")]
+
+
+def test_only_the_last_shop_slot_holds_special_cards():
+    # another slot that fills by itself was covered (the cursor), whatever the gold did
+    a = [None, "Karma", "Diana", "Rakan", "Shen"]
+    b = ["Azir", "Karma", "Diana", "Rakan", "Shen"]
+    rows = [_row(10, 9, a), _row(11, 9, a), _row(12, 7, a), _row(13, 7, a), _row(14, 7, b), _row(15, 7, b)]
+    actions, _ = derive_actions(rows, GAME)
+    assert not [x for x in actions if x["kind"] == "buy_special"]
+
+
+def test_a_new_shop_is_not_a_refilled_special_slot():
+    # eUOJYk4MKaY/game_00 2848: every card bought (the last for 3), then a reroll: all slots fill, not just one
+    a = ["Azir", None, None, None, None]
+    b = [None] * 5
+    c = [None, "Varus", "Leona", "Rakan", "Shen"]
+    unit = [("Azir", 1, 0)]
+    rows = [_row(10, 9, a), _row(11, 9, a), _row(12, 6, b, unit), _row(13, 6, c, unit), _row(14, 6, c, unit)]
+    actions, _ = derive_actions(rows, GAME)
+    assert not [x for x in actions if x["kind"] == "buy_special"]
+
+
+def test_unit_showing_up_after_its_card_left_is_one_buy():
+    # Cu-Mg0jpCSs/game_02 11417: a 2-star Alistar card (6 gold) leaves the shop, the gold falls and the unit
+    # shows a moment later: one buy of a 2-star, not a 1-star bought and a 2-star bought
+    gone = SHOP_B[:2] + [None] + SHOP_B[3:]             # Azir, 3 gold a copy
+    two = [("Azir", 2, 3)]
+    rows = [_row(10, 20, SHOP_B), _row(11, 20, SHOP_B), _row(12, 20, gone), _row(13, 20, gone),
+            _row(14, 11, gone, two), _row(15, 11, gone, two)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a["name"], a.get("star"), a["slot"], a["cost"], a["to"]) for a in actions] == [
+        ("buy", "Azir", 2, 2, 9, ["s", 3])]
+    assert actions[0]["check"] == "confirmed" and actions[0]["frame"] == 12
+
+
+def test_unit_whose_card_stays_in_the_shop_was_free():
+    # 4U1ElMhf6m8/game_04 19043: a Soraka appears on the bench, her card still in the shop, while a unit
+    # sold brings gold: not bought with gold from nowhere
+    rows = [_row(10, 20, SHOP_B, [("Diana", 1, 1)]), _row(11, 20, SHOP_B, [("Diana", 1, 1)]),
+            _row(12, 23, SHOP_B, [("Azir", 1, 1)]), _row(13, 23, SHOP_B, [("Azir", 1, 1)])]
+    actions, _ = derive_actions(rows, GAME)
+    got = {(a["kind"], a.get("name")): a for a in actions}
+    assert set(got) == {("sell", "Diana"), ("gain", "Azir")}
+    assert all(a["check"] == "confirmed" for a in actions)
+
+
+def test_unit_whose_card_the_cursor_covered_was_bought():
+    # the slot reads empty before and after: covered by the cursor, then bought
+    cover = SHOP_B[:2] + [None] + SHOP_B[3:]
+    unit = [("Azir", 1, 1)]
+    rows = [_row(9, 20, SHOP_B), _row(10, 20, SHOP_B), _row(11, 20, cover), _row(12, 17, cover, unit), _row(13, 17, cover, unit)]
+    actions, _ = derive_actions(rows, GAME)
+    assert _kinds(actions) == [("buy", "Azir")] and actions[0]["confirmed"]
+
+
+# --- units seen on the bench during a fight only (slot readings) ---------------------------------
+
+def test_loot_unit_sold_in_the_same_fight():
+    # Cu-Mg0jpCSs/game_02 11914-11923: an orb gives a unit mid-fight, sold two readings later: on neither
+    # planning phase, but the bench shows it come and go as its price comes in
+    keep = [("Karma", 1, 1)]
+    rows = [_row(10, 5, SHOP_A, bench=keep), _row(12, 5, SHOP_A, bench=keep),
+            _fight_row(20, 5, keep), _fight_row(22, 5, keep + [("Azir", 1, 4)]), _fight_row(24, 5, keep + [("Azir", 1, 4)]),
+            _fight_row(26, 8, keep), _fight_row(28, 8, keep),
+            _row(40, 8, SHOP_A, bench=keep), _row(42, 8, SHOP_A, bench=keep)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a.get("name"), a["frame"], a["check"]) for a in actions] == [
+        ("gain", "Azir", 22, "confirmed"), ("sell", "Azir", 26, "confirmed")]
+
+
+def test_unit_read_on_one_fight_frame_only_is_a_misread():
+    keep = [("Karma", 1, 1)]
+    rows = [_row(10, 5, SHOP_A, bench=keep), _row(12, 5, SHOP_A, bench=keep),
+            _fight_row(20, 5, keep), _fight_row(22, 5, keep + [("Azir", 1, 4)]), _fight_row(24, 5, keep),
+            _row(40, 5, SHOP_A, bench=keep), _row(42, 5, SHOP_A, bench=keep)]
+    actions, _ = derive_actions(rows, GAME)
+    assert actions == []
+
+
+def test_board_unit_benched_right_before_the_fight_keeps_its_star():
+    # Cu-Mg0jpCSs/game_02 11896: a 2-star Sejuani leaves the board in the last second of planning, is read on
+    # the bench without a bar (no star) and sold there for a 2-star's price
+    board = [("Azir", 2, (3, 3))]
+    rows = [_row(10, 5, SHOP_A, board=board), _row(12, 5, SHOP_A, board=board),
+            _fight_row(14, 5, [("Azir", None, 4)]), _fight_row(16, 5, [("Azir", None, 4)]),
+            _fight_row(18, 13, []), _fight_row(20, 13, []),
+            _row(40, 13, SHOP_A), _row(42, 13, SHOP_A)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a["name"], a["star"], a["frame"], a["confirmed"]) for a in actions] == [
+        ("to_bench", "Azir", 2, 14, True), ("sell", "Azir", 2, 18, True)]
+    assert actions[1]["value"] == 8
+
+
+def test_unit_bought_in_a_fight_and_not_there_after_it_was_sold():
+    # eUOJYk4MKaY/game_00 2036-2094: Azir bought mid-fight (3 gold), never seen on the bench, 3 gold back later
+    left = SHOP_B[:2] + [None] + SHOP_B[3:]
+    rows = [_row(10, 9, SHOP_B), _row(12, 9, SHOP_B),
+            _row(20, 9, SHOP_B, planning=False), _row(22, 6, left, planning=False), _row(24, 6, left, planning=False),
+            _row(30, 9, left, planning=False), _row(32, 9, left, planning=False),
+            _row(60, 9, left), _row(62, 9, left)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a.get("name"), a["frame"], a["check"]) for a in actions] == [
+        ("buy", "Azir", 22, "confirmed"), ("sell", "Azir", 30, "linked")]
+
+
+def test_copy_bought_in_a_fight_does_not_take_the_board_units_star():
+    # eUOJYk4MKaY/game_00 1956: a Rakan bought mid-fight, a 2-star Rakan on the board: the new one is a 1-star
+    board = [("Azir", 2, (3, 3))]
+    left = SHOP_B[:2] + [None] + SHOP_B[3:]
+    fight = lambda f, g, shop, bench: dict(_fight_row(f, g, bench), shop_slots=shop)
+    rows = [_row(10, 9, SHOP_B, board=board), _row(12, 9, SHOP_B, board=board),
+            fight(20, 9, SHOP_B, []), fight(22, 9, SHOP_B, []),
+            fight(24, 6, left, [("Azir", None, 0)]), fight(26, 6, left, [("Azir", None, 0)]),
+            _row(40, 6, left, board=board, bench=[("Azir", 1, 0)]), _row(42, 6, left, board=board, bench=[("Azir", 1, 0)])]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a["name"], a.get("star", 1), a["cost"], a["frame"]) for a in actions] == [("buy", "Azir", 1, 3, 24)]
+
+
+def test_special_card_whose_slot_is_never_seen_refilled():
+    # Cu-Mg0jpCSs/game_02 14026: Booster Shot bought for 6 gold; the next readable shop is already another one
+    shop = ["Karma", "Rakan", "Akali", "Kobuko", None]
+    rows = [_row(10, 20, shop), _row(11, 20, shop), _row(12, 14, shop), _row(13, 14, shop),
+            _row(20, 14, SHOP_B), _row(21, 12, SHOP_B), _row(22, 12, SHOP_B)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a.get("cost"), a["frame"], a["confirmed"]) for a in actions] == [
+        ("buy_special", 6, 12, True), ("reroll", None, 20, True)]
+
+
+def test_gold_falling_before_the_new_shop_shows_is_a_reroll_not_a_special_card():
+    shop = ["Karma", "Rakan", "Akali", "Kobuko", None]
+    rows = [_row(10, 20, shop), _row(11, 20, shop), _row(12, 18, shop), _row(13, 18, SHOP_B), _row(14, 18, SHOP_B)]
+    actions, _ = derive_actions(rows, GAME)
+    assert _kinds(actions) == [("reroll", None)] and actions[0]["confirmed"]
+
+
+def test_special_card_read_as_a_champion():
+    # "Tremors" (3 gold) is read as Teemo (2 gold): the last slot's card goes for another price than the
+    # champion's, and no such unit comes (kLX5YxRApcc/game_02 14553)
+    a = ["Karma", "Rakan", "Akali", "Kobuko", "Azir"]
+    b = a[:4] + ["Varus"]
+    rows = [_row(10, 20, a), _row(11, 20, a), _row(12, 18, a[:4] + [None]), _row(13, 18, b), _row(14, 18, b)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(x["kind"], x.get("name"), x["cost"], x["slot"]) for x in actions] == [("buy_special", None, 2, 4)]
+    assert actions[0]["confirmed"]
+
+
+def test_gold_lost_while_a_champions_empty_slot_stays_empty_is_no_special_card():
+    # the last slot held a champion, bought before: nothing special was in it
+    a = ["Karma", "Rakan", "Akali", "Kobuko", "Azir"]
+    b = a[:4] + [None]
+    unit = [("Azir", 1, 0)]
+    rows = [_row(10, 20, a), _row(11, 20, a), _row(12, 17, b, unit), _row(13, 17, b, unit),
+            _row(30, 14, b, unit), _row(31, 14, b, unit)]
+    actions, _ = derive_actions(rows, GAME)
+    assert not [x for x in actions if x["kind"] == "buy_special"]
+
+
+def test_no_special_card_is_made_up_to_balance_a_sale():
+    # Cu-Mg0jpCSs/game_02 10307: a unit gone while the gold stands still, the Wisp still in the last slot
+    shop = ["Karma", "Rakan", "Akali", "Kobuko", None]
+    rows = [_row(10, 5, shop, [("Azir", 1, 0)]), _row(11, 5, shop, [("Azir", 1, 0)]), _row(12, 5, shop), _row(13, 5, shop),
+            _row(14, 5, shop)]
+    actions, _ = derive_actions(rows, GAME)
+    assert not [x for x in actions if x["kind"] == "buy_special"]
+
+
+def test_no_special_card_when_another_card_left_too():
+    # eUOJYk4MKaY/game_00 4290: two cards bought and a sale at once: gold down 1 is not a 1-gold special card
+    a = ["Karma", "Rakan", "Akali", "Kobuko", "Azir"]
+    b = ["Karma", "Rakan", "Akali", None, None]
+    rows = [_row(10, 17, a), _row(11, 17, a), _row(12, 16, b), _row(13, 16, b), _row(14, 16, b)]
+    actions, _ = derive_actions(rows, GAME)
+    assert not [x for x in actions if x["kind"] == "buy_special"]
+
+
+def test_reroll_of_a_shop_bought_empty():
+    # eUOJYk4MKaY/game_00 2850: four cards bought one by one, the fifth just before the reroll: the new shop
+    # only fills empty slots, but with other cards than those slots held
+    a = ["Azir", "Karma", "Diana", "Varus", "Leona"]
+    left = [None, None, None, None, "Leona"]
+    new = ["Shen", "Rakan", "Yorick", "Akali", None]
+    four = [("Azir", 1, 0), ("Karma", 1, 1), ("Diana", 1, 2), ("Varus", 1, 3)]
+    rows = [_row(10, 30, a), _row(11, 30, a), _row(12, 22, left, four), _row(13, 22, left, four),
+            _row(14, 19, new, four + [("Leona", 1, 4)]), _row(15, 19, new, four + [("Leona", 1, 4)])]
+    actions, _ = derive_actions(rows, GAME)
+    got = _kinds(actions)
+    assert got.count(("reroll", None)) == 1 and ("buy", "Leona") in got
+    assert all(x["confirmed"] and x["check"] == "confirmed" for x in actions)
+
+
+def test_shop_uncovered_again_is_no_reroll():
+    a = ["Azir", "Karma", "Diana", "Varus", "Leona"]
+    covered = [None, None, None, None, "Leona"]
+    rows = [_row(10, 30, a), _row(11, 30, a), _row(12, 30, covered), _row(13, 30, covered), _row(14, 28, a), _row(15, 28, a)]
+    actions, _ = derive_actions(rows, GAME)
+    assert not [x for x in actions if x["kind"] == "reroll"]

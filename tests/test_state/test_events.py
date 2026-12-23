@@ -38,6 +38,25 @@ def test_reroll_sell_panel_and_flicker_are_not_purchases():
     assert purchases(_shop_rows([SHOP, flick, flick], [10, 10, 10]), GD) == []                 # no gold spent
 
 
+def test_empty_slot_of_a_new_shop_is_no_purchase():
+    # 4U1ElMhf6m8/game_00 2479: the last card, unbought, rolled away for free; the new shop has a special
+    # card (read as empty) in its slot
+    left = [None, None, None, None, "Leona"]
+    new = ["Vi", "Lux", "Sett", "Ahri", None]
+    assert purchases(_shop_rows([left, new, new], [10, 10, 10]), GD) == []
+    assert purchases(_shop_rows([left, new, new], [10, 8, 8]), GD) == []
+
+
+def test_purchase_and_a_sale_at_the_same_moment():
+    # ev6dfSvJuJ8/game_04 21940: Rengar (3) bought as a unit sold for 2: gold down 1, the card gone for good
+    shop = ["Azir"] + SHOP[1:]
+    gone = [None] + SHOP[1:]
+    p = purchases(_shop_rows([shop, gone, gone, gone, gone], [10, 9, 9, 9, 9]), GD)
+    assert [(x["name"], x["confirmed"]) for x in p] == [("Azir", False)]
+    # back later in the same shop: it was covered
+    assert purchases(_shop_rows([shop, gone, gone, gone, shop], [10, 9, 9, 9, 9]), GD) == []
+
+
 def _u(at, name, p=0.95, star=1, items=(), **kw):
     return {"at": at, "name": name, "p": p, "star": star, "items": list(items), **kw}
 
