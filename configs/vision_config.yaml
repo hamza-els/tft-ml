@@ -22,7 +22,7 @@ hud:
   # Known bottom-bar positions (shift from calibration). The coin itself moves
   # a few px with the number of gold digits, so the measured shift is snapped
   # to the nearest of these. Add a value here if a new layout shows up.
-  bottom_bar_offsets: [0, -105]
+  bottom_bar_offsets: [0, -72, -105]     # -72: Set 19 (y9MEXIgsZhw)
   stage_one_min_x: 770                   # icon x >= this means the stage-1 bar layout
 
 ocr:
