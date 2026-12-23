@@ -1334,3 +1334,17 @@ def test_move_is_proven_when_no_other_copy_can_have_come(star, offered, sure):
             _seen(_row(28, 60, third, (), b, round_num=7), "ccccc"), _seen(_row(29, 60, third, (), b, round_num=7), "ccccc")]
     got = next(e for e in derive_actions(rows, GAME)[0] if e["kind"] == "move_board")
     assert (got["name"], proven(got)) == ("Azir", sure)
+
+
+def test_unit_carried_for_seconds_before_its_sale_is_the_one_sold():
+    # 4U1ElMhf6m8/game_00 3419-3426: Alune is picked up, held over the sell panel for 3 s, then 5 gold come in.
+    # It was logged as Alune gone without gold and, beside it, a sale without a name
+    # (2 gold for something else came in as she was picked up)
+    who, price = "Alune", sell_value(GAME.cost("Alune"), 1)
+    board = [(who, 1, (3, 5)), ("Shen", 2, (0, 0))]
+    rows = [_row(10, 20, SHOP_A, board=board), _row(11, 20, SHOP_A, board=board),
+            *[_row(f, 22, SHOP_A, board=board[1:]) for f in (12, 13)],
+            _held(14, 22, price, board=board[1:]), _held(17, 22, price, board=board[1:]),
+            *[_row(f, 22 + price, SHOP_A, board=board[1:]) for f in (18, 19, 20)]]
+    sells = [a for a in derive_actions(rows, GAME)[0] if a["kind"] in ("sell", "vanished")]
+    assert [(a["kind"], a.get("name"), a.get("value"), proven(a)) for a in sells] == [("sell", who, price, True)]

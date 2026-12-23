@@ -489,6 +489,7 @@ def unasked_shops(rows: list[dict], shops: list, gold: list, button: list) -> se
 
 FIGHT_BENCH = True             # use the bench read by slot during fights (fight_snaps)
 MOVES = ("move_board", "move_bench", "to_board", "to_bench")
+CARRY = 20                     # frames (10 s): how long a unit may hang from the cursor before it is sold
 CARD_LOOK = 120                # frames (60 s): how far back a bought card's printed price is looked for
 SHOP_GAP = 12                  # frames (6 s): a shop out of view longer than this may have been another one meanwhile
 GOLD_FIRST = 2                 # frames a sold unit can still be read on the bench after its gold came in
@@ -1660,6 +1661,24 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
                     e.setdefault("cost", game.cost(e["name"]) * WEIGHT[e.get("star", 1)])
             e["check"] = "linked" if e.pop("linked", False) else st
             actions.append(e)
+    # a sale without a name (the sell panel's price, then that gold) and a unit of that price gone without gold
+    # shortly before, or over that time: carried to the panel, one sale. Units on the board aren't sold in a fight
+    for x in [e for e in actions if e["kind"] == "sell" and not e.get("name")]:
+        may = []
+        for e in actions:
+            if (e["kind"] != "vanished" and (e["kind"] != "sell" or proven(e))) or not e.get("name"):
+                continue
+            before = 0 <= x["state_frame"] - e["frame"] <= CARRY
+            over = e["state_frame"] <= x["frame"] and x["state_frame"] <= e["frame"]
+            if (sell_value(game.cost(e["name"]), e.get("star") or 1) == x.get("value")
+                    and (before or over and (rows[row_of[x["frame"]]].get("planning") or (e.get("from") or "h")[0] == "s"))):
+                may.append(e)
+        if len({(e["name"], e.get("star") or 1) for e in may}) == 1:
+            e = min(may, key=lambda e: abs(x["state_frame"] - e["frame"]))
+            x.update(name=e["name"], star=e.get("star") or 1, unit_frame=e["frame"], unit_state_frame=e["state_frame"])
+            x["from"] = e.get("from")
+            actions = [a for a in actions if a is not e]
+            stats["sell_carried"] += 1
     # a bench unit whose own gold came in: a rise of exactly its price, at the reading its spot is seen emptied on
     # or right after the sell panel showed that price. Loot around it leaves the stretch's gold open, not this
     read = [q for q in range(n) if gold[q] is not None]
