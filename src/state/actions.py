@@ -488,6 +488,7 @@ def unasked_shops(rows: list[dict], shops: list, gold: list, button: list) -> se
 
 
 FIGHT_BENCH = True             # use the bench read by slot during fights (fight_snaps)
+MOVES = ("move_board", "move_bench", "to_board", "to_bench")
 CARD_LOOK = 120                # frames (60 s): how far back a bought card's printed price is looked for
 SHOP_GAP = 12                  # frames (6 s): a shop out of view longer than this may have been another one meanwhile
 GOLD_FIRST = 2                 # frames a sold unit can still be read on the bench after its gold came in
@@ -1644,12 +1645,14 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
         for e in ev:
             e.setdefault("confirmed", False)
             e["stretch"] = sid
-            # proven by the shop itself: the slot read as empty, a new shop with the reroll button in view, or a
-            # unit that came while the shop never offered it
+            # proven by the shop itself: the slot read as empty, a new shop with the reroll button in view, a
+            # unit that came while the shop never offered it, or one that changed spots with no other copy to be had
             if not (e["confirmed"] and st in ("confirmed", "confirmed_fixed")) and (
                     (e["kind"] == "buy" and e.get("_shop_seen")) or (e["kind"] == "reroll" and rolled_as_shown(e))
                     or (e["kind"] == "buy_xp" and xp_as_shown(e))
-                    or (e["kind"] == "gain" and "_srow" in e and never_offered(rows, shops, e["name"], e["_srow"], e["_row"]))):
+                    or (e["kind"] == "gain" and "_srow" in e and never_offered(rows, shops, e["name"], e["_srow"], e["_row"]))
+                    or (e["kind"] in MOVES and "_srow" in e and (
+                        e.get("star", 1) > 1 or never_offered(rows, shops, e["name"], e["_srow"], e["_row"])))):
                 e["confirmed"] = e["linked"] = True
                 if e["kind"] == "gain":
                     e.setdefault("source", "never_offered")

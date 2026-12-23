@@ -1319,3 +1319,18 @@ def test_unit_that_came_while_the_carousel_hid_the_shop_came_free(round_num, off
     rows += [_seen(_row(f, 17, SHOP_A, unit, round_num=5), "ccccc") for f in (74, 75)]
     got = [a for a in derive_actions(rows, GAME)[0] if a.get("name") == "Azir"]
     assert [(a["kind"], proven(a)) for a in got] == [("gain", sure)]
+
+
+@pytest.mark.parametrize("star, offered, sure", [(1, False, True), (1, True, False), (2, True, True)])
+def test_move_is_proven_when_no_other_copy_can_have_come(star, offered, sure):
+    # the gold of the stretch doesn't close (a unit gone over rounds, income unknown): it says nothing about a
+    # move. Azir seen at one spot, then at another, is the same Azir unless he was sold and another one bought:
+    # no 2-star comes from the shop for a 1-star's price, and a card never offered can't be bought
+    shop = SHOP_B if offered else SHOP_A
+    third = ["Karma", "Shen", "Diana", "Varus", "Rakan"]
+    a, b = [("Azir", star, (0, 0))], [("Azir", star, (3, 6))]
+    rows = [_seen(_row(10, 9, shop, [("Shen", 1, 3)], a), "ccccc"), _seen(_row(11, 9, shop, [("Shen", 1, 3)], a), "ccccc"),
+            _seen(_row(16, 9, shop, planning=False), "ccccc"), _seen(_row(22, 9, third, planning=False), "ccccc"),
+            _seen(_row(28, 60, third, (), b, round_num=7), "ccccc"), _seen(_row(29, 60, third, (), b, round_num=7), "ccccc")]
+    got = next(e for e in derive_actions(rows, GAME)[0] if e["kind"] == "move_board")
+    assert (got["name"], proven(got)) == ("Azir", sure)
