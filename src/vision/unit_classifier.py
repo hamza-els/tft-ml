@@ -15,11 +15,12 @@ import torch
 import torch.nn as nn
 import torchvision
 
+from src.utils.paths import SET_SUFFIX
 from src.vision.bench import BENCH_OBJECTS  # noqa: F401  (kept importable from here; bench.py needs no torch)
 
 _ROOT = Path(__file__).resolve().parents[2]
-WEIGHTS = _ROOT / "assets" / "unit_classifier.pt"
-SLOT_WEIGHTS = _ROOT / "assets" / "bench_slot_classifier.pt"     # the bench by slot, health bar or not (UnitReader.read_slots)
+WEIGHTS = _ROOT / "assets" / f"unit_classifier{SET_SUFFIX}.pt"              # one model per set
+SLOT_WEIGHTS = _ROOT / "assets" / f"bench_slot_classifier{SET_SUFFIX}.pt"     # the bench by slot, health bar or not (UnitReader.read_slots)
 INPUT_HW = (160, 128)           # crops are about 164x124 (board) and 140x116 (bench)
 _MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 _STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)

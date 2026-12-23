@@ -1,0 +1,59 @@
+"""The pages of scripts/confirm_units.py (no window involved)."""
+import json
+
+from scripts.confirm_units import NONE, Session
+
+
+def queue(**names):
+    return {f"{n}{i}.jpg": {"name": n, "how": "bought" if i < 2 else "learned", "p": 1 - i / 100, "alt": ["Jax"], "unit": i}
+            for n, k in names.items() for i in range(k)}
+
+
+def session(tmp_path, q, per_page=4):
+    return Session(q, tmp_path / "labels.json", per_page=per_page)
+
+
+def test_a_page_is_one_champion_and_bought_ones_come_first(tmp_path):
+    s = session(tmp_path, queue(Lulu=6, Ahri=2))
+    page = s.page()
+    assert len({s.queue[f]["name"] for f in page}) == 1
+    lulu = page if s.queue[page[0]]["name"] == "Lulu" else s.pages[1]
+    assert [s.queue[f]["how"] for f in lulu[:3]] == ["bought", "bought", "learned"]
+
+
+def test_confirming_saves_the_unmarked_and_keeps_the_marked_for_later(tmp_path):
+    s = session(tmp_path, queue(Lulu=4))
+    s.mark("Lulu2.jpg")
+    s.confirm()
+    assert json.loads((tmp_path / "labels.json").read_text()) == {"Lulu0.jpg": "Lulu", "Lulu1.jpg": "Lulu", "Lulu3.jpg": "Lulu"}
+    assert s.page() is None and s.to_fix() == "Lulu2.jpg"
+    s.fix("Lulu2.jpg", "Jax")
+    assert json.loads((tmp_path / "labels.json").read_text())["Lulu2.jpg"] == "Jax" and s.to_fix() is None
+
+
+def test_marks_survive_a_restart_and_other_labels_stay(tmp_path):
+    (tmp_path / "labels.json").write_text(json.dumps({"old.jpg": "Vi"}))
+    s = session(tmp_path, queue(Lulu=4))
+    s.mark("Lulu1.jpg")
+    s.confirm()
+    again = session(tmp_path, queue(Lulu=4))
+    assert again.page() is None and again.to_fix() == "Lulu1.jpg"
+    assert json.loads((tmp_path / "labels.json").read_text())["old.jpg"] == "Vi"
+
+
+def test_going_back_takes_the_page_back(tmp_path):
+    s = session(tmp_path, queue(Lulu=4))
+    s.mark("Lulu0.jpg")
+    first = s.page()
+    s.confirm()
+    s.back()
+    assert s.page() == first and s.marked == {"Lulu0.jpg"}
+    assert json.loads((tmp_path / "labels.json").read_text()) == {}
+
+
+def test_not_a_unit_is_a_label(tmp_path):
+    s = session(tmp_path, queue(Lulu=1))
+    s.mark("Lulu0.jpg")
+    s.confirm()
+    s.fix("Lulu0.jpg", NONE)
+    assert json.loads((tmp_path / "labels.json").read_text()) == {"Lulu0.jpg": "_none"}
