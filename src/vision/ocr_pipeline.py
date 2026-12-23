@@ -256,6 +256,7 @@ def extract_ui_and_lobby(
             region = field_region(key, hud)
             text = read(key, region, _ALLOWLIST.get(key, _ALLOWLIST["default"]))
             if key == "xp":
+                text = settle_xp(frame, text, hud.bottom_dx)
                 parsed = parse_xp(text)
                 if parsed:
                     results["xp_current"], results["xp_needed"] = float(parsed[0]), float(parsed[1])
@@ -511,6 +512,61 @@ def parse_xp(text: str) -> tuple[int, int] | None:
         if len(found) == 1:
             return found.pop()
     return None
+
+
+def xp_from_bar(frame: np.ndarray, needed: int, dx: int = 0) -> float | None:
+    """XP the progress bar under the text shows (within ~0.2 at 68 XP), None if none of its cyan is seen."""
+    c = _OCR_CFG["xp_bar"]
+    x, y, w, h = shift(tuple(c["region"]), dx)
+    b, g, r = crop_region(frame, (x, y, w, h)).astype(np.int32).mean(axis=0).T
+    lit = np.flatnonzero((g > c["min_green"]) & (b > r + c["min_blue_over_red"]))
+    return None if len(lit) == 0 else (lit[-1] - c["empty_x"]) / c["full_w"] * needed
+
+
+def xp_digits(frame: np.ndarray, dx: int = 0) -> int | None:
+    """Digits before the slash, from the width of an "X/YY" text (evenly spaced digits), None if unclear."""
+    gray = cv2.cvtColor(crop_region(frame, shift(REGIONS["xp"], dx)), cv2.COLOR_BGR2GRAY).astype(np.int32)
+    ground, top = np.median(gray), np.percentile(gray, 98.5)
+    if top - ground < 20:
+        return None                                    # no text
+    text = gray > ground + 0.5 * (top - ground)
+    cols = np.flatnonzero(text[4:-4].sum(axis=0) >= 2)
+    if len(cols) == 0:
+        return None
+    width = int(cols[-1] - cols[0])
+    for digits, (low, high) in _OCR_CFG["xp_text_widths"].items():
+        if low <= width <= high:
+            return int(digits)
+    return None
+
+
+def settle_xp(frame: np.ndarray, text: str, dx: int = 0) -> str:
+    """
+    An XP text with the right number of digits before the slash.
+
+    OCR drops one of two thin 1s ("11/36" -> "1/36", on nearly every such frame, whatever
+    box or scale it gets) and puts a digit in front of dim text ("4/56" -> "44/56"). The
+    width of the text says how many digits there are, the progress bar which value fits.
+    "" (unread) when a digit is wrong and nothing says what it is.
+    """
+    parsed = parse_xp(text)
+    if parsed is None or not 10 <= parsed[1] <= 99:    # the widths hold for a two-digit need
+        return text
+    now, needed = parsed
+    digits = xp_digits(frame, dx)
+    if digits is None or digits == len(str(now)) or now > 99:
+        return text
+    options = [now + 10 * k for k in range(1, 10)] if digits == 2 else [int(d) for d in str(now)]
+    options = [v for v in options if v < needed]
+    bar = xp_from_bar(frame, needed, dx)
+    if bar is not None and options:
+        best = min(options, key=lambda v: abs(v - bar))
+        if abs(best - bar) <= 0.6:
+            return f"{best}/{needed}"
+    if digits == 2:
+        return f"11/{needed}" if now == 1 and needed > 11 else ""
+    # one digit too many: the last one, unless it can be the slash read twice
+    return f"{now % 10}/{needed}" if now % 10 not in (1, 7) else ""
 
 
 # XP to the next level as seen in footage (with XP augments; levels 2-10), for parse_xp's fallback.

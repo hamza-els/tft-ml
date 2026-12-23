@@ -33,6 +33,12 @@ ocr:
     streak: [1140, 876, 44, 34]   # number only; icon colour gives the sign
     xp:     [462, 880, 62, 28]    # text format "X/Y"
 
+  # Checks on the XP text (ocr_pipeline.settle_xp), measured on 3,391 frames of the 11
+  # full-frame VODs (2026-12-23). The bar's last lit column (from the region's left edge)
+  # is empty_x + full_w * XP / needed; lit = cyan. Width in px of an "X/YY" text by digits of X.
+  xp_bar: {region: [348, 914, 192, 4], empty_x: 2.6, full_w: 185.64, min_green: 100, min_blue_over_red: 25}
+  xp_text_widths: {1: [24, 31], 2: [33, 41]}
+
   # Gold text starts this far right of the gold icon's matched x. The icon moves left with
   # the number of digits (1002 for one digit, 995 for two) and the old fixed x=1028 cut the
   # left edge of the first of two digits: 4 read as 1, 6 as 5, 8 as 3 (Hamza's checks,

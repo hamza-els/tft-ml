@@ -199,3 +199,42 @@ def test_ocr_cache_sees_changes_in_dim_text():
     for img, v in ((a, "x"), (a, "x"), (a, "x"), (b, "y")):
         cache.get("xp", img, (0, 0, 200, 100), read(v))
     assert calls == ["x", "x", "y"]
+
+
+# --- XP: the text's width gives the number of digits, the bar under it the value (2026-12-23) ---
+
+XP_STRIPS = Path(__file__).resolve().parents[1] / "fixtures" / "xp"      # cut at (340, 868), 220 x 52
+
+
+def _with_xp_strip(name, frame=None, dx=0):
+    frame = np.zeros((1080, 1920, 3), np.uint8) if frame is None else frame.copy()
+    strip = cv2.imread(str(XP_STRIPS / f"{name}.png"))
+    frame[868:868 + strip.shape[0], 340 + dx:340 + dx + strip.shape[1]] = strip
+    return frame
+
+
+@pytest.mark.parametrize("strip, read, settled", [
+    ("11of36", "1/36", "11/36"),              # OCR drops one of two thin 1s
+    ("11of36", "11/36", "11/36"),
+    ("11of68_covered", "1/68", "11/68"),      # a panel hides the bar: the width alone
+    ("4of56_dim", "74/56", "4/56"),           # a digit added in front of dim text
+    ("4of56_dim", "41/56", "4/56"),           # ... or the slash read twice: the bar says which digit is right
+    ("4of56_dim", "4/56", "4/56"),
+    ("11of68_covered", "3/68", ""),           # a digit is missing and nothing says which: unread, not guessed
+    ("11of36", "1/8", "1/8"),                 # one-digit needs: the widths don't apply
+    ("11of36", "", ""),
+])
+def test_settle_xp(strip, read, settled):
+    from src.vision.ocr_pipeline import settle_xp
+    assert settle_xp(_with_xp_strip(strip), read) == settled
+
+
+def test_an_unreadable_width_leaves_the_text_alone():
+    from src.vision.ocr_pipeline import settle_xp
+    assert settle_xp(np.zeros((1080, 1920, 3), np.uint8), "1/36") == "1/36"
+
+
+def test_eleven_xp_is_read_as_eleven_on_a_frame(mid_game):
+    hud = HudDetector().detect(mid_game)
+    values = extract_ui_values(_with_xp_strip("11of36", mid_game, hud.bottom_dx))
+    assert (values["xp_current"], values["xp_needed"]) == (11, 36)
