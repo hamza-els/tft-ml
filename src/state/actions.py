@@ -837,6 +837,17 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
             by_name[u[0]][1].append(u)
         in_shop = Counter(p["name"] for p in shop_buys if a[1] < p["row"] <= b[0])
         for name, (gone, new) in by_name.items():
+            # copies gone out of view (a tooltip) moments before they merged: not sold, part of the star-up
+            # (counted from the frame last showing them: gone over a fight, they had time to be sold)
+            top = max((s for _, s, _ in new), default=0)
+            need = sum(WEIGHT[s] for _, s, _ in new) - sum(WEIGHT[s] for _, s, _ in gone if s < top) - in_shop[name]
+            for before in changes[:-4:-1] if top > 1 else ():
+                for e in [e for e in before if e["kind"] == "sell" and e["name"] == name and e["star"] < top]:
+                    if rows[b[0]]["frame"] - e["state_frame"] <= 2 * HIDDEN_S and need >= WEIGHT[e["star"]]:
+                        before.remove(e)
+                        gone.append((name, e["star"], tuple(e["from"])))
+                        need -= WEIGHT[e["star"]]
+                        stats["merged_unseen"] += 1
             # a 2+ star unit with no copies to make it from and fewer cards bought than it takes came whole:
             # a Wisp or an orb giving copies (knB6dE8Rbgg/game_02 10740) or a 2-star shop card (10566)
             for u in [u for u in new if u[1] > 1]:

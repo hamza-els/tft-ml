@@ -1348,3 +1348,26 @@ def test_unit_carried_for_seconds_before_its_sale_is_the_one_sold():
             *[_row(f, 22 + price, SHOP_A, board=board[1:]) for f in (18, 19, 20)]]
     sells = [a for a in derive_actions(rows, GAME)[0] if a["kind"] in ("sell", "vanished")]
     assert [(a["kind"], a.get("name"), a.get("value"), proven(a)) for a in sells] == [("sell", who, price, True)]
+
+
+def test_copies_hidden_right_before_they_merge_are_part_of_the_star_up():
+    # QLRxiF-_y_4/game_02 13843-13845: a tooltip hides his bench copies for a frame, then the last card is
+    # bought and all merge: it was read as copies vanishing and as many "bought" with invented gold
+    shop, gone = ["Yorick", "Karma", "Rakan", "Akali", "Kobuko"], ["Yorick", None, "Rakan", "Akali", "Kobuko"]
+    full, hid = [("Karma", 1, 0), ("Karma", 1, 1), ("Shen", 1, 5)], [("Shen", 1, 5)]
+    rows = [_row(10, 9, shop, full), _row(11, 9, shop, full), _row(12, 9, shop, hid), _row(13, 9, shop, hid),
+            _row(14, 8, gone, hid + [("Karma", 2, 0)]), _row(15, 8, gone, hid + [("Karma", 2, 0)])]
+    got = [a for a in derive_actions(rows, GAME)[0]]
+    assert sorted((a["kind"], a["name"], a["confirmed"]) for a in got) == [("buy", "Karma", True), ("star_up", "Karma", True)]
+    assert sorted(next(a for a in got if a["kind"] == "star_up")["from"]) == [["s", 0], ["s", 1]]
+
+
+def test_a_copy_sold_during_the_fight_is_no_part_of_a_star_up_right_after_it():
+    # knB6dE8Rbgg/game_02 10641-10740: Teemo sold mid-fight, a 2-star one given right after the fight; the sale is
+    # dated by the first planning frame without it, but it was last seen long before
+    shop = ["Yorick", "Karma", "Rakan", "Akali", "Kobuko"]
+    rows = [_row(10, 9, shop, [("Teemo", 1, 5)]), _row(11, 9, shop, [("Teemo", 1, 5)]),
+            _row(100, 10, shop), _row(101, 10, shop),
+            _row(103, 10, shop, [("Teemo", 2, 1)]), _row(104, 10, shop, [("Teemo", 2, 1)])]
+    got = [a["kind"] for a in derive_actions(rows, GAME)[0]]
+    assert "sell" in got and "star_up" not in got
