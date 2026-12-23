@@ -366,6 +366,27 @@ def card_stayed(shops: list, name: str, a: int, b: int) -> bool:
     return all((c is not None or k == SPECIAL_SLOT) and (c != name or now[k] == name) for k, c in enumerate(card))
 
 
+def never_offered(rows: list[dict], shops: list, name: str, a: int, b: int) -> bool:
+    """
+    Whether the shop, its slots read all along from row a to row b, shows that no card of this champion can
+    have been bought: none was there, or each one stayed. False when a shop holding one was replaced, or
+    another shop came within a time it was out of view for longer than SHOP_GAP.
+    """
+    start = next((i for i in range(a, -1, -1) if shops[i] is not None), None)
+    if start is None:
+        return False
+    seen = [i for i in range(start, b + 1) if shops[i] is not None]
+    if not all(rows[i].get("shop_kinds") for i in seen):
+        return False
+    for i, j in zip(seen, seen[1:]):
+        if shops[i].count(name) > shops[j].count(name):
+            return False
+        stands = all(x == y for x, y in zip(shops[i], shops[j]) if x and y) and any(x and x == y for x, y in zip(shops[i], shops[j]))
+        if not stands and rows[j]["frame"] - rows[i]["frame"] > SHOP_GAP:
+            return False
+    return rows[b]["frame"] - rows[seen[-1]]["frame"] <= SHOP_GAP
+
+
 def steady_gold(rows: list[dict]) -> list[int | None]:
     """Gold per row where it can be trusted: read with the shop bar, plausible, not a one-row spike."""
     g = [int(r["gold"]) if r.get("gold") is not None and r.get("shop_visible") and 0 <= r["gold"] <= MAX_GOLD
@@ -397,6 +418,8 @@ def _rerolled(a: list | None, b: list | None) -> bool | None:
 
 
 FIGHT_BENCH = True             # use the bench read by slot during fights (fight_snaps)
+SHOP_GAP = 12                  # frames (6 s): a shop out of view longer than this may have been another one meanwhile
+GOLD_FIRST = 2                 # frames a sold unit can still be read on the bench after its gold came in
 PANEL_LOOK = 8                 # frames (4 s) after the sell panel within which its price must come in
 LEFT_LOOK = 8                  # frames (4 s) either side of a gold rise searched for the unit leaving the bench
 SALES_AT_ONCE = 4              # most units sold between two gold readings of a fight
@@ -1305,7 +1328,9 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
     def could_sell_at(e: dict, j: int) -> bool:
         """Whether gold that came in at row j can be this unit's: a unit on the board can't be sold while it fights."""
         if not e["_srow"] < j <= e["_row"]:
-            return False
+            # the gold can show a reading before the unit is seen gone (ev6dfSvJuJ8/game_04 24260)
+            if j != e["_srow"] or rows[e["_row"]]["frame"] - rows[j]["frame"] > GOLD_FIRST:
+                return False
         if e["from"] is None or e["from"][0] != "h" or rows[j].get("planning"):
             return True
         last = next((i for i in range(j, e["_srow"], -1) if plan_snaps[i] is not None), None)
@@ -1497,10 +1522,14 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
         for e in ev:
             e.setdefault("confirmed", False)
             e["stretch"] = sid
-            # proven by the shop itself: the slot read as empty, or a new shop with the reroll button in view
+            # proven by the shop itself: the slot read as empty, a new shop with the reroll button in view, or a
+            # unit that came while the shop never offered it
             if not (e["confirmed"] and st in ("confirmed", "confirmed_fixed")) and (
-                    (e["kind"] == "buy" and e.get("_shop_seen")) or (e["kind"] == "reroll" and rolled_as_shown(e))):
+                    (e["kind"] == "buy" and e.get("_shop_seen")) or (e["kind"] == "reroll" and rolled_as_shown(e))
+                    or (e["kind"] == "gain" and "_srow" in e and never_offered(rows, shops, e["name"], e["_srow"], e["_row"]))):
                 e["confirmed"] = e["linked"] = True
+                if e["kind"] == "gain":
+                    e.setdefault("source", "never_offered")
                 if e["kind"] == "buy":
                     e.setdefault("cost", game.cost(e["name"]) * WEIGHT[e.get("star", 1)])
             e["check"] = "linked" if e.pop("linked", False) else st

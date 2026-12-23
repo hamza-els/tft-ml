@@ -1124,3 +1124,31 @@ def test_purchase_and_reroll_read_off_the_shop_are_proven_where_the_gold_does_no
     got = {a["kind"]: a for a in derive_actions(rows, GAME)[0]}
     assert (got["buy"]["name"], got["buy"]["cost"], got["buy"]["check"], proven(got["buy"])) == ("Karma", 1, "linked", True)
     assert (got["reroll"]["frame"], got["reroll"].get("free"), got["reroll"]["check"], proven(got["reroll"])) == (24, None, "linked", True)
+
+
+@pytest.mark.parametrize("offered, hidden, sure", [(False, False, True), (True, False, False), (False, True, False)])
+def test_unit_whose_card_was_never_in_the_shop_came_free(offered, hidden, sure):
+    # over a round change the gold proves nothing; the shop, read all along, never offered Azir: a carousel
+    # or an orb. Not known when his card was in a shop that a reroll replaced, or the shop was out of view
+    shop = SHOP_B if offered else SHOP_A
+    third = ["Karma", "Shen", "Diana", "Varus", "Rakan"]
+    rows = [_seen(_row(10, 5, shop), "ccccc"), _seen(_row(11, 5, shop), "ccccc"),
+            _seen(_row(16, 5, shop, planning=False), "ccccc"), _seen(_row(22, 5, third, planning=False), "ccccc")]
+    if hidden:
+        rows += [dict(_row(40, None, [None] * 5, planning=False), shop_visible=False)]
+    rows += [_seen(_row(60 if hidden else 28, 17, SHOP_A, [("Azir", 1, 0)], round_num=5), "ccccc"),
+             _seen(_row(61 if hidden else 29, 17, SHOP_A, [("Azir", 1, 0)], round_num=5), "ccccc")]
+    got = [a for a in derive_actions(rows, GAME)[0] if a.get("name") == "Azir"]
+    assert [(a["kind"], proven(a)) for a in got] == [("gain", sure)]
+
+
+def test_sale_whose_gold_shows_a_reading_before_the_unit_is_gone():
+    # ev6dfSvJuJ8/game_04 24259-24261: two orb units sold for 6, the bench still showing them on that reading;
+    # one more gold comes with the reading they are gone on
+    keep, orb = [("Varus", 1, 0)], [("Varus", 1, 0), ("Azir", 1, 2), ("Diana", 1, 3)]
+    rows = [_row(10, 32, SHOP_A, bench=orb), _row(11, 32, SHOP_A, bench=orb),
+            _fight_row(20, 32, orb), _fight_row(21, 32, orb), _fight_row(22, 38, orb), _fight_row(23, 39, keep),
+            _fight_row(24, 39, keep), _fight_row(25, 39, keep), _row(60, 39, SHOP_A, bench=keep), _row(61, 39, SHOP_A, bench=keep)]
+    got = derive_actions(rows, GAME)[0]
+    assert sorted((a["name"], a["value"], a["frame"]) for a in got if a["kind"] == "sell") == [("Azir", 3, 22), ("Diana", 3, 22)]
+    assert all(proven(a) for a in got if a["kind"] == "sell")
