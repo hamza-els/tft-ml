@@ -417,6 +417,45 @@ def _rerolled(a: list | None, b: list | None) -> bool | None:
     return changed >= 2 or (changed == 1 and sum(1 for x, y in zip(a, b) if y and x != y) >= 3)
 
 
+ANIMATE_EVERY = 4              # frames (2 s) between the shops the Wisp "Animate Shop" brings
+ANIMATE_SHOPS = 9              # how many it brings (18 s)
+ANIMATE_LEAST = 4              # this many on the beat, two thirds with no gold gone (he may buy cards), show it at work
+
+
+def unasked_shops(rows: list[dict], shops: list, gold: list, button: list) -> set[int]:
+    """
+    Rows with a new shop the player did not roll for (Set 18's Wisps): one of a run on Animate Shop's beat
+    ("for 18 seconds, your shop rerolls for free every 2 seconds"), or one that cost nothing while the reroll
+    button shows the same count before and after ("All Fives", "Flash Fire": the shop is swapped).
+    """
+    seen = [i for i, s in enumerate(shops) if s is not None]
+    turns = [(i, j) for i, j in zip(seen, seen[1:])
+             if _round(rows[i]) == _round(rows[j]) and _rerolled(shops[i], shops[j])]
+    read = [i for i, g in enumerate(gold) if g is not None]
+    out = set()
+
+    def still(i, j):
+        return gold[i] is not None and gold[j] is not None and gold[j] >= gold[i]
+
+    for i, j in turns:                                  # nothing paid now nor at the next reading, no free one used
+        k = next((q for q in read if q > j), None)
+        if (button[i] is not None and button[i] == button[j] and k is not None and gold[i] is not None
+                and gold[i] == gold[j] == gold[k] and _round(rows[k]) == _round(rows[j])):
+            out.add(j)
+    for q, (i0, j0) in enumerate(turns):
+        beats, start = {}, rows[j0]["frame"]
+        for i, j in turns[q:]:
+            m = (rows[j]["frame"] - start) // ANIMATE_EVERY         # the last beat up to j, if i was before it
+            if m >= ANIMATE_SHOPS:
+                break
+            if start + m * ANIMATE_EVERY > rows[i]["frame"] or (i, j) == (i0, j0):
+                beats[m] = (i, j)
+        if (len(beats) >= ANIMATE_LEAST and len(beats) >= max(beats) and 3 * sum(still(*t) for t in beats.values()) >= 2 * len(beats)
+                and not any(button[i] is not None and button[j] is not None and button[j] < button[i] for i, j in beats.values())):
+            out |= {j for _, j in beats.values()}
+    return out
+
+
 FIGHT_BENCH = True             # use the bench read by slot during fights (fight_snaps)
 SHOP_GAP = 12                  # frames (6 s): a shop out of view longer than this may have been another one meanwhile
 GOLD_FIRST = 2                 # frames a sold unit can still be read on the bench after its gold came in
@@ -910,6 +949,8 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
         return 2 * usual if 2 * usual in shown - USUAL_PRICES else usual
     button = free_counts(rows)
     has_free = free_left(button)
+    unasked = unasked_shops(rows, shops, gold, button)
+    stats["shop_unasked"] = len(unasked)
     specials = special_cards(rows, shops, gold, need, tuple((p["row"], game.cost(p["name"])) for p in shop_buys))
     stats["buy_special_found"] += len(specials)
     # gold is checked on every frame with gold; on planning frames only where the units are
@@ -941,7 +982,7 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
 
     def new_shop(i: int, j: int) -> bool:
         """A new shop between rows i and j that a reroll brought (every round starts with a new one)."""
-        return bool(_rerolled(held[i], shops[j])) and not any(i < c[0] <= j for c in changed)
+        return bool(_rerolled(held[i], shops[j])) and not any(i < c[0] <= j for c in changed) and j not in unasked
 
     def paid_by_rule(a: int, b: int, effects: list) -> list[tuple[int, list]]:
         """

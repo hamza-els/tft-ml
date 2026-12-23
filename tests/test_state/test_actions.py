@@ -1203,3 +1203,60 @@ def test_xp_bought_while_gold_came_in_is_proven_by_the_xp():
     # XP that came with no gold spent (Slow Study) is not bought
     rows = [dict(r, gold=20) for r in rows]
     assert not [a for a in derive_actions(rows, GAME)[0] if a["kind"] == "buy_xp" and proven(a)]
+
+
+# --- shops the game turns over by itself (2026-12-23) ---------------------------------------------
+
+def _shop_no(k):
+    names = ["Yorick", "Karma", "Rakan", "Akali", "Kobuko", "Varus", "Leona", "Azir", "Diana", "Shen", "Lux", "Vi", "Elise"]
+    return [names[(5 * k + q) % len(names)] for q in range(5)]
+
+
+def _shops_every(step, golds, button=None):
+    """A new shop every `step` frames, two frames kept of each."""
+    return [dict(_row(100 + step * k + d, g, _shop_no(k), planning=False), free_rerolls=button)
+            for k, g in enumerate(golds) for d in (0, 1)]
+
+
+@pytest.mark.parametrize("button", [None, 0])
+def test_shop_that_rerolls_itself_every_two_seconds_is_not_his_doing(button):
+    # the Wisp Animate Shop: "for 18 seconds, your shop rerolls for free every 2 seconds"
+    # (eUOJYk4MKaY/game_00 4285-4313, QLRxiF-_y_4/game_02 14292-14320)
+    actions, _ = derive_actions(_shops_every(4, [16] * 7, button), GAME)
+    assert not [a for a in actions if a["kind"] == "reroll"]
+
+
+def test_cards_bought_as_the_shop_rerolls_itself():
+    # QLRxiF-_y_4/game_02 14288: the first of the nine shops, two cards bought on the same half second
+    actions, _ = derive_actions(_shops_every(4, [16, 13, 13, 10, 10, 10, 10]), GAME)
+    assert not [a for a in actions if a["kind"] == "reroll"]
+
+
+def test_reroll_he_pays_for_while_the_shop_rerolls_itself_is_his():
+    rows = _shops_every(4, [16] * 7)
+    extra = [_row(118, 14, SHOP_B, planning=False), _row(119, 14, SHOP_B, planning=False)]
+    rows = [dict(r, gold=14) if r["frame"] >= 118 else r for r in rows if r["frame"] not in (118, 119)]
+    actions, _ = derive_actions(sorted(rows + extra, key=lambda r: r["frame"]), GAME)
+    assert [(a["frame"], a.get("free")) for a in actions if a["kind"] == "reroll"] == [(118, None)]
+
+
+def test_rolls_he_pays_for_at_a_steady_pace_are_his():
+    actions, _ = derive_actions(_shops_every(4, [30, 28, 26, 24, 22, 20, 18]), GAME)
+    assert [a["kind"] for a in actions] == ["reroll"] * 6
+
+
+def test_free_rolls_at_a_steady_pace_are_his_when_the_button_counts_them():
+    rows = _shops_every(4, [16] * 7)
+    for r in rows:
+        r["free_rerolls"] = 8 - (r["frame"] - 100) // 4
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a.get("free")) for a in actions] == [("reroll", True)] * 6
+
+
+def test_new_shop_with_nothing_paid_and_no_free_roll_left_is_no_reroll():
+    # a Wisp that swaps the shop ("All Fives", "Flash Fire"): the button asks for gold before and after,
+    # and none went (Lg5Nucgkfqo/game_09 61709)
+    rows = [dict(_row(f, 28, s, planning=False), free_rerolls=0) for f, s in (
+        (10, SHOP_A), (11, SHOP_A), (12, SHOP_B), (13, SHOP_B), (14, SHOP_B))]
+    actions, _ = derive_actions(rows, GAME)
+    assert actions == []
