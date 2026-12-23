@@ -612,10 +612,10 @@ def test_unit_gone_and_bought_again_from_the_shop_is_sold_and_bought():
     assert sorted(k for k, _ in _kinds(actions)) == ["buy", "sell"]
 
 
-def test_unit_gone_for_long_is_not_filled_in():
-    actions, _ = derive_actions(_hidden([("Azir", 1, 3), ("Karma", 1, 8)], gap=12), GAME)
-    assert "sell" in [k for k, _ in _kinds(actions)] or "vanished" in [k for k, _ in _kinds(actions)] \
-        or "reread" in [k for k, _ in _kinds(actions)]
+def test_unit_gone_for_long_while_no_gold_moved_never_left():
+    # out of view for longer than HIDDEN_S, but the gold stood still all the time: not sold (2026-12-23)
+    actions, stats = derive_actions(_hidden([("Azir", 1, 3), ("Karma", 1, 8)], gap=12), GAME)
+    assert actions == [] and stats["put_back"]
 
 
 def test_rerolls_while_the_button_is_covered_are_free_when_free_ones_are_left_after():

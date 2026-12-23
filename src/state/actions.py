@@ -55,6 +55,7 @@ from itertools import combinations
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
+from src.state.economy import ROUND_XP, WIN_GOLD, is_next, is_pve, round_income, win_rows
 from src.state.events import _shop, purchases
 from src.state.units import sell_panel
 
@@ -254,6 +255,10 @@ def _rerolled(a: list | None, b: list | None) -> bool | None:
 
 
 FIGHT_BENCH = True             # use the bench read by slot during fights (fight_snaps)
+SALES_AT_ONCE = 4              # most units sold between two gold readings of a fight
+STARS = (1, 2, 3, 4)
+STAR_DIP_ROWS = 20             # a star reading lower than before for longer than twice this many rows, to the end of
+                               # the unit's stay, is taken as real
 HIDDEN_S = 4                   # a unit out of view at most this long and back at its spot never left
 
 
@@ -290,6 +295,51 @@ def fill_hidden(snaps: list, rows: list[dict], shops: list) -> int:
                 snaps[q] = tuple(sorted(snaps[q] + (u,)))
             count += 1
     return count
+
+
+def steady_stars(snaps: list) -> int:
+    """
+    A unit's star never goes down. Along each stretch of rows where a champion stands there exactly once, its
+    star is the rising (or equal) course that agrees with the most rows: a Big Furry Friend's rider shares
+    one badge with it and read 3, 2, 3 stars (Cu-Mg0jpCSs/game_02 13381-13497), a sale of a 3-star and
+    three buys. A drop stays when the lower star is there for good (sold, and a new copy bought).
+    Changes snaps in place; returns how many readings were changed.
+    """
+    runs, live = [], {}
+    for i, snap in enumerate(snaps):
+        if snap is None:
+            continue
+        count = Counter(u[0] for u in snap)
+        for name in [n for n in live if count[n] != 1]:
+            runs.append((name, live.pop(name)))
+        for name, star, _ in snap:
+            if count[name] == 1:
+                live.setdefault(name, []).append((i, star))
+    changed = 0
+    for name, run in runs + list(live.items()):
+        stars = [x for _, x in run]
+        if all(a <= b for a, b in zip(stars, stars[1:])):
+            continue
+        last = len(run) - max(k for k in range(1, len(run)) if stars[k] < stars[k - 1])
+        if last > 2 * STAR_DIP_ROWS:                    # lower from there on, for long: not a misread
+            continue
+        best = [(sum(x != s for x in stars[:1]), None) for s in STARS]
+        back = []
+        for x in stars[1:]:
+            row, step = [], []
+            for k, s in enumerate(STARS):
+                c, q = min((best[q][0], -q) for q in range(k + 1))
+                row.append((c + (x != s), None)), step.append(-q)
+            best, back = row, back + [step]
+        k = min(range(len(STARS)), key=lambda k: best[k][0])
+        course = [k]
+        for step in reversed(back):
+            course.append(step[course[-1]])
+        for (i, star), k in zip(run, reversed(course)):
+            if star != STARS[k]:
+                snaps[i] = tuple(sorted((n, STARS[k] if n == name else s, p) for n, s, p in snaps[i]))
+                changed += 1
+    return changed
 
 
 def fight_snaps(snaps: list, rows: list[dict], skip: set) -> list:
@@ -349,11 +399,61 @@ def free_left(counts: list[int | None]) -> list[bool]:
     return out
 
 
+def proven(a: dict) -> bool:
+    """The gold around this action adds up exactly, without assumed income."""
+    return bool(a["confirmed"]) and a["check"] in ("confirmed", "confirmed_fixed", "linked")
+
+
+def doubt(actions: list[dict]) -> int:
+    """How much of a game's actions the gold does not prove (rereads and gold assumed to be income count too)."""
+    return sum(not proven(a) for a in actions if a["kind"] != "income") + sum(
+        a["kind"] == "vanished" or (a["kind"] == "income" and not a.get("source")) for a in actions)
+
+
+def _hidden_pairs(actions: list[dict]) -> list[tuple]:
+    """
+    A unit gone without its sale's gold and the same champion and star back later with no card bought:
+    [(name, star, spot, state frame it was last seen on, frame it is back on)], closest pairs first.
+    """
+    out = []
+    gone = [a for a in actions if a["kind"] in ("sell", "vanished") and not (a["kind"] == "sell" and proven(a))]
+    back = [a for a in actions if a["kind"] in ("buy", "gain") and a.get("slot") is None and a.get("to")]
+    for x in gone:
+        for y in back:
+            start = x.get("unit_state_frame", x["state_frame"])
+            if (y["name"], y.get("star", 1)) == (x["name"], x.get("star", 1)) and y["state_frame"] >= start:
+                out.append((x["name"], x.get("star", 1), tuple(x["from"]), start, y["frame"]))
+                break
+    return sorted(out, key=lambda p: p[4] - p[3])
+
+
 def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[list[dict], dict]:
     """
     One game's cleaned rows (frame order) -> (actions, stats). Each action:
     {"kind", "state_frame", "frame", ... kind's fields ..., "confirmed": bool, "stretch": id}.
+
+    A unit that went without gold and came back without a card may only have been out of view (tooltips,
+    effects, dragged units: kLX5YxRApcc/game_02 12273-12291). Each such pair is tried with the unit put back
+    in between, and kept that way when less of the game is left unproven by the gold (doubt).
     """
+    actions, stats = _derive(rows, game, debug)
+    put_back, tried = [], set()
+    while True:
+        pair = next((p for p in _hidden_pairs(actions) if p not in tried), None)
+        if pair is None:
+            break
+        tried.add(pair)
+        a, s = _derive(rows, game, None, put_back + [pair])
+        if doubt(a) < doubt(actions):
+            actions, stats, put_back = a, s, put_back + [pair]
+    stats["put_back"] = len(put_back)
+    for a in actions:
+        a.pop("unit_state_frame", None)
+    return actions, stats
+
+
+def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = ()) -> tuple[list[dict], dict]:
+    """One pass of derive_actions; put_back: units to keep in the sets between two frames (_hidden_pairs)."""
     skip = NOT_UNITS | set(game.extra_units)
     try:
         from src.vision.bench import BENCH_OBJECTS
@@ -370,6 +470,11 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
              for r in rows]
     shops = [_shop(r) for r in rows]
     stats["hidden_put_back"] = fill_hidden(snaps, rows, shops)
+    for name, star, spot, f0, f1 in put_back:
+        for i in range(n):
+            if snaps[i] is not None and f0 < rows[i]["frame"] < f1:
+                snaps[i] = tuple(sorted(snaps[i] + ((name, star, spot),)))
+    stats["star_dips"] = steady_stars(snaps)
     plan_snaps = snaps
     if FIGHT_BENCH:
         snaps = fight_snaps(snaps, rows, skip)
@@ -391,6 +496,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
             if snaps[i] == settled[k][2]:
                 in_settled[i] = k
 
+    shop_buys = purchases(rows, game)
     # unit changes between consecutive settled sets
     changes = []                                            # one per settled-set change
     for k in range(1, len(settled)):
@@ -407,7 +513,14 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
             by_name[u[0]][0].append(u)
         for u in appeared:
             by_name[u[0]][1].append(u)
+        in_shop = Counter(p["name"] for p in shop_buys if a[1] < p["row"] <= b[0])
         for name, (gone, new) in by_name.items():
+            # a 2+ star unit with no copies to make it from and fewer cards bought than it takes came whole:
+            # a Wisp or an orb giving copies (knB6dE8Rbgg/game_02 10740) or a 2-star shop card (10566)
+            for u in [u for u in new if u[1] > 1]:
+                if not [x for x in gone if x[1] < u[1]] and in_shop[name] < WEIGHT[u[1]]:
+                    new.remove(u)
+                    ev.append({"kind": "buy", "name": name, "star": u[1], "to": list(u[2])})
             top = max((s for _, s, _ in new), default=0)
             absorbed = [u for u in gone if u[1] < top]
             sold = [u for u in gone if u[1] >= top]
@@ -434,13 +547,10 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
         # counted (4U1ElMhf6m8/game_04 20767: Kennen in another look read as Varus at 0.2-0.5: a sale and
         # three buys). A star-up made of standing copies, or with its card in the shop, stays.
         cards = {nm for i in range(a[1], b[0] + 1) for nm in (_shop(rows[i]) or []) if nm}
-        for st in [e for e in ev if e["kind"] == "star_up" and not e["from"] and e["name"] not in cards]:
-            copies = [e for e in ev if e["kind"] == "buy" and e["name"] == st["name"]]
-            x = next((e for e in ev if e["kind"] == "sell" and e["from"] == st["to"] and e["star"] == st["star"]), None)
-            if x is not None and all(e.get("into") == st["to"] for e in copies):
-                x["kind"] = st["kind"] = "reread"
-                gone_ids = {id(e) for e in copies}
-                ev = [e for e in ev if id(e) not in gone_ids]
+        for y in [e for e in ev if e["kind"] == "buy" and e.get("star", 1) > 1 and e["name"] not in cards]:
+            x = next((e for e in ev if e["kind"] == "sell" and e["from"] == y["to"] and e["star"] == y["star"]), None)
+            if x is not None:
+                x["kind"] = y["kind"] = "reread"
                 stats["reread_star"] += 1
         for e in ev:
             e["state_frame"], e["frame"] = rows[a[1]]["frame"], rows[b[0]]["frame"]
@@ -453,8 +563,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
         changes.append(ev)
     unit_events = [e for ev in changes for e in ev]
 
-    # shop purchases (slot known): matched to unit buys of that champion nearby
-    shop_buys = purchases(rows, game)
+    # shop purchases (slot known) are matched to unit buys of that champion nearby
     # a unit change over frames where units aren't read (a fight, scouting): its buys happened in
     # there and the shop dates them. Each such unit buy takes the first purchase of that champion
     # inside its window; the purchase then stands for it (with where it went) and the unit buy is
@@ -507,7 +616,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
         if u is None:
             e["unit_unseen"] = True
         else:
-            e.update({k: u[k] for k in ("to", "into") if k in u})
+            e.update({k: u[k] for k in ("to", "into", "star") if k in u})
             e["unit_frame"] = u["frame"]
         return e
 
@@ -531,23 +640,59 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
     checkpoints = [i for i in range(n) if gold[i] is not None and _round(rows[i]) is not None
                    and shops[i] is not None and (snaps[i] is None or i in in_settled) and i not in blocked]
     actions = []
+    rounds = [(i, _round(r)) for i, r in enumerate(rows) if _round(r) is not None]
+    changed = [(j, x, y) for (_, x), (j, y) in zip(rounds, rounds[1:]) if x != y]      # (row, old round, new round)
+    wins = win_rows(rows)
+
+    def one_round_on(a: int, b: int):
+        """The round change between rows a and b if there is exactly one, to the very next round."""
+        got = [c for c in changed if a < c[0] <= b]
+        return got[0] if len(got) == 1 and is_next(got[0][1], got[0][2]) else None
+
+    def new_shop(i: int, j: int) -> bool:
+        """A new shop between rows i and j that a reroll brought (every round starts with a new one)."""
+        return bool(_rerolled(shops[i], shops[j])) and not any(i < c[0] <= j for c in changed)
+
+    def paid_by_rule(a: int, b: int, effects: list) -> list[tuple[int, list]]:
+        """
+        Gold the game paid between rows a and b by its own rules (economy.py), likeliest first:
+        [(gold, [(row, gold, source)])]. Interest is on the gold held at the change, so actions that
+        may be on either side of it (effects: (first row, last row, gold, id)) can give another amount.
+        """
+        won = [(w, WIN_GOLD, "win") for w in sorted(wins) if a < w <= b]
+        out, change = [], one_round_on(a, b)
+        for got in ([won, []] if won else [[]]):
+            total = sum(x[1] for x in got)
+            if change is None:
+                out.append((total, got))
+                continue
+            c, _, new = change
+            q = next(i for i in range(c - 1, a - 1, -1) if gold[i] is not None)
+            near = [g for s0, s1, g, _ in effects if s1 > q and s0 < c] + [x[1] for x in got if x[0] > q]
+            streak = next((rows[i]["streak"] for i in range(c, b + 1) if rows[i].get("streak") is not None), None)
+            lo, hi = gold[q] + sum(g for g in near if g < 0), gold[q] + sum(g for g in near if g > 0)
+            amounts = [round_income(new, gold[q], streak)]
+            amounts += sorted({round_income(new, h, streak) for h in range(max(0, lo), hi + 1)} - set(amounts))
+            out += [(total + v, got + [(c, v, "round")] if v else got) for v in amounts]
+        return out
 
     def solve(a: int, b: int, fixes_max: int):
         """The gold check over rows a..b: None if it can't be closed (fixes_max 0), else the outcome."""
         ra, rb = rows[a], rows[b]
+        crosses = _round(ra) != _round(rb)
         ev = [e for e in unit_events if a < e["_row"] <= b]
         dg = gold[b] - gold[a]
         max_r = 4 + 4 * max(1, (rb["frame"] - ra["frame"]) // 2)     # 2 frames a second; a few rolls a second at most
         xp = _xp_gain(ra, rb, need)
         seen = [i for i in range(a, b + 1) if shops[i] is not None]
-        turns = sum(_rerolled(shops[i], shops[j]) for i, j in zip(seen, seen[1:]))
+        turns = sum(new_shop(i, j) for i, j in zip(seen, seen[1:]))
         shop_new = turns > 0
         rolled_away = {nm for i, j in zip(seen, seen[1:]) if _rerolled(shops[i], shops[j]) for nm in shops[i] if nm}
         shop_known = len(seen) >= 2 and seen[0] == a and seen[-1] == b
         # the reroll button's count: each fall is that many free rerolls (they are always used up
         # before a reroll costs gold), so what the gold says is left for paid ones only
         shown = [i for i in range(a, b + 1) if button[i] is not None]
-        new_at = [j for i, j in zip(seen, seen[1:]) if _rerolled(shops[i], shops[j])]
+        new_at = [j for i, j in zip(seen, seen[1:]) if new_shop(i, j)]
         drops_f = []                                     # (row, burst): at the new shops seen, the rest at the fall
         for i, j in zip(shown, shown[1:]):
             c = max(0, button[i] - button[j])
@@ -565,7 +710,9 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
                 return False
             return not shop_known or (R + (F or 0) > 0) == shop_new
         buys = [e for e in ev if e["kind"] == "buy"]
-        sells = [e for e in ev if e["kind"] == "sell" and not e.get("_late")]
+        # a unit gone over a fight: priced here when it can't have been sold before (all gold since it was
+        # last seen is accounted for: leak = the last row up to which some was not)
+        sells = [e for e in ev if e["kind"] == "sell" and (not e.get("_late") or e["_srow"] >= leak)]
         # shop cards bought here whose unit never showed (bench unread, merged away)
         left = Counter(e["name"] for e in buys)
         extra = []
@@ -586,14 +733,23 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
             if xp is not None:
                 xp -= sp["xp"]                                   # XP that came with the card, not bought
         buys = buys + extra
+        # every round brings XP too, at its start (a moment later on some)
+        if xp is not None and xp % XP_PER_BUY == ROUND_XP and any(
+                a < c[0] <= b or 0 <= ra["frame"] - rows[c[0]]["frame"] <= 2 * LAG_S for c in changed):
+            xp -= ROUND_XP
         if xp is None or xp < 0 or xp % XP_PER_BUY or xp // XP_PER_BUY > max_r:
             if not fixes_max:
                 return None
             return {"status": "xp_unread" if xp is None else "xp_odd", "ev": ev + extra, "free_rows": drops_f}
         X = xp // XP_PER_BUY
-        cost = {id(e): e["cost"] if e["kind"] == "buy_special" else game.cost(e["name"]) for e in buys}
+        cost = {id(e): e["cost"] if e["kind"] == "buy_special" else game.cost(e["name"]) * WEIGHT[e.get("star", 1)]
+                for e in buys}
         val = {id(e): sell_value(game.cost(e["name"]), e.get("star", 1)) for e in sells}
-        for fixes in range(fixes_max + 1):
+        effects = ([(e.get("_srow", e["_row"] - 1), e["_row"], -cost[id(e)], id(e)) for e in buys]
+                   + [(e["_srow"], e["_row"], val[id(e)], id(e)) for e in sells]
+                   + [(a, b, -XP_COST, 0)] * X + [(a, b, -REROLL_COST, 0)] * turns)
+        rules = paid_by_rule(a, b, effects)
+        for fixes, (ruled, why) in ((f, x) for f in range(fixes_max + 1) for x in rules):
             for k_gain in range(min(fixes, len(buys)) + 1):
                 k_drop = fixes - k_gain
                 if k_drop > len(sells):
@@ -606,15 +762,19 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
                                            and e.get("name") not in rolled_away], k_gain):
                     for drops in combinations(sells, k_drop):
                         g, d = {id(e) for e in gains}, {id(e) for e in drops}
-                        resid = (dg - sum(v for k, v in val.items() if k not in d)
+                        resid = (dg - ruled - sum(v for k, v in val.items() if k not in d)
                                  + sum(v for k, v in cost.items() if k not in g) + XP_COST * X)
                         if resid > 0 or resid % REROLL_COST:
                             continue
                         R = -resid // REROLL_COST
                         if not rolls_fit(R):
                             continue
+                        if (g or d) and crosses and (ruled, why) not in paid_by_rule(
+                                a, b, [x for x in effects if x[3] not in g | d]):
+                            continue                         # interest on gold those would have brought or cost
                         return {"status": "confirmed" if not fixes else "confirmed_fixed", "ev": ev + extra,
-                                "g": g, "d": d, "R": R, "X": X, "cost": cost, "val": val, "free_rows": drops_f}
+                                "g": g, "d": d, "R": R, "X": X, "cost": cost, "val": val, "free_rows": drops_f,
+                                "ruled": why}
         if fixes_max:
             # units whose card was in no shop shown around their appearance were not bought, however
             # many (back in view after a tooltip, a landing...; 4U1ElMhf6m8/game_04 20260: Zyra bought,
@@ -625,21 +785,27 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
                 around = [shops[i] for i in range(min(a, e.get("_srow", a)), max(b, e["_row"]) + 1) if shops[i]]
                 return bool(around) and not any(e["name"] in sh for sh in around)
             never = {id(e) for e in buys if unsold(e)}
-            if never:
-                resid = dg - sum(val.values()) + sum(v for k, v in cost.items() if k not in never) + XP_COST * X
+            for ruled, why in rules if never else ():
+                resid = dg - ruled - sum(val.values()) + sum(v for k, v in cost.items() if k not in never) + XP_COST * X
                 R = -resid // REROLL_COST
-                out = {"ev": ev + extra, "g": never, "d": set(), "X": X, "cost": cost, "val": val, "free_rows": drops_f}
+                out = {"ev": ev + extra, "g": never, "d": set(), "X": X, "cost": cost, "val": val, "free_rows": drops_f,
+                       "ruled": why}
                 if resid <= 0 and resid % REROLL_COST == 0 and rolls_fit(R):
                     return {"status": "confirmed_fixed", "R": R, **out}
+                if crosses:                              # loot, carousels...: gold can't tell more here
+                    continue
                 if resid > 0 and (F or not (shop_known and shop_new)):
                     return {"status": "income", "R": 0, "income": resid, **out}
                 if resid == 0 and shop_known and shop_new:
                     return {"status": "free_reroll", "R": 0, "free": True, **out}
-            # gold that came from no action of his: round-win gold, orbs, augments, traits
-            resid = dg - sum(val.values()) + sum(cost.values()) + XP_COST * X
-            if resid > 0 and (F or not (shop_known and shop_new)):
-                return {"status": "income", "ev": ev + extra, "g": set(), "d": set(), "R": 0, "X": X,
-                        "cost": cost, "val": val, "income": resid, "free_rows": drops_f}
+            if crosses:
+                return None
+            # gold that came from no action of his: orbs, augments, traits
+            for ruled, why in rules:
+                resid = dg - ruled - sum(val.values()) + sum(cost.values()) + XP_COST * X
+                if resid > 0 and (F or not (shop_known and shop_new)):
+                    return {"status": "income", "ev": ev + extra, "g": set(), "d": set(), "R": 0, "X": X,
+                            "cost": cost, "val": val, "income": resid, "free_rows": drops_f, "ruled": why}
             # the shop turned over and no gold went: free rerolls (augments, items, traits)
             if resid == 0 and shop_known and shop_new:
                 return {"status": "free_reroll", "ev": ev + extra, "g": set(), "d": set(), "R": 0, "X": X,
@@ -660,19 +826,28 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
     # exactly is extended over the next checkpoints (the gold counter updates a moment after a
     # sale or buy shows: 4U1ElMhf6m8/game_00 frames 1555 -> 1558), else closed with fixes
     events_by_stretch, status_of = {}, {}
-    k, sid = 0, 0
+    k, sid, leak = 0, 0, checkpoints[0] if checkpoints else 0
     while k < len(checkpoints) - 1:
         a = checkpoints[k]
         found, m = None, k + 1
         for mm in range(k + 1, min(len(checkpoints), k + 1 + MAX_EXTEND)):
             b = checkpoints[mm]
-            if _round(rows[b]) != _round(rows[a]) or (mm > k + 1 and rows[b]["frame"] - rows[a]["frame"] > 2 * LAG_S):
+            if (_round(rows[b]) != _round(rows[a]) and not one_round_on(a, b)) or (mm > k + 1 and rows[b]["frame"] - rows[a]["frame"] > 2 * LAG_S):
                 break
             found = solve(a, b, 0)
             if found:
                 m = mm
                 break
         b = checkpoints[m]
+        if found is None:
+            if one_round_on(a, b):
+                found = solve(a, b, MAX_FIX)
+                if found is not None and "R" in found:
+                    for e in found["ev"]:
+                        if id(e) in found["g"]:
+                            e["source"] = "between_rounds"
+                else:
+                    found = None
         if found is None:
             if _round(rows[b]) != _round(rows[a]):
                 # between rounds income lands, so gold can't check. Units that appear here are
@@ -693,11 +868,13 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
             else:
                 found = solve(a, b, MAX_FIX)
         status_of[sid] = found["status"]
+        if found["status"] not in ("confirmed", "confirmed_fixed"):
+            leak = b
         ev = found["ev"]
         if "R" in found:
             g, d, R, X = found["g"], found["d"], found["R"], found["X"]
             for e in ev:
-                if e.get("_late") or e["kind"] == "reread":
+                if (e.get("_late") and id(e) not in found["val"]) or e["kind"] == "reread":
                     continue
                 if id(e) in g:
                     e["kind"] = "gain"
@@ -708,8 +885,15 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
                 elif e["kind"] == "sell":
                     e["value"] = found["val"][id(e)]
                 e["confirmed"] = True
+                if e.get("_late") and e["kind"] == "sell":   # sold where its gold came in
+                    read = [i for i in range(a, b + 1) if gold[i] is not None]
+                    j = next(((i, j) for i, j in zip(read, read[1:]) if gold[j] - gold[i] == e["value"]
+                              and e["_srow"] < j <= e["_row"]), None)
+                    if j is not None and j[1] < e["_row"]:
+                        e["unit_frame"], e["frame"], e["state_frame"] = e["frame"], rows[j[1]]["frame"], rows[j[0]]["frame"]
+                        e["_row"], e["_srow"] = j[1], j[0]
             seen = [i for i in range(a, b + 1) if shops[i] is not None]
-            turns = [j for i, j in zip(seen, seen[1:]) if _rerolled(shops[i], shops[j])]
+            turns = [j for i, j in zip(seen, seen[1:]) if new_shop(i, j)]
             for j, _ in found.get("free_rows") or ():    # shops a free reroll brought are not a paid one's
                 near = min(turns, key=lambda t: abs(t - j), default=None)
                 if near is not None and len(turns) > R:
@@ -718,6 +902,9 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
                 R = len(turns)
             elif len(turns) > R:                         # the paid ones are where the gold fell most
                 turns = sorted(sorted(turns, key=lambda t: -gold_fall(t))[:R])
+            for q, got, source in found.get("ruled") or ():
+                ev.append({"kind": "income", "gold": got, "source": source, "state_frame": rows[max(a, q - 1)]["frame"],
+                           "frame": rows[q]["frame"], "_row": q, "confirmed": True})
             if found.get("income"):
                 ev.append({"kind": "income", "gold": found["income"], "state_frame": rows[a]["frame"],
                            "frame": rows[b]["frame"], "_row": b, "confirmed": True})
@@ -743,7 +930,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
             have = Counter(e["_row"] for e in ev if e["kind"] == "reroll" and not e.get("burst"))
             seen = [i for i in range(a, b + 1) if shops[i] is not None]
             for i, j in zip(seen, seen[1:]):
-                if not _rerolled(shops[i], shops[j]) or have[j] or (button[i] and button[i] == button[j]):
+                if not new_shop(i, j) or have[j] or (button[i] and button[i] == button[j]):
                     continue
                 ev.append({"kind": "reroll", "state_frame": rows[max(a, j - 1)]["frame"], "frame": rows[j]["frame"],
                            "_row": j, "confirmed": False,
@@ -756,7 +943,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
     # planning frame whose sell value came in as unexplained gold during the fight was sold then
     every = [e for ev in events_by_stretch.values() for e in ev]
     unseen = [e for e in every if e["kind"] == "buy" and e.get("unit_unseen")]
-    income = [e for e in every if e["kind"] == "income"]
+    income = [e for e in every if e["kind"] == "income" and not e.get("source")]
     drop = set()
 
     for e in unit_events:
@@ -770,18 +957,64 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
                 p["to"], p["unit_frame"] = e.get("to"), e["frame"]
                 drop.add(id(e))
                 stats["linked_buy"] += 1
-        elif e["kind"] in ("sell", "vanished"):
-            value = sell_value(game.cost(e["name"]), e.get("star", 1))
-            g = next((g for g in income if g["gold"] == value and e["_srow"] < g["_row"] <= e["_row"]
-                      # a unit on the board can't be sold while it fights
-                      and (e["from"][0] != "h" or rows[g["_row"]].get("planning"))), None)
-            if g is not None:
-                income.remove(g)
-                g.update(kind="sell", name=e["name"], star=e.get("star", 1), value=value, unit_frame=e["frame"],
-                         **{"from": e["from"]})
-                g.pop("gold", None)
-                drop.add(id(e))
-                stats["linked_sell"] += 1
+    late = [e for e in unit_events if e["kind"] in ("sell", "vanished") and not e.get("confirmed") and "_srow" in e]
+    worth = {id(e): sell_value(game.cost(e["name"]), e.get("star", 1)) for e in late}
+
+    def could_sell_at(e: dict, j: int) -> bool:
+        """Whether gold that came in at row j can be this unit's: a unit on the board can't be sold while it fights."""
+        if not e["_srow"] < j <= e["_row"]:
+            return False
+        if e["from"][0] != "h" or rows[j].get("planning"):
+            return True
+        last = next((i for i in range(j, e["_srow"], -1) if plan_snaps[i] is not None), None)
+        return last is not None and not any(u[0] == e["name"] and u[2] == tuple(e["from"]) for u in plan_snaps[last])
+
+    def sales_for(g: dict) -> list[tuple]:
+        """The sets of gone units whose prices add up to a gold rise (up to SALES_AT_ONCE), fewest first."""
+        may = [e for e in late if id(e) not in drop and could_sell_at(e, g["_row"])]
+        out, kinds = [], set()
+        for size in range(1, SALES_AT_ONCE + 1):
+            for sold in combinations(may, size):
+                what = tuple(sorted((e["name"], e.get("star", 1)) for e in sold))      # two Azirs: one answer
+                if what not in kinds and sum(worth[id(e)] for e in sold) == g["gold"]:
+                    kinds.add(what), out.append(sold)
+        return out
+
+    # gold rises and the units that may explain them, in groups that share units: when a group's rises use
+    # up all its units, each was sold, even if equal prices leave open which came first
+    groups = []
+    for g in income:
+        ids = {id(e) for sold in sales_for(g) for e in sold}
+        if ids:
+            near = [x for x in groups if x & ids]
+            groups = [x for x in groups if not x & ids] + [ids.union(*near)]
+    found_sales = []
+    # the gold rises only one set of gone units can explain first, each leaving fewer for the rest
+    while True:
+        fits = [(g, sales_for(g)) for g in income]
+        fits = sorted(((g, f) for g, f in fits if f), key=lambda x: (len(x[1]), len(x[1][0]), x[0]["_row"]))
+        if not fits:
+            break
+        g, sets = fits[0]
+        income.remove(g)
+        gold_in = g.pop("gold")
+        home = next(ev for ev in events_by_stretch.values() if any(e is g for e in ev))
+        # sure when nothing else fits it, unless monsters drop gold (PvE rounds)
+        rnd = _round(rows[g["_row"]])
+        sure = len(sets) == 1 and not (rnd is not None and is_pve(rnd))
+        for q, e in enumerate(sets[0]):
+            x = g if q == 0 else dict(g)
+            x.update(kind="sell", name=e["name"], star=e.get("star", 1), value=worth[id(e)], unit_frame=e["frame"],
+                     unit_state_frame=e["state_frame"], linked=sure, **{"from": e["from"]})
+            found_sales.append((id(e), x, rnd is not None and is_pve(rnd)))
+            if q:
+                home.append(x)
+            drop.add(id(e))
+        assert gold_in == sum(worth[id(e)] for e in sets[0])
+        stats["linked_sell"] += len(sets[0])
+    for u, x, pve in found_sales:
+        if not pve and all(q in drop for q in next((ids for ids in groups if u in ids), {None})):
+            x["linked"] = True
     for sid in list(events_by_stretch):
         events_by_stretch[sid] = [e for e in events_by_stretch[sid] if id(e) not in drop]
     placed = {id(e) for ev in events_by_stretch.values() for e in ev}
@@ -825,7 +1058,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
         for e in ev:
             e.setdefault("confirmed", False)
             e["stretch"] = sid
-            e["check"] = st
+            e["check"] = "linked" if e.pop("linked", False) else st
             actions.append(e)
     order = {"sell": 0, "buy": 1, "gain": 1, "buy_special": 1, "star_up": 2, "reroll": 3, "buy_xp": 4}
     actions.sort(key=lambda e: (e["_row"], order.get(e["kind"], 5)))
