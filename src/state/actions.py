@@ -381,7 +381,7 @@ def card_star(rows: list[dict], shops: list, row: int, slot: int, cost: int) -> 
             continue
         if name is None:
             name = shops[i][slot]
-        if name is None or shops[i][slot] != name or rows[row]["frame"] - rows[i]["frame"] > CARD_LOOK:
+        if name is None or shops[i][slot] != name or rows[row]["frame"] - rows[i]["frame"] > PRICE_LOOK:
             return None
         price = (rows[i].get("shop_prices") or [None] * 5)[slot]
         if price in (cost, WEIGHT[2] * cost):
@@ -494,7 +494,7 @@ def unasked_shops(rows: list[dict], shops: list, gold: list, button: list) -> se
 FIGHT_BENCH = True             # use the bench read by slot during fights (fight_snaps)
 MOVES = ("move_board", "move_bench", "to_board", "to_bench")
 CARRY = 20                     # frames (10 s): how long a unit may hang from the cursor before it is sold
-CARD_LOOK = 120                # frames (60 s): how far back a bought card's printed price is looked for
+PRICE_LOOK = 120               # frames (60 s): how far back a bought card's printed price is looked for
 SHOP_GAP = 12                  # frames (6 s): a shop out of view longer than this may have been another one meanwhile
 GOLD_FIRST = 2                 # frames a sold unit can still be read on the bench after its gold came in
 PANEL_LOOK = 8                 # frames (4 s) after the sell panel within which its price must come in

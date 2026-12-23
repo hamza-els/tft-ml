@@ -1371,3 +1371,11 @@ def test_a_copy_sold_during_the_fight_is_no_part_of_a_star_up_right_after_it():
             _row(103, 10, shop, [("Teemo", 2, 1)]), _row(104, 10, shop, [("Teemo", 2, 1)])]
     got = [a["kind"] for a in derive_actions(rows, GAME)[0]]
     assert "sell" in got and "star_up" not in got
+
+
+def test_a_shop_seen_only_long_after_a_unit_came_does_not_say_its_card_stayed():
+    # CARD_LOOK was defined twice (4 rows, then 120 frames for the printed prices): the shop was taken as the
+    # same one however long it had been out of view after the unit showed up
+    from src.state.actions import card_stayed
+    assert card_stayed([SHOP_A, SHOP_A, None, None, SHOP_A], "Karma", 0, 2)
+    assert not card_stayed([SHOP_A, SHOP_A] + [None] * 10 + [SHOP_A], "Karma", 0, 2)
