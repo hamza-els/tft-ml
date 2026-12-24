@@ -659,3 +659,12 @@ def test_clones_do_not_make_another_unit_look_temporary():
     rows = [dict(r, board_counter=[6, 6]) for r in _rows([units] * 6)]
     out, stats = clean_units(rows, [6] * 6, game, rounds=[(6, 1)] * 6)
     assert stats["temporary_rounds"] == 0
+
+
+def test_a_counter_far_below_the_units_clearly_read_is_a_misread():
+    # Set 19 (y9MEXIgsZhw/game_00): a grown Dr. Mundo stands before the "9/9", read as "2" for 30 frames;
+    # the board of eight clearly read units was cut to two
+    names = ["Garen", "Sona", "Taric", "Lux", "Ashe"]
+    rows = _counted([[_unit(f"h0{c}", n) for c, n in enumerate(names)]] * 4, 2)
+    out, _ = clean_units(rows, [9] * 4, load_game_data(), [(4, 1)] * 4)
+    assert all(len(o["board"]) == 5 for o in out)

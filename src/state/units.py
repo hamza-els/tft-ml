@@ -341,6 +341,7 @@ COUNTER_MAX_BONUS = 3     # team size read above level + this is a misread
 CARRY_LOOKBACK = 6        # read frames back a vanished unit may be carried from (counter permitting)
 COUNTER_WINDOW = 2        # unit count: read frames either side that are compared
 COUNTER_AGREE = 2         # ...and how many readings (incl. the frame's own) must agree
+COUNTER_SHORT = 2         # a count this far under the units clearly read (p >= P_SURE, on their hex) is a misread
 
 
 def _counter_team_sizes(rows, read, levels, rounds) -> dict[int, int]:
@@ -363,18 +364,32 @@ def _counter_team_sizes(rows, read, levels, rounds) -> dict[int, int]:
     return {k: best[rounds[i]] for k, i in enumerate(read) if rounds[i] in best}
 
 
-def _counter_units(rows, read, rounds) -> dict[int, int]:
+def _clear_units(row: dict, game=None) -> int:
+    """Team slots of the board units surely read on their own hex (no loose bar) on this frame."""
+    names, used = Counter(), 0
+    for u in row.get("units_raw") or ():
+        if u["at"][0] == "h" and u.get("name") and not u.get("loose") and (u.get("p") or 0) >= P_SURE:
+            used += game.slots(u["name"], names[u["name"]]) if game is not None else 1
+            names[u["name"]] += 1
+    return used
+
+
+def _counter_units(rows, read, rounds, game=None) -> dict[int, int]:
     """
     Units on the board from the counter, per read frame: only when the
     reading agrees with at least COUNTER_AGREE readings (its own included)
     among the nearby read frames of the same round. One frame alone is not
-    trusted: monsters' health bars and effects can cover a digit.
+    trusted: monsters' health bars and effects can cover a digit. A reading COUNTER_SHORT or
+    more under the units clearly read on the frame is none: a grown Dr. Mundo standing before
+    the "9/9" reads as "2" for as long as he stands there (2026-12-24: 89 frames of 32 games,
+    258 clearly read units cut from the board).
     """
     full = [k for k, i in enumerate(read) if rows[i].get("units_raw") is not None]   # not bench-only frames
     if len(full) < len(read):
-        sub = _counter_units(rows, [read[k] for k in full], rounds)
+        sub = _counter_units(rows, [read[k] for k in full], rounds, game)
         return {full[j]: v for j, v in sub.items()}
     vals = [(rows[i].get("board_counter") or [None])[0] for i in read]
+    vals = [v if v is None or _clear_units(rows[i], game) - v < COUNTER_SHORT else None for v, i in zip(vals, read)]
     out = {}
     for k, i in enumerate(read):
         v = vals[k]
@@ -859,7 +874,7 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
         return out, stats
 
     w = [weights_all[i] for i in read]
-    counts = _counter_units(rows, read, rounds)
+    counts = _counter_units(rows, read, rounds, game)
     always = {"_unknown"} | set(game.extra_units if game is not None else ())
     ok = accounted(rows, rounds, always) if SKEPTIC < 1 and rounds[0] is not None else [None] * len(rows)
     loose_at = [{(u.get("name"), u["at"]) for u in _units_of(rows[i]) if u.get("loose")} for i in read]
@@ -946,7 +961,7 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
         stretch = [-1 - k if bench_only[k] else s for k, s in enumerate(stretch)]
         _reconcile_stretches(cleaned, stretch, w, counts, slots, stats, slots_for)
     team_sizes = _counter_team_sizes(rows, read, levels, rounds)
-    counts = _counter_units(rows, read, rounds)
+    counts = _counter_units(rows, read, rounds, game)
     last_seen: dict[str, tuple[dict, int]] = {}      # board hex -> (unit, read-frame index last seen)
     recent_counts: list[Counter] = []                 # champion copies on the board, per read frame
     recent_bench: list[Counter] = []                  # ...and on the bench
