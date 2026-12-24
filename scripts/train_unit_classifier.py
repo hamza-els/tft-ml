@@ -51,7 +51,7 @@ def held_out(name: str, holdout: str, games: list[str] | None) -> bool:
 
 CROP_DIR = paths.CROP_DIR          # index.json, labels.json (repo)
 IMAGES = paths.CROP_IMAGES         # crop images (local disk, src/utils/paths.py)
-AUTO = paths.LOCAL / "unit_crops" / "auto_bench"
+AUTO = paths.CROPS / "auto_bench"         # per set (paths.SET_SUFFIX)
 
 
 def training_labels(labels: dict, queue: dict, wrong: dict, min_p: float | None) -> dict:

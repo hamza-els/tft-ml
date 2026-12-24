@@ -145,7 +145,7 @@ def timer_fill(frame: np.ndarray, cfg: dict | None = None) -> float:
 
 
 def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: bool = False,
-                  landing: bool = True) -> list[bool]:
+                  landing: bool = True, fights: list | None = None) -> list[bool]:
     """
     For one game's state rows in frame order: True where the frame is in the
     planning phase (timer not yet refilled this round, and no health bars on
@@ -160,11 +160,14 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
     counter there lost 77 of Hamza's labelled crops, the monster covering it). pve_candidates:
     every PvE frame the timer allows, for read_units.py to check the counter on.
     landing: leave out each round's first instant of planning (landing_rows).
+    fights: a list to fill with, per row, whether the round's timer has refilled (the fight for sure; not every
+    frame that isn't planning is one).
     """
     cfg = cfg or vision_cfg["arena"]
     refill = float(cfg["timer_refill"])
     empty = float(cfg["timer_empty"])
-    out, vetoes, stretches, fights = [], [], [], []
+    out, vetoes, stretches = [], [], []
+    fights = [] if fights is None else fights
     current_round, last_fill, in_combat, stretch = None, None, False, 0
     started, seen_rounds, whole = None, set(), set()  # the round's start (s); stretches seen from their start
     noise = _timer_noise(rows, refill, empty)

@@ -50,7 +50,7 @@ from src.utils.frames import frame_name, frame_tag
 
 AWAY_SHIFTS = list(range(-100, 101, 10))
 
-OUT = paths.LOCAL / "unit_crops" / "auto_bench"
+OUT = paths.CROPS / "auto_bench"          # per set (paths.SET_SUFFIX)
 NONE = "_none"
 
 

@@ -12,7 +12,7 @@ the row's "combat_p").
 
 Input: the arena (FRAME_BOX), shrunk to INPUT_HW. Trained by
 scripts/train_frame_classifier.py on frames the timer is sure about; weights
-assets/frame_classifier.pt (gitignored).
+assets/frame_classifier<set>.pt (gitignored). Without the set's file there is no veto.
 """
 
 from pathlib import Path
@@ -23,8 +23,10 @@ import torch
 import torch.nn as nn
 import torchvision
 
+from src.utils.paths import SET_SUFFIX
+
 _ROOT = Path(__file__).resolve().parents[2]
-WEIGHTS = _ROOT / "assets" / "frame_classifier.pt"
+WEIGHTS = _ROOT / "assets" / f"frame_classifier{SET_SUFFIX}.pt"    # per set: Set 18's called half of Set 19's planning a fight
 FRAME_BOX = (280, 60, 1380, 820)      # x, y, w, h of the arena in a 1920x1080 frame (HUD columns left out)
 INPUT_HW = (128, 216)                  # model input height, width
 _MEAN = np.array([0.485, 0.456, 0.406], np.float32)

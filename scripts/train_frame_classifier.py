@@ -7,8 +7,9 @@ Usage:
     python scripts/train_frame_classifier.py --timing      # seconds it adds per video
 
 Examples come from frames the timer is sure about, own board only:
-  planning: planning by the timer sequence and by the frame check, timer 15-90% full
-  combat:   not planning by either, after the round's timer refilled (timer above 10%)
+  planning: planning by the timer sequence, timer 15-90% full
+  combat:   after the round's timer refilled (timer above 10%)
+(Until 2026-12-24 only frames the picture check agreed on: the hard ones were missing.)
 Up to --per-game of each per game, spread over the game, from every VOD whose
 full frames are on disk. Two VODs (--holdout) are kept out of training.
 
@@ -39,8 +40,25 @@ from src.vision.arena import home_board_rows, planning_rows
 from src.vision.frame_classifier import INPUT_HW, WEIGHTS, FrameClassifier, build_model, shrink, to_tensor
 from src.utils.frames import frame_name
 
-DATA = paths.LOCAL / "frame_classifier"
-CROPS = paths.REPO / "data" / "processed" / "unit_crops"
+DATA = paths.LOCAL / f"frame_classifier{paths.SET_SUFFIX}"          # per set, like the weights
+CROPS = paths.CROP_DIR
+
+
+def sure_frames(rows: list[dict], home: list[bool]) -> tuple[list, list]:
+    """(planning, combat) frame numbers of one game by the timer and the round's order, whatever the picture says: the
+    model is there for the frames the picture rules get wrong. No earlier model's veto counts."""
+    fights = []
+    plan = planning_rows([dict(r, combat_p=None) for r in rows], fights=fights)
+    planning, combat = [], []
+    for r, p, f, h in zip(rows, plan, fights, home):
+        t = r.get("timer_fill")
+        if not h or t is None or not r.get("stage"):
+            continue
+        if p and 0.15 <= t <= 0.9:
+            planning.append(r["frame"])
+        elif f and t > 0.1:
+            combat.append(r["frame"])
+    return planning, combat
 
 
 def sample_frames(per_game: int) -> list[tuple[str, int]]:
@@ -55,16 +73,7 @@ def sample_frames(per_game: int) -> list[tuple[str, int]]:
         rows = sorted((json.loads(l) for l in states.read_text(encoding="utf-8").splitlines() if l),
                       key=lambda r: r["frame"])
         rows = [r for r in rows if r.get("in_game")]
-        plan, home = planning_rows(rows), home_board_rows(rows)
-        planning, combat = [], []
-        for r, p, h in zip(rows, plan, home):
-            t = r.get("timer_fill")
-            if not h or t is None:
-                continue
-            if p and r.get("planning") and 0.15 <= t <= 0.9:
-                planning.append(r["frame"])
-            elif not p and not r.get("planning") and t > 0.1:
-                combat.append(r["frame"])
+        planning, combat = sure_frames(rows, home_board_rows(rows))
         for frames, label in ((planning, 0), (combat, 1)):
             for f in rng.sample(frames, min(per_game, len(frames))):
                 out.append((str(folder / frame_name(f)), label))
