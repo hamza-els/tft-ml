@@ -18,7 +18,7 @@ def test_the_timer_decides_not_the_picture():
     rows = [r(90, .5, 2), r(98, .3, 2), r(100, .95, planning=False), r(110, .5), r(118, .2, planning=False), r(121, .05),
             r(124, .95, planning=False), r(130, .8, planning=True), r(140, .4, planning=False)]
     planning, combat = sure_frames(rows, [True] * len(rows))
-    assert planning == [196, 220, 236] and combat == [248, 260, 280]
+    assert planning == [196, 220, 236, 242] and combat == [248, 260, 280]      # the round's last seconds count too
 
 
 def test_training_shifts_the_colours_not_the_picture():

@@ -31,6 +31,8 @@ PANELS = {
     "p3": ({"Slayer": 6, "Emo": 1, "Heartsteel": 2, "Choreographer": 1, "Classical": 1, "Collab": 1, "Ionic Spark": 1, "Pentakill": 1, "Rock": 1}, 0),
     "p4": ({"Ionic Spark": 7, "Emo": 1, "Arcanist": 1, "Bodyguard": 1, "Frontman": 1, "Hitmaker": 1, "Juggernaut": 1, "Slayer": 1, "Swiftstriker": 1}, 1),
     "p5": ({"Pentakill": 7, "Heartsteel": 3, "Swiftstriker": 2, "Bodyguard": 2, "Juggernaut": 2, "Slayer": 2, "Rock": 2, "Choreographer": 1}, 0),
+    "p6": ({"Composer": 1, "Country": 1, "Prodigy": 3, "Juggernaut": 3, "Heartsteel": 1, "Manager": 1, "Beach Pop": 1, "Collab": 1, "K/DA": 1}, 1),
+    "p7": ({"EDM": 2, "Disco": 1, "Goth": 1, "Producer": 1, "Record Mogul": 1, "Jazz": 3, "Swiftstriker": 3, "K/DA": 3, "Manager": 2}, 5),
 }
 
 

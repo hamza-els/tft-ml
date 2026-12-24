@@ -7,7 +7,8 @@ Usage:
     python scripts/train_frame_classifier.py --timing      # seconds it adds per video
 
 Examples come from frames the timer is sure about, own board only:
-  planning: planning by the timer sequence, timer 15-90% full
+  planning: planning by the timer sequence, timer 3-90% full (without its last seconds the model took
+            crowded boards at the end of planning for fights)
   combat:   after the round's timer refilled (timer above 10%)
 (Until 2026-12-24 only frames the picture check agreed on: the hard ones were missing.)
 Up to --per-game of each per game, spread over the game, from every VOD whose
@@ -55,7 +56,7 @@ def sure_frames(rows: list[dict], home: list[bool]) -> tuple[list, list]:
         t = r.get("timer_fill")
         if not h or t is None or not r.get("stage"):
             continue
-        if p and 0.15 <= t <= 0.9:
+        if p and 0.03 <= t <= 0.9:
             planning.append(r["frame"])
         elif f and t > 0.1:
             combat.append(r["frame"])
@@ -81,17 +82,24 @@ def sample_frames(per_game: int) -> list[tuple[str, int]]:
     return out
 
 
+def _small(path: str) -> np.ndarray | None:
+    """A frame shrunk as it is read: thousands of full ones don't fit in memory."""
+    img = cv2.imread(path)
+    return None if img is None else shrink(img)
+
+
 def collect(per_game: int):
     items = sample_frames(per_game)
     DATA.mkdir(parents=True, exist_ok=True)
     X = np.lib.format.open_memmap(DATA / "X.npy", mode="w+", dtype=np.uint8, shape=(len(items), *INPUT_HW, 3))
     keep = []
-    for i, (path, label) in enumerate(tqdm(items, desc="frames", unit="frame", mininterval=2)):
-        img = cv2.imread(path)
-        if img is None:
-            continue
-        X[len(keep)] = shrink(img)
-        keep.append({"path": path, "label": label, "vod": Path(path).parents[1].name})
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        looked = pool.map(_small, [path for path, _ in items])
+        for (path, label), small in tqdm(zip(items, looked), total=len(items), desc="frames", unit="frame", mininterval=2):
+            if small is None:
+                continue
+            X[len(keep)] = small
+            keep.append({"path": path, "label": label, "vod": Path(path).parents[1].name})
     X.flush()
     (DATA / "meta.json").write_text(json.dumps(keep), encoding="utf-8")
     print(f"{len(keep)} frames ({sum(k['label'] == 0 for k in keep)} planning, "
@@ -162,12 +170,8 @@ def predict(model, X, idx, device) -> np.ndarray:
 
 @torch.no_grad()
 def predict_paths(model, paths_list, device) -> np.ndarray:
-    def small(path):                                   # shrunk as read: thousands of full frames don't fit in memory
-        img = cv2.imread(path)
-        return None if img is None else shrink(img)
-
     with ThreadPoolExecutor(max_workers=4) as pool:
-        imgs = list(pool.map(small, paths_list))
+        imgs = list(pool.map(_small, paths_list))
     keep = [i for i, im in enumerate(imgs) if im is not None]
     out = np.full(len(paths_list), np.nan)
     for i in range(0, len(keep), 64):
