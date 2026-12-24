@@ -61,7 +61,7 @@ from itertools import combinations
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-from src.state.economy import ROUND_XP, WIN_GOLD, is_next, is_pve, round_income, win_rows
+from src.state.economy import STUDY, WIN_GOLD, is_fight, is_next, is_pve, round_income, round_xp, win_rows
 from src.state.equips import equip_actions
 from src.state.events import purchases, read_shops
 from src.state.trait_fit import fitter
@@ -1141,12 +1141,35 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
             near = [g for s0, s1, g, _ in effects if s1 > q and s0 < c] + [x[1] for x in got if x[0] > q]
             streak = next((rows[i]["streak"] for i in range(c, b + 1) if rows[i].get("streak") is not None), None)
             lo, hi = gold[q] + sum(g for g in near if g < 0), gold[q] + sum(g for g in near if g > 0)
-            amounts = [round_income(new, gold[q], streak)]
-            amounts += sorted({round_income(new, h, streak) for h in range(max(0, lo), hi + 1)} - set(amounts))
+            had = rows[c].get("augments")
+            amounts = [round_income(new, gold[q], streak, had)]
+            amounts += sorted({round_income(new, h, streak, had) for h in range(max(0, lo), hi + 1)} - set(amounts))
             out += [(total + v, got + [(c, v, "round")] if v else got) for v in amounts]
         return out
 
+    def xp_that_came(a: int, b: int) -> tuple[int, ...]:
+        """
+        XP that can have come between rows a and b without being bought, likeliest first: every round brings some
+        at its start (a moment later on some), Patient Study some more once a fight is over.
+        """
+        new = [c for c in changed if a < c[0] <= b or 0 <= rows[a]["frame"] - rows[c[0]]["frame"] <= 2 * LAG_S]
+        had = rows[b].get("augments") or ()
+        if new:
+            return (*round_xp(new[-1][2], had), 0)
+        return (0, *STUDY) if "Patient Study" in had and is_fight(_round(rows[b])) else (0,)
+
     def solve(a: int, b: int, fixes_max: int, special: bool = False):
+        """solve_with for the XP that came by itself which closes the gold, else for the likeliest that fits the XP."""
+        first = None
+        for came in xp_that_came(a, b):
+            found = solve_with(a, b, fixes_max, special, came)
+            if found and found["status"] in ("confirmed", "confirmed_fixed"):
+                return found
+            if found and (first is None or first["status"] == "xp_odd"):
+                first = found
+        return first
+
+    def solve_with(a: int, b: int, fixes_max: int, special: bool, came: int):
         """
         The gold check over rows a..b: None if it can't be closed (fixes_max 0), else the outcome.
         special: gold gone that nothing explains was spent on a special card, when the last slot allows it.
@@ -1207,10 +1230,8 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
             if xp is not None:
                 xp -= sp["xp"]                                   # XP that came with the card, not bought
         buys = buys + extra
-        # every round brings XP too, at its start (a moment later on some)
-        if xp is not None and xp % XP_PER_BUY == ROUND_XP and any(
-                a < c[0] <= b or 0 <= ra["frame"] - rows[c[0]]["frame"] <= 2 * LAG_S for c in changed):
-            xp -= ROUND_XP
+        if xp is not None:
+            xp -= came
         if xp is None or xp < 0 or xp % XP_PER_BUY or xp // XP_PER_BUY > max_r:
             if not fixes_max:
                 return None

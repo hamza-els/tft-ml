@@ -37,11 +37,39 @@ def paid(rnd: tuple) -> bool:
     return FIRST_ROUNDS.get(rnd, BASE) > 0 and not (rnd[0] >= 2 and rnd[1] == CAROUSEL + 1)
 
 
-def round_income(rnd: tuple, held: int, streak) -> int:
+# Augments that change the interest (from their texts; none seen on footage yet). What Hustler and Investment Strategy
+# pay instead or on top isn't in the texts we have.
+INTEREST = {"Hedge Fund": 10, "Hustler": 0, "Going Long": 0}
+
+
+def round_income(rnd: tuple, held: int, streak, augments=()) -> int:
     """Gold paid when round rnd starts, holding `held` gold with this streak."""
     if not paid(rnd):
         return 0
-    return FIRST_ROUNDS.get(rnd, BASE) + min(MAX_INTEREST, max(0, held) // 10) + streak_gold(streak)
+    cap = next((INTEREST[a] for a in augments or () if a in INTEREST), MAX_INTEREST)
+    return FIRST_ROUNDS.get(rnd, BASE) + min(cap, max(0, held) // 10) + streak_gold(streak)
+
+
+def is_fight(rnd: tuple) -> bool:
+    """Rounds against another player."""
+    return not is_pve(rnd) and rnd[1] != CAROUSEL
+
+
+STUDY = (2, 3)                             # Patient Study: XP after a player fight, won or lost
+
+
+def round_xp(rnd: tuple, augments=()) -> tuple[int, ...]:
+    """
+    XP that can come as round rnd starts, likeliest first: 2 every round. Seen on footage (2026-12-24, every round
+    change of 3 games): Late Game Scaling 4 in all at the start of a round against a player (LTMieHzCBSw/game_07),
+    Patient Study 2 for a win and 3 for a loss once such a round is over, a moment before the next or with it.
+    """
+    if "Late Game Scaling" in (augments or ()) and is_fight(rnd):
+        return 2 * ROUND_XP, ROUND_XP
+    before = (rnd[0], rnd[1] - 1) if rnd[1] > 1 else (rnd[0] - 1, LAST_ROUND.get(rnd[0] - 1, 7))
+    if "Patient Study" in (augments or ()) and is_fight(before):
+        return tuple(ROUND_XP + x for x in STUDY) + (ROUND_XP, STUDY[1])
+    return (ROUND_XP,)
 
 
 def win_rows(rows: list[dict]) -> set[int]:
