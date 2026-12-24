@@ -2,6 +2,7 @@
 Confirm the unit names worked out by scripts/infer_unit_labels.py.
 
     python scripts/confirm_units.py [--champion NAME]
+    python scripts/confirm_units.py --again NAME      # everything named NAME once more; nothing changes until Enter
 
 Each page shows pictures believed to be one champion, beside its official portrait.
     click a picture     it's wrong (click again: it's right after all)
@@ -50,13 +51,16 @@ class Session:
     """What is still to be confirmed, page by page; no window in here."""
 
     def __init__(self, queue: dict, labels_path: Path, per_page: int = COLS * ROWS, only: str | None = None,
-                 index: dict | None = None):
+                 index: dict | None = None, again: str | None = None):
         self.queue, self.labels_path, self.index = queue, labels_path, index or {}
         self.wrong_path = labels_path.with_name("marked_wrong.json")
         labels, wrong = _read(labels_path), _read(self.wrong_path)
-        self.labels = labels
+        self.labels, self.again = labels, again
         by_name = defaultdict(list)
-        for f, q in queue.items():
+        if again:
+            by_name[again] = [f for f in queue if labels.get(f) == again]
+            self.queue = queue = queue | {f: queue[f] | {"name": again} for f in by_name[again]}
+        for f, q in queue.items() if not again else ():
             if f not in labels and wrong.get(f) != q["name"] and only in (None, q["name"]):
                 by_name[q["name"]].append(f)
         self.pages = []
@@ -95,21 +99,22 @@ class Session:
         if page is None:
             return
         name = self.queue[page[0]]["name"]
-        self._save(self.labels_path, {f: name for f in page if f not in self.marked})
-        if self.marked:
-            self._save(self.wrong_path, {f: name for f in self.marked})
-        self.done.append((self.pos, set(self.marked)))
-        self.fixes = self._by_unit(self.fixes + [f for f in page if f in self.marked])
+        wrong = _read(self.wrong_path)
+        self.done.append((self.pos, set(self.marked), {f: self.labels.get(f) for f in page}, {f: wrong.get(f) for f in page}))
+        self._save(self.labels_path, {f: None if f in self.marked else name for f in page})
+        if self.marked:  # one marked before keeps the name it was queued under
+            self._save(self.wrong_path, {f: wrong.get(f, name) for f in self.marked})
+        marked = [f for f in page if f in self.marked]
+        self.fixes = self._by_unit(marked + self.fixes if self.again else self.fixes + marked)
         self.pos, self.marked = self.pos + 1, set()
 
     def back(self):
         if not self.done:
             return
-        self.pos, self.marked = self.done.pop()
-        page = self.page()
-        self._save(self.labels_path, {f: None for f in page})
-        self._save(self.wrong_path, {f: None for f in page})
-        self.fixes = [f for f in self.fixes if f not in page]
+        self.pos, self.marked, labels, wrong = self.done.pop()
+        self._save(self.labels_path, labels)
+        self._save(self.wrong_path, wrong)
+        self.fixes = [f for f in self.fixes if f not in labels]
 
     def skip(self):
         name = self.queue[self.page()[0]]["name"]
@@ -370,10 +375,14 @@ class Window:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--champion", help="Only this champion's pages")
+    parser.add_argument("--again", metavar="NAME", help="Every picture named NAME once more, to mark the wrong ones")
     args = parser.parse_args()
     if not QUEUE.exists():
         sys.exit(f"{QUEUE} is missing: run scripts/infer_unit_labels.py first")
-    session = Session(_read(QUEUE), paths.CROP_DIR / "labels.json", only=args.champion, index=_read(paths.CROP_DIR / "index.json"))
+    if args.again:
+        known = set(_read(paths.CROP_DIR / "labels.json").values())
+        args.again = next((n for n in known if n.lower() == args.again.lower()), None) or sys.exit(f"No picture is named {args.again}")
+    session = Session(_read(QUEUE), paths.CROP_DIR / "labels.json", only=args.champion, index=_read(paths.CROP_DIR / "index.json"), again=args.again)
     print(f"{sum(map(len, session.pages))} pictures on {len(session.pages)} pages, {len(session.fixes)} marked wrong still to name")
     Window(session).root.mainloop()
 

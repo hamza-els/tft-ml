@@ -242,3 +242,42 @@ def test_the_keys(window, tmp_path):
     press("<Shift-Tab>")
     press("<Return>")
     assert saved(tmp_path) == {"p1.jpg": "_none", "p2.jpg": "_unknown", "p0.jpg": "Jax"}
+
+
+# a finished champion once more (--again NAME)
+
+def again(tmp_path):
+    """Two confirmed Rakans, one Lucian named Rakan by hand, one Jax, and one Vi marked wrong, still without a name."""
+    q = {f"{n}{i}.jpg": {"name": n, "how": "learned", "p": 0.9, "alt": ["Zoe"], "unit": f"{n}{i}"}
+         for n, k in {"Rakan": 2, "Lucian": 1, "Jax": 1, "Vi": 1}.items() for i in range(k)}
+    (tmp_path / "labels.json").write_text(json.dumps({"Rakan0.jpg": "Rakan", "Rakan1.jpg": "Rakan", "Lucian0.jpg": "Rakan", "Jax0.jpg": "Jax"}))
+    (tmp_path / "marked_wrong.json").write_text(json.dumps({"Lucian0.jpg": "Lucian", "Vi0.jpg": "Vi"}))
+    return q, Session(q, tmp_path / "labels.json", again="Rakan")
+
+
+def test_again_shows_every_picture_with_that_name_and_opening_it_changes_nothing(tmp_path):
+    before = tmp_path / "labels.json"
+    _, s = again(tmp_path)
+    assert len(s.pages) == 1 and set(s.page()) == {"Rakan0.jpg", "Rakan1.jpg", "Lucian0.jpg"}
+    assert {s.queue[f]["name"] for f in s.page()} == {"Rakan"}
+    assert len(json.loads(before.read_text())) == 4
+
+
+def test_again_marked_pictures_lose_the_name_and_are_named_first(tmp_path):
+    q, s = again(tmp_path)
+    s.mark("Rakan1.jpg"), s.mark("Lucian0.jpg")
+    s.confirm()
+    assert saved(tmp_path) == {"Rakan0.jpg": "Rakan", "Jax0.jpg": "Jax"}
+    assert set(s.fixes[:2]) == {"Rakan1.jpg", "Lucian0.jpg"} and s.fixes[2:] == ["Vi0.jpg"]
+    later = Session(q, tmp_path / "labels.json")         # closed before naming them: still to name, on no page
+    assert later.page() is None and set(later.fixes) == {"Rakan1.jpg", "Lucian0.jpg", "Vi0.jpg"}
+
+
+def test_again_going_back_puts_the_names_back(tmp_path):
+    _, s = again(tmp_path)
+    labels, wrong = saved(tmp_path), json.loads((tmp_path / "marked_wrong.json").read_text())
+    s.mark("Rakan1.jpg")
+    s.confirm()
+    s.back()
+    assert saved(tmp_path) == labels and json.loads((tmp_path / "marked_wrong.json").read_text()) == wrong
+    assert s.marked == {"Rakan1.jpg"} and s.fixes == ["Vi0.jpg"]
