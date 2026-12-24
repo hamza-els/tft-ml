@@ -21,9 +21,15 @@ def test_the_one_new_bench_unit_is_the_bought_one():
     assert landings(scans, [buy(12, "Lulu", 11)]) == {(1, "s1"): "Lulu"}
 
 
-def test_two_buys_fill_the_empty_slots_from_the_left():
+def test_two_buys_at_once_name_nothing():
+    """16 Set 19 games: which of the two stands left isn't known; such names agreed with the looks half the time."""
     scans = [scan(10, {"s0": "A", "s2": "A"}), scan(13, {"s0": "A", "s1": "B", "s2": "A", "s3": "C"})]
-    assert landings(scans, [buy(12, "Lulu", 11), buy(13, "Jax", 12)]) == {(1, "s1"): "Lulu", (1, "s3"): "Jax"}
+    assert landings(scans, [buy(12, "Lulu", 11), buy(13, "Jax", 12)]) == {}
+
+
+def test_two_buys_one_after_the_other_are_told_apart():
+    scans = [scan(10, {"s0": "A"}), scan(12, {"s0": "A", "s1": "B"}), scan(14, {"s0": "A", "s1": "B", "s2": "C"})]
+    assert landings(scans, [buy(12, "Lulu", 11), buy(14, "Jax", 13)]) == {(1, "s1"): "Lulu", (2, "s2"): "Jax"}
 
 
 def test_nothing_is_said_when_it_is_unclear():
@@ -50,9 +56,10 @@ def test_a_unit_bought_into_a_slot_just_emptied():
     assert landings(scans, [buy(12, "Lulu", 11)]) == {(2, "s0"): "Lulu"}
 
 
-def test_a_unit_bought_during_a_fight_is_seen_after_it():
+def test_a_unit_bought_during_a_fight_is_not_named():
+    """After a fight too much has moved: right about half the time."""
     scans = [scan(10, {"s0": "A"}), scan(90, {"s0": "A", "s1": "B"})]
-    assert landings(scans, [buy(40, "Lulu", 39)]) == {(1, "s1"): "Lulu"}
+    assert landings(scans, [buy(40, "Lulu", 39)]) == {}
 
 
 def test_a_unit_moved_from_the_board_is_not_the_bought_one():
