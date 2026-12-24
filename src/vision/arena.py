@@ -168,6 +168,7 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
     current_round, last_fill, in_combat, stretch = None, None, False, 0
     started, seen_rounds, whole = None, set(), set()  # the round's start (s); stretches seen from their start
     noise = _timer_noise(rows, refill, empty)
+    drained, fought, last_sec = False, set(), None   # the last fill was reached by draining; rounds whose fight surely began
     for row, noisy in zip(rows, noise):
         key = (row.get("stage"), row.get("round_num"))
         fill = row.get("timer_fill")
@@ -177,7 +178,7 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
         # planning in ~15 rounds to timer noise, most around augment choices.)
         if key != current_round:
             started = _row_sec(row) if _next_round(current_round, key) and key not in seen_rounds else None
-            current_round, last_fill, in_combat, stretch = key, None, False, stretch + 1
+            current_round, last_fill, in_combat, stretch, drained = key, None, key in fought, stretch + 1, False
             seen_rounds.add(key)
             if started is not None:
                 whole.add(stretch)
@@ -192,12 +193,18 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
         # start still shows: the timer drains gradually, so the jump from its
         # last visible value (e.g. 0.10 -> 0.52) is a refill.
         if fill is not None and not ending and not noisy:
-            if last_fill is not None and fill - last_fill >= refill:
+            ran_out = drained and last_fill <= RAN_OUT
+            if last_fill is not None and fill - last_fill >= (min(refill, COUNTDOWN_RISE) if ran_out else refill):
                 # just after the round changed, a short countdown runs out and the planning timer
                 # starts: not the fight (see _lift_from_round_start)
                 if started is None or _row_sec(row) - started >= MIN_PLANNING_S:
                     in_combat = True
-            last_fill = fill
+                    if ran_out and (key[0] or 0) >= 2:
+                        fought.add(key)
+            sec = _row_sec(row)
+            drained = last_fill is not None and (0 < last_fill - fill <= _clock(last_sec, sec) + 0.05
+                                                 or (drained and fill == last_fill))
+            last_fill, last_sec = fill, sec
         # the frame classifier's veto (src/vision/frame_classifier.py, stored by read_units.py):
         # a fight that passed the rules for an instant
         vetoed = combat_vetoed(row.get("combat_p"), row.get("board_counter"), cfg)
@@ -225,6 +232,24 @@ MIN_PLANNING_S = 12.0
 # At or below this fill (~2.5 s left) before the refill, a frame is left to the picture: the fight's
 # first frames can still read 0.04-0.05 (6 of Hamza's 19 wrong-frame labels, e.g. knB6dE8Rbgg/game_04 21464).
 LAST_PLANNING_FILL = 0.08
+
+
+# A timer seen running down to this is at planning's end; the "Combat" countdown then shows as a rise of only
+# ~0.10-0.12 before the fight's own refill (Hamza's wrong-frame labels on Set 19, 2026-12-24: 0.05 -> 0.15 -> 0.10
+# -> 0.93). Such a rise is the fight for sure, also across an unread stage later in the round (`fought`:
+# K9afoFFDdHk/game_02 3-7, the stage unread on one frame mid-fight, the fight after it passed as planning).
+RAN_OUT = 0.15
+COUNTDOWN_RISE = 0.05
+# The planning timer drains ~0.03-0.05 a second: a lower reading that the time since the one before explains is no dip.
+DRAIN_PER_S = 0.06
+# The "Combat" countdown drains ~0.25 a second.
+FAST_DRAIN_PER_S = 0.12
+FULL_REFILL = 0.4                    # the fight's own timer appearing (it starts at ~0.97)
+
+
+def _clock(before: float | None, now: float | None) -> float:
+    """How far the planning timer can have run between two times (s); 0 when a time is unknown."""
+    return DRAIN_PER_S * (now - before) if before is not None and now is not None else 0.0
 
 
 def _row_sec(row: dict) -> float | None:
@@ -271,7 +296,13 @@ def _timer_noise(rows: list[dict], refill: float, empty: float) -> list[bool]:
     round), so that the next one would look like a refill. Seen while an augment choice covers
     the HUD: eUOJYk4MKaY/game_01 2-1 1.0, 0.48, 0.846, planning throughout (counter 3/3). The
     reading after must still be below the one before (the timer kept draining across the dip);
-    at a fight start it is above (last planning 0.5, 0.1, then the fight's 0.52). On the
+    at a fight start it is above (last planning 0.5, 0.1, then the fight's 0.52). And the dip must
+    be more than the clock running since the reading before, when what follows drains as fast as
+    only the fight's countdown does (kept frames can be 5 s apart: y9MEXIgsZhw/game_00 4-7 0.36,
+    0.11, then 0.34, 0.21; but 0.61, 0.07, 0.38, 0.40 in 3-2 is the augment cards going away).
+    Also True on one reading above both its neighbours while the timer runs on below it at the
+    planning timer's speed (y9MEXIgsZhw/game_06 4-1: 0.11, 0.17, 0.09, 0.087; the fight's
+    countdown runs out and refills instead: LTMieHzCBSw/game_03 3-2 0.08, 0.91, 0.03, 0.89). On the
     11 full-frame VODs (2026-12-05) ~950 planning frames freed, most checked by eye planning
     (counter shown, units dragged). Not in stage 1, where kept frames are 5 s apart and planning
     is short: a real last reading (ev6dfSvJuJ8/game_00 1-2: 0.699, 0.09, 0.699 = the fight)
@@ -282,10 +313,19 @@ def _timer_noise(rows: list[dict], refill: float, empty: float) -> list[bool]:
     read = [i for i, r in enumerate(rows) if r.get("timer_fill") is not None and r["timer_fill"] > empty]
     key = lambda i: (rows[i].get("stage"), rows[i].get("round_num"))
     out = [False] * len(rows)
-    for a, i, b in zip(read, read[1:], read[2:]):
+    for a, i, b, c in zip(read, read[1:], read[2:], read[3:] + [None]):
         if key(a) == key(i) == key(b) and (rows[i].get("stage") or 0) >= 2 and not _sure_planning(rows[i], True):
             before, fill, after = (rows[k]["timer_fill"] for k in (a, i, b))
-            out[i] = before - fill >= refill and after - fill >= refill and after < before
+            ta, ti, tb = (_row_sec(rows[k]) for k in (a, i, b))
+            speed = None                                 # how fast the timer drains right after (per s)
+            if c is not None and key(c) == key(b) and tb is not None and _row_sec(rows[c]) > tb:
+                speed = (after - rows[c]["timer_fill"]) / (_row_sec(rows[c]) - tb)
+            countdown = speed is not None and (speed >= FAST_DRAIN_PER_S or rows[c]["timer_fill"] - after >= FULL_REFILL)
+            explained = countdown and before - fill < refill + _clock(ta, ti)
+            dip = before - fill >= refill and after - fill >= refill and after < before and not explained
+            spike = (fill > before and 0 <= before - after <= _clock(ta, tb) + 0.05
+                     and speed is not None and 0 <= speed <= DRAIN_PER_S)
+            out[i] = dip or spike
     return out
 
 

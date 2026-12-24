@@ -179,3 +179,76 @@ def test_nearly_empty_timer_before_the_fight_is_not_lifted():
     rows = _round_before() + [_timed(100, 0.9), _timed(125, 0.12, planning=False), _timed(128, 0.041, combat_p=1.0),
                               _timed(131, 0.8, planning=False)]
     assert planning_rows(rows, CFG, landing=False)[3:] == [True, True, False, False]
+
+
+# Hamza's wrong-frame labels on Set 19 (2026-12-24)
+
+SET19 = {"timer_refill": 0.12, "timer_empty": 0.02, "combat_veto": 0.3, "landing_s": 0.0}
+
+
+def test_the_short_countdown_before_the_fight_is_the_fight():
+    """The timer runs out, "Combat" shows with a ~3 s countdown drawn at ~0.15, then the fight's own timer
+    (LTMieHzCBSw/game_00 4-5: 0.05 -> 0.15 -> 0.10 -> 0.93)."""
+    rows = _round_before() + [_timed(100 + s, f, planning=p) for s, f, p in [
+        (0, 0.9, True), (10, 0.4, True), (17, 0.09, True), (18, 0.05, True), (19.2, 0.0, False), (24, 0.15, False),
+        (24.2, 0.10, False), (26.8, 0.93, False)]]
+    assert planning_rows(rows, SET19)[-8:] == [True, True, True, True, False, False, False, False]
+
+
+def test_a_timer_coming_back_from_behind_the_augment_cards_is_no_countdown():
+    """Half covered it reads 0.0, 0.07, 0.17, ...: nothing was draining (y9MEXIgsZhw/game_01 3-2)."""
+    rows = _round_before() + [_timed(100 + s, f, planning=True) for s, f in [
+        (0, 0.0), (5, 0.0), (10, 0.07), (10.2, 0.17), (10.5, 0.8), (12, 0.75)]]
+    assert planning_rows(rows, SET19)[-2:] == [True, True]
+
+
+def test_a_low_reading_the_clock_explains_is_no_glitch():
+    """0.36, five seconds later 0.11, then the fight's countdown at 0.34 (y9MEXIgsZhw/game_00 4-7): the dip is the
+    clock running, the rise is the fight."""
+    rows = _round_before() + [_timed(100 + s, f, planning=p) for s, f, p in [
+        (0, 0.9, True), (13, 0.36, True), (18, 0.11, True), (23, 0.34, True), (23.5, 0.21, True), (26, 0.94, False)]]
+    assert planning_rows(rows, SET19)[-6:] == [True, True, True, False, False, False]
+
+
+def test_a_fight_goes_on_when_the_stage_was_unread_for_a_moment():
+    """K9afoFFDdHk/game_02 3-7: one frame without a stage in the fight, and the rest of it passed as planning."""
+    fight = [_timed(120, 0.9, planning=True), _timed(121, 0.64, planning=True),
+             _timed(123, 0.0, stage=None, rnd=None), _timed(124, 0.97, planning=True), _timed(126, 0.92, planning=True)]
+    rows = _round_before() + [_timed(100, 0.7), _timed(110, 0.3), _timed(114, 0.10)] + fight
+    assert planning_rows(rows, SET19)[-8:] == [True, True, True, False, False, False, False, False]
+
+
+def test_a_jump_from_a_high_timer_is_forgotten_at_an_unread_stage():
+    """Only a timer that ran down says for sure that the fight began; one jumping around an augment choice doesn't."""
+    rows = _round_before() + [_timed(100, 0.7), _timed(113, 0.5), _timed(114, 0.9),
+                              _timed(115, 0.0, stage=None, rnd=None), _timed(116, 0.85), _timed(117, 0.8)]
+    assert planning_rows(rows, SET19)[-2:] == [True, True]
+
+
+def test_a_timer_uncovered_in_steps_is_still_the_planning_timer():
+    """The augment cards hide it for 15 s, then it reads 0.07, 0.38, 0.40, 0.39 (y9MEXIgsZhw/game_00 3-2, counter 6/6):
+    after a countdown it would fall fast."""
+    rows = _round_before() + [_timed(100 + s, f) for s, f in [
+        (0, 0.9), (5, 0.61), (20, 0.07), (21, 0.38), (22, 0.40), (23, 0.39), (25, 0.33)]]
+    assert planning_rows(rows, SET19)[-7:] == [True] * 7
+
+
+def test_one_reading_too_high_while_the_timer_runs_out_is_no_countdown():
+    """y9MEXIgsZhw/game_06 4-1: 0.12, 0.11, 0.17, 0.09, 0.08, his unit in hand over the hex grid."""
+    rows = _round_before() + [_timed(100 + s, f) for s, f in [
+        (0, 0.9), (17, 0.12), (17.2, 0.11), (17.5, 0.17), (17.8, 0.09), (18.2, 0.08)]]
+    assert planning_rows(rows, SET19)[-6:] == [True] * 6
+
+
+def test_a_fight_countdown_missed_but_for_one_reading_is_the_fight():
+    """LTMieHzCBSw/game_03 3-2, frames 5 s apart: 0.08, 0.91 (the fight's countdown), 0.025, 0.89."""
+    rows = _round_before() + [_timed(100 + s, f) for s, f in [
+        (0, 0.9), (15, 0.18), (20, 0.08), (25, 0.913), (29.2, 0.025), (32, 0.89)]]
+    assert planning_rows(rows, SET19)[-6:] == [True, True, True, False, False, False]
+
+
+def test_a_countdown_seen_on_one_frame_is_the_fight():
+    """K9afoFFDdHk/game_04 2-7 ("Combat" up): 0.34, five seconds later 0.09, 0.23, then the fight's 0.98."""
+    rows = _round_before() + [_timed(100 + s, f, planning=p) for s, f, p in [
+        (0, 0.9, True), (13, 0.34, True), (18, 0.09, True), (21, 0.23, False), (23, 0.98, False)]]
+    assert planning_rows(rows, SET19)[-5:] == [True, True, True, False, False]
