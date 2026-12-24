@@ -104,3 +104,77 @@ def test_the_graphics_card_is_used_only_for_the_same_pixels(monkeypatch, cpu, gp
     monkeypatch.setattr(se.imageio_ffmpeg, "get_ffmpeg_exe", lambda: "ffmpeg")
     monkeypatch.setattr(se.subprocess, "run", run)
     assert se.gpu_decodes("v.mp4", 0.0) is trusted
+
+
+def _hud(shop=True):
+    from types import SimpleNamespace
+    return SimpleNamespace(shop_visible=shop, bottom_dx=0, stage_visible=True)
+
+
+def test_the_board_looked_at_ahead_decides_like_the_board_looked_at_then(monkeypatch, tmp_path):
+    boards = {k: tuple(i < k for i in range(28)) for k in range(4)}
+    monkeypatch.setattr(se, "_has_changed", lambda *a: False)
+    looked = []
+    monkeypatch.setattr(se, "board_signature", lambda f: looked.append(1) or boards[int(f[0, 0, 0])])
+    monkeypatch.setattr(se.choice, "titles", lambda f: None)
+    monkeypatch.setattr(se.item_offers, "shown", lambda f: False)
+    seen = [(0, True), (0, True), (1, True), (1, False), (2, True), (2, True), (3, True)]        # units on the board, planning?
+    kept = []
+    for ahead in (False, True):
+        run = se._Run(folder=tmp_path, start=1, lo=1)
+        kept.append([run.dedup_keep(np.full((4, 4, 3), k, np.uint8), n, _hud(), planning,
+                                    *([boards[k] if planning else None] if ahead else []))
+                     for n, (k, planning) in enumerate(seen, 1)])
+    assert kept[0] == kept[1] == [True, False, True, False, True, False, True]
+    assert len(looked) == sum(p for _, p in seen)             # not again when it was given
+
+
+@pytest.fixture(scope="module")
+def video(tmp_path_factory):
+    """100 s of video whose brightness tells the second, a key picture every 5 s."""
+    out = tmp_path_factory.mktemp("v") / "v.mp4"
+    subprocess.run([se.imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i",
+                    f"color=black:s={se.W}x{se.H}:r=10:d=100,geq=lum='16+2*floor(T)':cb=128:cr=128:enable=1", "-frames:v", "1000",
+                    "-preset", "ultrafast", "-g", "50", "-keyint_min", "50", "-sc_threshold", "0", "-pix_fmt", "yuv420p", str(out)],
+                   check=True)
+    return str(out)
+
+
+def _second(frame):
+    return float(frame[..., 1].mean()) / 255 * 219 / 2        # brightness -> the second it was shown at
+
+
+def test_key_pictures_are_the_last_ones_before_each_time(video):
+    times = [0.0, 20.0, 40.0, 60.0, 80.0]
+    got = list(se._key_frames(video, times))
+    assert [t for t, _ in got] == times
+    for t, frame in got:
+        assert t - 5.6 <= _second(frame) <= t + 0.6
+    assert [t for t, _ in se._key_frames(video, [40.0, 60.0])] == [40.0, 60.0]                # a later piece of the video
+
+
+def test_probe_uses_the_plain_way_when_key_pictures_are_too_far_apart(video, monkeypatch):
+    monkeypatch.setattr(se, "KEY_GAP_SEC", 3.0)
+    with pytest.raises(se.NoKeyFrames):
+        list(se._key_frames(video, [0.0, 20.0, 40.0]))
+    samples, duration = se.probe(video, workers=1)
+    assert [s.frame_number for s in samples] == [1, 41, 81, 121, 161] and duration == pytest.approx(100, abs=0.5)
+
+
+def test_a_frame_is_put_together_from_the_pipes_pieces():
+    import io
+
+    class Pieces(io.RawIOBase):
+        """A pipe that hands out at most 7 bytes at a time."""
+        def __init__(self, data):
+            self.data = data
+
+        def readinto(self, into):
+            n = min(7, len(into), len(self.data))
+            into[:n], self.data = self.data[:n], self.data[n:]
+            return n
+    data = bytes(range(200)) * 3
+    pipe = Pieces(data + b"left over")
+    first, second = se._read_frame(pipe, (10, 20, 3)), se._read_frame(pipe, (10, 20, 3))
+    assert first.shape == (10, 20, 3) and first.tobytes() == data
+    assert second is None                                      # the video ended inside a frame

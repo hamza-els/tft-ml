@@ -52,9 +52,11 @@ import json
 import logging
 import multiprocessing
 import queue as queue_mod
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from collections import deque
@@ -95,16 +97,76 @@ def frame_time(n: float) -> float:
 
 # ── 1. probing ──────────────────────────────────────────────────────────────
 
-def _probe_times(video: str, times: list[float]) -> list[HudSample]:
+def _read_frame(pipe, shape: tuple[int, int, int] = (H, W, 3)) -> np.ndarray | None:
+    """
+    The next raw frame off ffmpeg's pipe (opened with bufsize=0), None at its end. Read straight into the
+    frame: through Python's buffered reader the same bytes took as long as decoding them.
+    """
+    frame = np.empty(shape, np.uint8)
+    into, n = memoryview(frame).cast("B"), 0
+    while n < len(into):
+        got = pipe.readinto(into[n:])
+        if not got:
+            return None
+        n += got
+    return frame
+
+
+KEY_GAP_SEC = 8.0            # key pictures further apart than this (YouTube's: ~5 s) are no use for probing
+
+
+class NoKeyFrames(Exception):
+    """The video's key pictures can't stand in for frames at given times."""
+
+
+def _key_frames(video: str, times: list[float]):
+    """
+    (time, frame) for evenly spaced times: the last key picture shown by then (up to KEY_GAP_SEC old). Key
+    pictures are whole, so nothing else is read or decoded: 26 min of video in 2.4 s, where a seek per frame
+    decodes on from the key picture before it (~0.8 s each). Raises NoKeyFrames, possibly only at the end.
+    """
+    step = times[1] - times[0]
+    cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-hide_banner", "-loglevel", "info", "-nostats", "-discard", "nokey",
+           "-skip_frame", "nokey", "-noaccurate_seek", "-ss", f"{times[0]:.3f}", "-i", video, "-map", "0:v:0",
+           "-vf", f"showinfo=checksum=0,fps=1/{step:g}:round=up:start_time=0", "-frames:v", str(len(times)),
+           "-f", "rawvideo", "-pix_fmt", "bgr24", "pipe:1"]
+    n = 0
+    with tempfile.TemporaryFile() as told:                    # a pipe nobody reads would fill up and stop ffmpeg
+        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=told, bufsize=0)
+        try:
+            while n < len(times) and (frame := _read_frame(proc.stdout)) is not None:
+                yield times[n], frame
+                n += 1
+        finally:
+            proc.stdout.close()
+            proc.wait()
+        told.seek(0)
+        shown = [float(x) for x in re.findall(rb"pts_time:\s*(-?[\d.]+)", told.read())]
+    gap = max((b - a for a, b in zip(shown, shown[1:])), default=0.0)
+    if n < len(times) - 1 or gap > KEY_GAP_SEC:               # the very last one can lie past the last picture
+        raise NoKeyFrames(f"{n} of {len(times)} frames, key pictures up to {gap:.1f} s apart")
+
+
+def _sample(detector: HudDetector, t: float, frame: np.ndarray) -> HudSample:
+    hud = detector.detect(frame)
+    return HudSample(frame_no(t), hud.stage_visible, hud.shop_visible, hud.stage_one_layout)
+
+
+def _probe_times(video: str, times: list[float], keys: bool = True) -> list[HudSample]:
+    """A HUD sample per time, off the key pictures where they will do (keys), else by seeking to each frame."""
     detector = HudDetector()
+    if keys and len(times) > 1:
+        try:
+            return [_sample(detector, t, frame) for t, frame in _key_frames(video, times)]
+        except (NoKeyFrames, OSError) as e:
+            logging.warning("probing %s frame by frame: %s", video, e)
     cap = cv2.VideoCapture(video)
     samples = []
     for t in times:
         cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000)
         ok, frame = cap.read()
         if ok and frame is not None and frame.shape[:2] == (H, W):
-            hud = detector.detect(frame)
-            samples.append(HudSample(frame_no(t), hud.stage_visible, hud.shop_visible, hud.stage_one_layout))
+            samples.append(_sample(detector, t, frame))
     cap.release()
     return samples
 
@@ -113,13 +175,13 @@ def probe(video: str, step_sec: float = PROBE_SEC, workers: int = 4) -> tuple[li
     """
     HUD samples every step_sec seconds, and the video's length in seconds.
 
-    A seek decodes forward from the previous keyframe (6 s apart in OGLPl4JkAmQ),
-    ~0.8 s a probe there (0.2 s in htwxJLXZE_g): ~13 min for 5 h in one process.
-    Nothing else runs yet, so the timeline is split over several processes.
+    Read off the video's key pictures (_key_frames): a sample can show up to ~5 s before its time, well inside
+    decode_ranges' margins. Where that fails each frame is sought (~0.8 s a probe, ~200 s for 5.7 h in 4 processes).
     """
     cap = cv2.VideoCapture(video)
     fps = cap.get(cv2.CAP_PROP_FPS) or 60.0
     duration = cap.get(cv2.CAP_PROP_FRAME_COUNT) / fps
+    keys = (cap.get(cv2.CAP_PROP_FRAME_WIDTH), cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) == (W, H)
     cap.release()
     times, t = [], 0.0
     while t < duration:
@@ -128,9 +190,9 @@ def probe(video: str, step_sec: float = PROBE_SEC, workers: int = 4) -> tuple[li
     workers = max(1, min(workers, len(times) // 20 or 1))
     chunks = [times[i * len(times) // workers:(i + 1) * len(times) // workers] for i in range(workers)]
     if workers == 1:
-        return _probe_times(video, times), duration
+        return _probe_times(video, times, keys), duration
     with ProcessPoolExecutor(max_workers=workers) as pool:
-        parts = list(pool.map(_probe_times, [video] * workers, chunks))
+        parts = list(pool.map(_probe_times, [video] * workers, chunks, [keys] * workers))
     return [s for part in parts for s in part], duration
 
 
@@ -172,7 +234,9 @@ class _Run:
 
     ref_items: bool = False         # whether an item choice was open on the last frame looked at
 
-    def dedup_keep(self, frame: np.ndarray, number: int, hud, planning: bool | None = None) -> bool:
+    def dedup_keep(self, frame: np.ndarray, number: int, hud, planning: bool | None = None,
+                   board: tuple | None = None) -> bool:
+        """Is this frame kept? planning, board: is_planning() and board_signature() of the frame, where looked at already."""
         bar, dx = hud.shop_visible, hud.bottom_dx
         if planning is None:                        # not looked at yet
             planning = is_planning(frame)
@@ -187,7 +251,7 @@ class _Run:
                 or _has_changed(frame, self.reference, CHANGE_THRESHOLD, regions, dx))
         board_now = None
         if planning and bar is not False:
-            board_now = board_signature(frame)
+            board_now = board or board_signature(frame)
             if self.ref_board is None:
                 self.ref_board = board_now
             elif not keep and board_now != self.ref_board:
@@ -235,15 +299,15 @@ def _ffmpeg_frames(video: str, start: float, end: float, gpu: bool = False):
     graphics card (see gpu_decodes); when that breaks off, the CPU decodes the rest.
     """
     proc = subprocess.Popen(_ffmpeg_cmd(video, start, end - start, gpu), stdout=subprocess.PIPE,
-                            stderr=subprocess.DEVNULL, bufsize=W * H * 3 * 4)
-    size, k, whole = W * H * 3, 0, False
+                            stderr=subprocess.DEVNULL, bufsize=0)
+    k, whole = 0, False
     try:
         while True:
-            buf = proc.stdout.read(size)
-            if len(buf) < size:
+            frame = _read_frame(proc.stdout)
+            if frame is None:
                 whole = True
                 break
-            yield frame_no(start + k / EXTRACT_FPS), np.frombuffer(buf, np.uint8).reshape(H, W, 3)
+            yield frame_no(start + k / EXTRACT_FPS), frame
             k += 1
     finally:
         proc.stdout.close()
@@ -329,7 +393,7 @@ def stream_range(video: str, start: float, end: float, out_dir: str, tag: str, d
     runs: list[_Run] = []
     closed: list[_Run] = []
     current: _Run | None = None
-    recent: deque = deque(maxlen=int(STEP * EXTRACT_FPS / FPS))   # (number, frame, hud, planning) of the last STEP, for the start padding
+    recent: deque = deque(maxlen=int(STEP * EXTRACT_FPS / FPS))   # (number, frame, hud, planning, board) of the last STEP, for the start padding
 
     def close(run: _Run, next_start: int | None):
         """End a run: trim frames past its end (+ padding, never past the midpoint to the next game)."""
@@ -349,10 +413,11 @@ def stream_range(video: str, start: float, end: float, out_dir: str, tag: str, d
             done_queue.put(str(run.folder))
 
     def look(frame):
-        return detector.detect(frame), is_planning(frame)
+        hud, planning = detector.detect(frame), is_planning(frame)
+        return hud, planning, board_signature(frame) if planning and hud.shop_visible is not False else None
 
     frames = _ffmpeg_frames(video, start, end, gpu_decodes(video, start))
-    for number, frame, (hud, planning) in _ahead(frames, look):
+    for number, frame, (hud, planning, board) in _ahead(frames, look):
         sampled = (number - 1) % STEP == 0
         if sampled and hud.stage_visible:
             gap = current is not None and number - current.last_stage > MAX_GAP_SEC * FPS
@@ -374,8 +439,8 @@ def stream_range(video: str, start: float, end: float, out_dir: str, tag: str, d
                 current = _Run(folder=folder, start=number, lo=lo)
                 runs.append(current)
                 # frames already streamed past that belong to the game (the padding)
-                for n, f, h, p in recent:
-                    if n >= lo and current.dedup_keep(f, n, h, p):
+                for n, f, h, p, b in recent:
+                    if n >= lo and current.dedup_keep(f, n, h, p, b):
                         writer.write(folder / frame_name(n), f)
                         current.written.append(n)
             current.last_stage = number
@@ -384,10 +449,10 @@ def stream_range(video: str, start: float, end: float, out_dir: str, tag: str, d
             if hud.shop_visible:
                 current.end = number
         if current is not None:
-            if current.dedup_keep(frame, number, hud, planning):
+            if current.dedup_keep(frame, number, hud, planning, board):
                 writer.write(current.folder / frame_name(number), frame)
                 current.written.append(number)
-        recent.append((number, frame, hud, planning))
+        recent.append((number, frame, hud, planning, board))
     if current is not None:
         close(current, None)
     writer.pool.shutdown()
