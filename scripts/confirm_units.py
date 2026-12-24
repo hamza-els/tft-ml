@@ -164,7 +164,7 @@ class Window:
         from src.state.game_data import load_game_data
         from src.vision.bench import BENCH_OBJECTS
         self.tk, self.s, self.game = tk, session, load_game_data()
-        self.names = sorted(set(self.game.unit_names) | set(BENCH_OBJECTS))
+        self.names = sorted(set(self.game.label_names) | set(BENCH_OBJECTS))
         self.results, self.guesses = [], []
         self.root = tk.Tk()
         if hidden:
@@ -247,7 +247,9 @@ class Window:
 
     def portrait(self, name: str, size: int = 72):
         from scripts.fetch_metatft_set import safe
-        found = sorted(PORTRAITS.glob(f"{safe(name)}__*.png"), key=lambda p: ("TFT19" not in p.stem and "DA_" not in p.stem, len(p.stem)))
+        from src.state.game_data import split_form
+        base, form = split_form(name)
+        found = sorted(PORTRAITS.glob(f"{safe(base)}__{self.game.form_api[form] if form in self.game.forms else '*'}.png"), key=lambda p: ("TFT19" not in p.stem and "DA_" not in p.stem, len(p.stem)))
         return self.image(found[0], (size, size)) if found else ""
 
     def show(self):
@@ -260,10 +262,10 @@ class Window:
             self.grid.pack(padx=8, pady=8)
             self.root.focus_set()  # else the hidden box keeps the keys
             name = self.s.queue[page[0]]["name"]
-            c = self.game.champions.get(name)
+            cost, traits = self.game.cost(name), self.game.traits_of(name, name)
             same = [p for p in self.s.pages if self.s.queue[p[0]]["name"] == name]
             self.head.config(text=f"  {name}", image=self.portrait(name))
-            self.sub.config(text=(f"{c.cost}-cost, {', '.join(c.traits) or 'no traits'}.   " if c else "")
+            self.sub.config(text=(f"{cost}-cost, {', '.join(traits) or 'no traits'}.   " if cost else "")
                             + f"Page {same.index(page) + 1} of {len(same)} for it, {self.s.pos + 1} of {len(self.s.pages)} in all.\n"
                             "Click the wrong ones, then Enter.   A: all / none    S: skip champion    Backspace: page before")
             self.cells = {}

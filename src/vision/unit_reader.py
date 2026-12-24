@@ -27,6 +27,7 @@ A position under a tooltip panel, or whose crop the classifier calls
 import cv2
 import numpy as np
 
+from src.state.game_data import split_form
 from src.vision.bench import BenchSlots
 from src.vision.board_counter import BoardCounter
 from src.vision.tooltip import CFG as TOOLTIP_CFG, covered_share, panel_in_crop, tooltip_boxes
@@ -98,7 +99,7 @@ class UnitReader:
         hidden = [panel_in_crop(c) or bool(boxes) and covered_share(boxes, (x + dx, y, w, h)) >= share
                   for c, (x, y, w, h) in zip(crops, windows)]
         probs = self.slot_classifier.probabilities(crops)
-        return [None if hid else [self.slot_classifier.classes[int(np.argmax(p))], round(float(np.max(p)), 3)]
+        return [None if hid else [split_form(self.slot_classifier.classes[int(np.argmax(p))])[0], round(float(np.max(p)), 3)]
                 for hid, p in zip(hidden, probs)]
 
     def read(self, frame: np.ndarray, bench_only: bool = False) -> list[dict]:
@@ -165,16 +166,21 @@ class UnitReader:
                 for at, bar, name, prob in keep]
         # Items of every unit in the frame in one batched model call.
         items = self.items.read_many(frame, [bar for _, bar, _, _ in keep])
-        idx = {c: i for i, c in enumerate(self.classifier.classes)}
         stars = star_levels(frame, [bar for _, bar, _, _ in keep])
         for (at, bar, name, prob), held, star in zip(keep, items, stars):
             # the model's next two guesses, for cleaning to fall back on (units.py step 7)
-            probs_here = p_of[at]
-            alt = [[self.classifier.classes[i], round(float(probs_here[i]), 3)]
-                   for i in np.argsort(-probs_here)[:3] if i != idx.get(name) and probs_here[i] >= 0.02][:2]
+            # (two forms of one champion are one guess: "Akali (K/DA)" / "Akali (True Damage)")
+            by_name: dict[str, float] = {}
+            for c, v in zip(self.classifier.classes, p_of[at]):
+                by_name[split_form(c)[0]] = by_name.get(split_form(c)[0], 0.0) + float(v)
+            name, form = split_form(name)
+            if form:
+                prob = by_name[name]
+            alt = [[n, round(v, 3)] for n, v in sorted(by_name.items(), key=lambda t: -t[1])[:3] if n != name and v >= 0.02][:2]
             units.append({
                 "at": at,
                 "name": name,
+                **({"form": form} if form else {}),
                 "p": round(prob, 3),
                 **({"alt": alt} if alt else {}),
                 "star": star,
@@ -216,7 +222,7 @@ def align_slots(frames: list[np.ndarray], known: dict[int, str], bench: BenchSlo
         return 0, 0.0
     for dx in sorted(shifts):
         crops = [c for f in frames for c in slot_crops(f, bench, dx)]
-        names = [classifier.classes[int(np.argmax(p))] for p in classifier.probabilities(crops)]
+        names = [split_form(classifier.classes[int(np.argmax(p))])[0] for p in classifier.probabilities(crops)]
         hit = sum(names[k * bench.slots + s] == n for k in range(len(frames)) for s, n in known.items())
         shares[dx] = hit / (len(known) * len(frames))
     top = max(shares.values())

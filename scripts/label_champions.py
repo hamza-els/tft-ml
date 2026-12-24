@@ -83,7 +83,7 @@ def scoreboard(reviews: dict) -> dict:
 class ChampionLabeler:
     def __init__(self, unsure: bool):
         self.game = load_game_data()
-        self.unit_names = self.game.unit_names
+        self.unit_names = self.game.label_names
         self.item_names = sorted(set(self.game.items) | set(self.game.emblems))
         self.classifier = UnitClassifier()
         self.items = UnitItemReader()

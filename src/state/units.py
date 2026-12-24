@@ -1093,6 +1093,17 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
         if rows[i].get("traits_extra"):
             out[i]["traits_extra"] = rows[i]["traits_extra"]
 
+    # A game has one form of a champion (config split_forms): the one read most surely over the game.
+    votes: dict[str, Counter] = defaultdict(Counter)
+    for row in rows:
+        for u in (row.get("units_raw") or []) + (row.get("bench_raw") or []):
+            if u.get("form"):
+                votes[u["name"]][u["form"]] += u["p"]
+    for o in out if votes else ():
+        for u in o["board"] + o["bench"]:
+            if u["name"] in votes:
+                u["form"] = votes[u["name"]].most_common(1)[0][0]
+
     # Carry the last planning board through combat and away frames.
     last = None
     for i in range(len(rows)):

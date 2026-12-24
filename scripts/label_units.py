@@ -100,7 +100,7 @@ class Labeler:
                  rare: int | None = None, files_list: str | None = None):
         self.game = load_game_data()
         # Shop champions plus trait/augment units (Stonebark Tree, Training Dummy, ...)
-        self.names = list(self.game.unit_names) + [n for n in BENCH_OBJECTS if n not in self.game.unit_names]
+        self.names = list(self.game.label_names) + [n for n in BENCH_OBJECTS if n not in self.game.label_names]
         self.index = json.loads((CROP_DIR / "index.json").read_text(encoding="utf-8")) \
             if (CROP_DIR / "index.json").exists() else {}
         self.labels_path = CROP_DIR / "labels.json"

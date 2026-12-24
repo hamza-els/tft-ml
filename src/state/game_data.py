@@ -60,9 +60,15 @@ class Champion:
     traits: tuple[str, ...]
 
 
+def split_form(label: str) -> tuple[str, str | None]:
+    """(name, form) of a unit label: "Akali (K/DA)" -> ("Akali", "Akali (K/DA)"), "Lulu" -> ("Lulu", None)."""
+    base = label.split(" (")[0]
+    return base, label if base != label else None
+
+
 class GameData:
     def __init__(self, raw: dict, items: dict | None = None, extra_units: list[str] | None = None,
-                 augments: dict | None = None, unit_aliases: dict[str, str] | None = None, max_level: int = 10, cloned=()):
+                 augments: dict | None = None, unit_aliases: dict[str, str] | None = None, max_level: int = 10, cloned=(), split_forms=()):
         self.cloned: set[str] = set(cloned)          # champions whose trait puts clones of them on the board
         self.set_name: str = raw["set"]
         # Bundles ("2 Reforgers") fold into their item; loot rewards ("10 gold") are no items.
@@ -84,6 +90,11 @@ class GameData:
             sets = self.trait_sets.setdefault(name.split(" (")[0], [])
             if tuple(c["traits"]) not in sets:
                 sets.append(tuple(c["traits"]))
+        # Champions whose forms are labels of their own ("split_forms" in the config), form -> its traits: the unit model
+        # tells them apart, everywhere else they are one name and the unit carries its "form".
+        forms = {n: c for n, c in raw["champions"].items() if split_form(n)[1] and split_form(n)[0] in split_forms}
+        self.forms: dict[str, tuple[str, ...]] = {n: tuple(c["traits"]) for n, c in forms.items()}
+        self.form_api: dict[str, str] = {n: c.get("api_name") for n, c in forms.items()}
         self.champion_names: list[str] = list(self.champions)
         self.max_cost: int = max([5] + [c.cost for c in self.champions.values()])      # Set 19 has 7-costs
         self.max_level: int = max_level                # Set 19: 11 (Gu Feng scrolls)
@@ -104,6 +115,8 @@ class GameData:
         self.extra_units: list[str] = sorted(set(extra_units or []) - set(self.champions)
                                              - set(self.unit_aliases))
         self.unit_names: list[str] = sorted(self.champion_names + self.extra_units)
+        split = {split_form(f)[0] for f in self.forms}
+        self.label_names: list[str] = sorted([n for n in self.unit_names if n not in split] + list(self.forms))
         self.unit_index: dict[str, int] = {n: i for i, n in enumerate(self.unit_names)}
 
         # What changes the board's team size (from the set's own descriptions,
@@ -127,8 +140,13 @@ class GameData:
 
     def cost(self, name: str) -> int:
         """Gold cost of a champion, 0 if the name is unknown."""
-        c = self.champions.get(name)
+        c = self.champions.get(split_form(name)[0]) if name else None
         return c.cost if c else 0
+
+    def traits_of(self, name: str | None, form: str | None = None) -> tuple[str, ...]:
+        """A champion's own traits, those of the form he has where it is known; () for anything else."""
+        c = self.champions.get(name)
+        return self.forms.get(form) or (c.traits if c else ())
 
     def item_kind(self, name: str | None) -> str:
         """'component', 'completed' (built from two components), or 'other' (also unknown icons)."""
@@ -149,15 +167,14 @@ class GameData:
         add it once.
         """
         counts: dict[str, int] = {}
+        form = {u.get("name"): u["form"] for u in units or [] if u.get("form")}
         for name in set(names):
-            c = self.champions.get(name)
-            for trait in (c.traits if c else ()):
+            for trait in self.traits_of(name, form.get(name)):
                 counts[trait] = counts.get(trait, 0) + 1
             for trait, n in self.grants_trait.get(name, {}).items():
                 counts[trait] = counts.get(trait, 0) + n
         for u in units or []:
-            c = self.champions.get(u.get("name"))
-            own = set(c.traits) if c else set()
+            own = set(self.traits_of(u.get("name"), u.get("form")))
             for item in set(i for i in (u.get("items") or []) if i):
                 trait = self.emblems.get(item)
                 if trait and trait not in own:
@@ -317,6 +334,6 @@ def load_game_data(set_name: str | None = None) -> GameData:
     augments = json.loads(aug_path.read_text(encoding="utf-8")) if aug_path.exists() else {}
     aliases = own.get("unit_aliases") or {}
     game = GameData(json.loads(path.read_text(encoding="utf-8")), items, extra, augments, aliases,
-                    own.get("max_level", 10), own.get("cloned") or ())
+                    own.get("max_level", 10), own.get("cloned") or (), own.get("split_forms") or ())
     game.item_aliases.update(second_names)
     return game

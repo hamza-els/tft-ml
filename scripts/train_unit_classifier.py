@@ -38,6 +38,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 
+from src.state.game_data import load_game_data, split_form
 from src.utils import paths
 from src.vision.unit_classifier import SLOT_WEIGHTS, WEIGHTS, build_model, to_tensor
 
@@ -55,15 +56,19 @@ IMAGES = paths.CROP_IMAGES         # crop images (local disk, src/utils/paths.py
 AUTO = paths.CROPS / "auto_bench"         # per set (paths.SET_SUFFIX)
 
 
-def training_labels(labels: dict, queue: dict, wrong: dict, min_p: float | None) -> dict:
+def training_labels(labels: dict, queue: dict, wrong: dict, min_p: float | None, game=None) -> dict:
     """
     The confirmed labels, and with min_p also the names of the confirm queue (scripts/infer_unit_labels.py)
-    nobody has confirmed yet: named by a purchase, or guessed at least that surely; not one marked wrong.
+    nobody has confirmed yet: named by a purchase, or guessed at least that surely; not one marked wrong. With the set's data, a champion labelled by form (config split_forms) needs one: a plain "Akali"
+    is left out, it would become a third class.
     """
-    if min_p is None:
-        return labels
-    return {f: q["name"] for f, q in queue.items()
-            if (q["how"] != "learned" or q["p"] >= min_p) and wrong.get(f) != q["name"]} | labels
+    if min_p is not None:
+        labels = {f: q["name"] for f, q in queue.items()
+                  if (q["how"] != "learned" or q["p"] >= min_p) and wrong.get(f) != q["name"]} | labels
+    split = {split_form(n)[0] for n in game.forms} if game is not None else set()
+    if plain := Counter(n for n in labels.values() if n in split):
+        print(f"  left out, no form given: {dict(plain)}")
+    return {f: n for f, n in labels.items() if n not in split}
 
 
 def _json(path: Path) -> dict:
@@ -73,7 +78,7 @@ def _json(path: Path) -> dict:
 def load_examples(test=lambda name: False, min_p: float | None = None) -> list[tuple[np.ndarray, str, str]]:
     """(crop, label, "test" or its game) for every labelled crop still on disk; test(name): kept out of training."""
     labels = training_labels(_json(CROP_DIR / "labels.json"), _json(paths.CROPS / "confirm_queue.json"),
-                             _json(CROP_DIR / "marked_wrong.json"), min_p)
+                             _json(CROP_DIR / "marked_wrong.json"), min_p, load_game_data())
     out = []
     for name, label in sorted(labels.items()):
         if label in ("_wrong_frame", "_covered"):   # not classes: a wrong frame; a tooltip (now detected, tooltip.panel_in_crop)

@@ -102,8 +102,7 @@ class TokenEncoder:
         floats[self._f["cost"]] = self.game.cost(name) / 5.0
         # The champion's own traits, plus any an emblem it holds adds; none for a temporary
         # unit (Hireling / Late Bloomer: units.temporary_units).
-        champ = self.game.champions.get(name)
-        traits = set(champ.traits) if champ and not (unit or {}).get("temporary") else set()
+        traits = set() if (unit or {}).get("temporary") else set(self.game.traits_of(name, (unit or {}).get("form")))
         traits |= {self.game.emblems[i] for i in held if i in self.game.emblems}
         for t in traits:
             if f"trait_{t}" in self._f:

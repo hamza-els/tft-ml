@@ -106,10 +106,12 @@ game_data:
   #   unit_aliases  names folded into another unit because they look the same
   #   max_level     10 unless the set says otherwise
   #   cloned        champions whose trait puts clones of them on the board: only one of them takes a team slot
+  #   split_forms   champions whose forms look different and are labelled apart ("Akali (K/DA)"); not Set 18's Lux
   sets:
     TFTSet19:
       max_level: 11                    # Gu Feng: four scrolls open level 11
       cloned: [Rakan]                  # Boy Band: two clones of him beside him
+      split_forms: [Akali]             # K/DA or True Damage, never both in one game (Hamza, 2026-12-24)
       extra_units:
         - Infernal Idol                # Rock 3
         - Training Dummy               # Dummify and other augments
