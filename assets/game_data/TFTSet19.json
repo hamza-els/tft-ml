@@ -1006,7 +1006,9 @@
   "Beach Pop": {
    "api_name": "DA_OceanSong19",
    "breakpoints": [
-    3
+    3,
+    5,
+    7
    ]
   },
   "Beat Master": {
@@ -1351,6 +1353,7 @@
  },
  "emblems": {
   "Arcanist Emblem": "Arcanist",
+  "Beach Pop Emblem": "Beach Pop",
   "Bodyguard Emblem": "Bodyguard",
   "Choreographer Emblem": "Choreographer",
   "Classical Emblem": "Classical",

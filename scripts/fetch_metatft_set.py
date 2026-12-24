@@ -51,7 +51,8 @@ def _bench_only(u: dict) -> bool:
 
 
 # Listed without unit counts there; read off the game's trait panel
-NO_POINTS = {"Beach Pop": [3]}
+NO_POINTS = {"Beach Pop": [3, 5, 7]}
+NO_EMBLEM = ["Beach Pop Emblem"]        # not listed there, but in the game (its picture came with the item icons)
 
 
 def build_set(raw: dict, set_key: str) -> dict:
@@ -85,7 +86,7 @@ def build_set(raw: dict, set_key: str) -> dict:
     return {"set": set_key, "source": URL.format(set_key),
             "champions": dict(sorted(champions.items())), "traits": dict(sorted(traits.items())),
             "team_size_items": {n: 1 for n in sorted(items) if n.startswith("Tactician's ")},
-            "emblems": emblems(items, traits),
+            "emblems": emblems(sorted({*items, *NO_EMBLEM}), traits),
             "team_size_augments": dict(sorted(sizes.items())), "augment_items": {}}
 
 

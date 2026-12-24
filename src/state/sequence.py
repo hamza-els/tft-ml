@@ -392,6 +392,9 @@ def own_span(rows: list[dict]) -> tuple[int, int, str | None]:
             hi = None
         hi = v if hi is None else max(hi, v)
     own = rows[start:]
+    # HP that dips for a while and comes back to the very same number was misread, not another
+    # player's (a unit's info panel over the list, 11q1c-qgT18/game_04: 97, 76, 97)
+    own = [{**r, "hp": h} for r, h in zip(own, _drop_blips([r.get("hp") for r in own]))]
 
     cuts = []
 

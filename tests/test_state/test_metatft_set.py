@@ -74,10 +74,17 @@ def test_traits_without_a_breakpoint_are_left_out():
     assert t["Hyperpop"]["breakpoints"] == [2, 3] and "Mystical Instrument" not in t
 
 
-def test_beach_pop_starts_at_three():
+def test_beach_pop_counts_at_three_five_and_seven():
     """MetaTFT lists it with 0 units ("placeholder"); the panel shows 1 / 3, 2 / 3, then active (2026-12-23)."""
     raw = {**RAW, "traits": RAW["traits"] + [{"apiName": "DA_OceanSong19", "name": "Beach Pop", "effects": [{"minUnits": 0, "maxUnits": 300}]}]}
-    assert build_set(raw, "TFTSet19")["traits"]["Beach Pop"]["breakpoints"] == [3]
+    assert build_set(raw, "TFTSet19")["traits"]["Beach Pop"]["breakpoints"] == [3, 5, 7]
+
+
+def test_beach_pops_emblem_is_known_though_the_file_leaves_it_out():
+    # 11q1c-qgT18/game_00: three on the board and none counted (2026-12-24)
+    raw = {**RAW, "traits": RAW["traits"] + [{"apiName": "DA_OceanSong19", "name": "Beach Pop", "effects": []}]}
+    assert build_set(raw, "TFTSet19")["emblems"]["Beach Pop Emblem"] == "Beach Pop"
+    assert "Beach Pop Emblem" not in build_set(RAW, "TFTSet20")["emblems"]      # a set without the trait
 
 
 def test_items_keep_the_names_used_so_far_and_what_no_set_owns():

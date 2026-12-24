@@ -477,6 +477,19 @@ STREAM_READ_MARK = ".stream_read"
 DECODING_GB, READER_GB, SPARE_GB = (1.6, 3.6), (1.5, 3.0), (0.7, 2.0)
 
 
+def _name_reading(states: Path, run: str, game: str) -> None:
+    """A run read under its working name gets its game's: the states and the bench fit (game_XX.bench.json)."""
+    for kind in (".jsonl", ".bench.json"):
+        if (states / f"{run}{kind}").exists():
+            (states / f"{run}{kind}").replace(states / f"{game}{kind}")
+
+
+def _drop_unnamed(states: Path) -> None:
+    """Readings still under a working name: of runs that were no game, or of a pass that was stopped."""
+    for stale in states.glob("s??_run_*"):
+        stale.unlink()
+
+
 def readers_that_fit(ram: float, commit: float | None, jobs: int) -> int:
     """Reading workers (1 to jobs) with room beside the decoders, in RAM and in commit (page file; None: unknown)."""
     fit = [int((free - used - spare + 1e-9) // each) for free, used, spare, each
@@ -538,8 +551,7 @@ def stream_extract(video: str, out_dir: str, workers: int = 3, log=print, states
     if reading:
         sdir.mkdir(parents=True, exist_ok=True)
         (sdir / STREAM_READ_MARK).unlink(missing_ok=True)
-        for stale in [*sdir.glob("s??_run_*.jsonl"), *sdir.glob("s??_run_*.jsonl.part")]:
-            stale.unlink()
+        _drop_unnamed(sdir)
         # state files of an earlier attempt belong to frames that are being replaced
         old = sorted(sdir.glob("game_??.jsonl")) + sorted(sdir.glob("game_??.clean.jsonl"))
         if old:
@@ -617,7 +629,7 @@ def stream_extract(video: str, out_dir: str, workers: int = 3, log=print, states
             shutil.rmtree(dest)
         folder.rename(dest)
         if reading and isinstance(reads.get(folder.name), dict):
-            (sdir / f"{folder.name}.jsonl").replace(sdir / f"{name}.jsonl")
+            _name_reading(sdir, folder.name, name)
             overlay[name] = reads[folder.name]["overlay"]
         games.append({**r, "folder": str(dest)})
         log(f"  {name}: frames {r['lo']}-{r['hi']} "
@@ -627,8 +639,7 @@ def stream_extract(video: str, out_dir: str, workers: int = 3, log=print, states
         shutil.rmtree(leftover, ignore_errors=True)
     read_ok = reading and bool(games) and len(overlay) == len(games)
     if reading:
-        for stale in [*sdir.glob("s??_run_*.jsonl"), *sdir.glob("s??_run_*.jsonl.part")]:
-            stale.unlink()
+        _drop_unnamed(sdir)
         if read_ok:
             (sdir / "augment_overlay.json").write_text(json.dumps(overlay, indent=1), encoding="utf-8")
             (sdir / STREAM_READ_MARK).write_text(time.strftime("%Y-%m-%d %H:%M:%S"), encoding="utf-8")

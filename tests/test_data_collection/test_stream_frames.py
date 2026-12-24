@@ -171,3 +171,12 @@ def test_a_frame_is_put_together_from_the_pipes_pieces():
 ])
 def test_readers_beside_the_decoders_fit_in_ram_and_in_the_page_file(ram, commit, jobs, readers):
     assert se.readers_that_fit(ram, commit, jobs) == readers
+
+
+def test_a_games_bench_fit_gets_the_games_name_too(tmp_path):
+    for kind in (".jsonl", ".bench.json"):
+        (tmp_path / f"s00_run_01{kind}").write_text(kind)
+    (tmp_path / "s00_run_00.bench.json").write_text("of a stretch that was no game")
+    se._name_reading(tmp_path, "s00_run_01", "game_00")
+    se._drop_unnamed(tmp_path)
+    assert {p.name: p.read_text() for p in tmp_path.iterdir()} == {"game_00.jsonl": ".jsonl", "game_00.bench.json": ".bench.json"}
