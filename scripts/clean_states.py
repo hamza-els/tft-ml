@@ -74,7 +74,7 @@ def main():
         label = augment_labels.get(f"{path.parent.name}/{path.stem}")
         seen = overlay.get(path.stem) or {}
         if label is None and seen.get("augments"):
-            label = {"augments": seen["augments"], "tiers": []}
+            label = {"augments": seen["augments"], "tiers": [], "typed": True}
         cleaned = clean_game(rows, label)
         for r in cleaned:
             r["portal"] = seen.get("portal")

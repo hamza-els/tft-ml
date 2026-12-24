@@ -33,6 +33,7 @@ directly from that frame.
 
 
 import json
+import re
 from collections import Counter
 from functools import lru_cache
 from pathlib import Path
@@ -258,6 +259,29 @@ def floor_picks(picked: list, rounds: list[tuple], icons: list | None = None) ->
     return out
 
 
+LEVEL_SHARE = 0.8      # share of a slot's readings that must agree on another level than the typed one
+LEVEL_MIN = 10         # ... out of at least this many
+
+
+def _icon_level(typed: str | None, icon: str | None, votes: Counter, tier: str | None) -> str | None:
+    """
+    The typed name, or the icon's where both are one augment at different levels ("Jeweled Lotus II"
+    typed over a gold Jeweled Lotus): the level is what gets mistyped. Not when the colour read is
+    the typed level's own. "X I" and "X" are one level. In the Set 18 games Hamza labelled, the icon
+    was right in 4 of 5 such slots, the fifth the colour's exception; in Set 19's first 24 games it
+    changed 6 of 75 names, all right by eye (2026-12-24).
+    """
+    from src.state.game_data import load_game_data
+    game = load_game_data()
+    if not typed or not icon or re.sub(r" I$", "", typed) == re.sub(r" I$", "", icon):
+        return typed
+    if game.augment_base(typed) != game.augment_base(icon):
+        return typed
+    if sum(votes.values()) < LEVEL_MIN or votes[icon] < LEVEL_SHARE * sum(votes.values()):
+        return typed
+    return typed if tier and tier in (game.augments.get(typed) or {}).get("tiers", []) else icon
+
+
 def game_augments(rows: list[dict], home: list[bool], label: dict | None = None) -> tuple[list, list, list]:
     """
     The game's augments, decided once per game instead of per frame.
@@ -271,14 +295,15 @@ def game_augments(rows: list[dict], home: list[bool], label: dict | None = None)
     at least AUGMENT_CONFIRM readings in all; its name and tier are the most
     common readings from then on. A per-game label from
     scripts/label_augments.py (data/processed/augment_labels.json) replaces the
-    names and tiers.
+    names and tiers. A list typed by the streamer's team ("typed": the overlay) gives
+    the augment, but the icon can correct its level (_icon_level).
 
     Returns (names, tiers, picked_at): picked_at is the row index from which
     each slot shows, or None if it was never seen.
     """
     readings = [(i, r.get("augments") or [], r.get("augment_tiers") or [])
                 for i, r in enumerate(rows) if home[i]]
-    names, tiers, picked = [], [], []
+    names, tiers, picked, name_votes_of = [], [], [], []
     for k in range(AUGMENT_SLOTS):
         has = [len(a) > k for _, a, _ in readings]
         bar = [len(a) > 0 for _, a, _ in readings]
@@ -297,13 +322,17 @@ def game_augments(rows: list[dict], home: list[bool], label: dict | None = None)
         name_votes = Counter(n for n, _ in after if n)
         tier_votes = Counter(t for _, t in after if t)
         names.append(name_votes.most_common(1)[0][0] if name_votes else None)
+        name_votes_of.append(name_votes)
         tiers.append(tier_votes.most_common(1)[0][0] if tier_votes else None)
         picked.append(readings[start][0])
     if label:
         for k, n in enumerate(label.get("augments") or []):
             # "_unknown": an augment Hamza saw but couldn't read - keep the reader's guess
             if k < len(names) and n != "_unknown":
-                names[k] = canonical_augment(n)
+                n = canonical_augment(n)
+                if label.get("typed"):
+                    n = _icon_level(n, names[k], name_votes_of[k], tiers[k])
+                names[k] = n
                 if label.get("tiers") and k < len(label["tiers"]) and label["tiers"][k]:
                     tiers[k] = label["tiers"][k]
     return names, tiers, picked

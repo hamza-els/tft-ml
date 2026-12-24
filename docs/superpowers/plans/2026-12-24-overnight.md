@@ -8,6 +8,9 @@
 6. Anything else that can improve performance without him (no labelling needed): try it.
 7. Report: final status, and what is needed from him.
 
+Added by Hamza a little later: item equips in the action reader (recipes: what left the item column, what the unit
+holds now). The action reader is run on test games only; its full pass is for later.
+
 Not covered: pushing to GitHub, deleting the Set 18 augment-only copies in `~/tft_frames_augments`.
 
 ## Progress

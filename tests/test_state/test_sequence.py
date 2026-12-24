@@ -251,3 +251,21 @@ def test_xp_never_falls_within_a_level():
             for i, (lv, x, n) in enumerate(xp)]
     got = [(r["level"], r["xp_current"]) for r in clean_game(rows)]
     assert got == [(5, 8)] * 10 + [(6, 0)] * 7          # nor does a level start with the last one's XP
+
+
+def test_the_icons_level_goes_before_a_typed_one():
+    # the overlay is typed by hand: "Jeweled Lotus II" over a gold Jeweled Lotus (2026-12-24)
+    rows = _rows(hp=[100] * 30)
+    for row in rows:
+        row["augments"], row["augment_tiers"] = ["Jeweled Lotus", "Solo Plate"], ["gold", "gold"]
+    typed = {"augments": ["Jeweled Lotus II", "Gain 28 Gold"], "tiers": [], "typed": True}
+    assert _col(clean_game(rows, typed), "augments")[-1] == ["Jeweled Lotus", "Gain 28 Gold"]
+    typed["typed"] = False                                   # Hamza's own label stands
+    assert _col(clean_game(rows, typed), "augments")[-1][0] == "Jeweled Lotus II"
+
+
+def test_a_typed_level_stands_when_the_icons_disagree_among_themselves():
+    rows = _rows(hp=[100] * 30)
+    for i, row in enumerate(rows):
+        row["augments"], row["augment_tiers"] = [["Jeweled Lotus", "Jeweled Lotus II"][i % 5 > 2]], ["gold"]
+    assert _col(clean_game(rows, {"augments": ["Jeweled Lotus II"], "typed": True}), "augments")[-1] == ["Jeweled Lotus II"]
