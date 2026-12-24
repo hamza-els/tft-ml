@@ -753,6 +753,35 @@ def _reconcile_stretches(cleaned: list[dict], stretch: list[int], w: list[float]
                         stats["stretch_stars"] += 1
 
 
+def name_hidden(out: list[dict], read: list[int], rounds: list) -> int:
+    """
+    A unit that can't be told (a flash, an effect or the Little Legend in front of it) is the champion read on its
+    spot before and after, when both are the same one, the spot was never empty in between and at most one round
+    began. Changes `out` in place, returns how many readings got a name.
+    """
+    last, waiting, n, turn = {}, {}, 0, 0
+    for k, i in enumerate(read):
+        turn += k > 0 and rounds[i] != rounds[read[k - 1]]
+        here = {**{("h", *u["hex"]): u for u in out[i]["board"]}, **{("s", u["slot"]): u for u in out[i]["bench"]}}
+        for at in [a for a in last if a not in here]:
+            del last[at]
+        for at in [a for a in waiting if a not in here]:
+            del waiting[at]
+        for at, u in here.items():
+            if u["name"] == "_unknown":
+                waiting.setdefault(at, []).append(u)
+                continue
+            held = waiting.pop(at, [])
+            if held and at in last and last[at][0]["name"] == u["name"] and turn - last[at][1] <= 1:
+                for h in held:
+                    h["name"] = u["name"]
+                    if h.get("star") is None and last[at][0].get("star") == u.get("star"):
+                        h["star"] = u.get("star")
+                n += len(held)
+            last[at] = (u, turn)
+    return n
+
+
 def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None = None,
                 gold: list | None = None, augments: list | None = None,
                 bought: list | None = None) -> tuple[list[dict], dict]:
@@ -1017,6 +1046,8 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
                       if at[0] == "s"],
             "read": True,
         }
+
+    stats["hidden_named"] = name_hidden(out, read, rounds)
 
     if ITEM_TRACKS:
         track_items(out, rows, read, game, stats)

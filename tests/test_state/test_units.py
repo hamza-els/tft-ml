@@ -579,3 +579,42 @@ def test_slot_half_empty_away_all_along_or_for_one_frame_is_no_evidence():
     _fight(rows, range(2, 8), {0: ("Vi", 0.95), 1: ("Lux", 0.95)})
     _fight(rows, range(4, 5), {0: ("Vi", 0.95), 1: ("_none", 0.5)})
     assert all(_names(o) == ["Lux", "Vi"] for o in clean_units(rows, [5] * 10)[0])
+
+
+# a unit that can't be told, between readings of one champion on its spot (name_hidden)
+
+def _hidden_case(names, rounds=None, at="h03"):
+    rows = _rows([[_unit(at, n, star=2)] if n else [] for n in names])
+    out, stats = clean_units(rows, [5] * len(names), rounds=rounds or [(3, 1)] * len(names))
+    return [(o["board"] + o["bench"])[0]["name"] if o["board"] + o["bench"] else None for o in out], stats
+
+
+def test_unit_hidden_between_readings_of_one_champion_is_that_champion():
+    # nkFgoUAcU-w/game_00 3422: a flash hides every unit for 11 frames, only the bars show
+    for at in ("h03", "s4"):
+        names, stats = _hidden_case(["Ashe"] * 3 + ["_unknown"] * 6 + ["Ashe"] * 3, at=at)
+        assert names == ["Ashe"] * 12
+        assert stats["hidden_named"] == 6
+
+
+def test_hidden_unit_between_two_champions_stays_open():
+    names, _ = _hidden_case(["Ashe"] * 3 + ["_unknown"] * 6 + ["Vi"] * 3)
+    assert names[3:9] == ["_unknown"] * 6
+
+
+def test_hidden_unit_never_seen_before_or_after_stays_open():
+    assert _hidden_case(["_unknown"] * 6 + ["Ashe"] * 3)[0][:6] == ["_unknown"] * 6
+    assert _hidden_case(["Ashe"] * 3 + ["_unknown"] * 6)[0][3:] == ["_unknown"] * 6
+
+
+def test_hidden_over_a_fight_counts_over_two_rounds_not():
+    names = ["Ashe"] * 3 + ["_unknown"] * 6 + ["Ashe"] * 3
+    assert _hidden_case(names, [(3, 1)] * 3 + [(3, 2)] * 9)[0] == ["Ashe"] * 12
+    assert _hidden_case(names, [(3, 1)] * 3 + [(3, 2)] * 6 + [(3, 3)] * 3)[0][3:9] == ["_unknown"] * 6
+
+
+def test_a_spot_empty_in_between_breaks_it():
+    from src.state.units import name_hidden
+    out = [{"board": [{"name": n, "hex": [0, 3], "star": 1}] if n else [], "bench": []} for n in ("Ashe", None, "_unknown", "Ashe")]
+    assert name_hidden(out, [0, 1, 2, 3], [(3, 1)] * 4) == 0
+    assert out[2]["board"][0]["name"] == "_unknown"
