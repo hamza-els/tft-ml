@@ -508,6 +508,8 @@ def clean_game(rows: list[dict], augment_label: dict | None = None) -> list[dict
         new["bench_objects"], new["bench_read"] = units[i]["bench_objects"], units[i]["bench_read"]   # anvils; slots read
         new.pop("board_counter", None)
         new["board"], new["bench"] = units[i]["board"], units[i]["bench"]
+        if units[i].get("traits_extra"):
+            new["traits_extra"] = units[i]["traits_extra"]       # emblems the trait panel shows, not read as items
         new["item_events"] = units[i].get("item_events", [])     # src/state/items.py
         new["bought"] = bought[i]                                  # champions bought on this frame
         if not units[i]["read"] and (new["board"] or new["bench"]):

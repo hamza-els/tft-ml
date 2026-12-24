@@ -10,6 +10,8 @@ screen are the player's own and standing on their hexes), adds
 
     units_raw: [{"at": "h25", "name": "Ashe", "p": 0.97, "star": 2, "items": [...]}, ...]
     board_counter: [units, team size]   the game's own counter (src/vision/board_counter.py)
+    traits_raw: {"traits": {"Jazz": 3, ...}, "more": 2, "unread": 0}   the trait panel (src/vision/trait_panel.py;
+                                        only for sets with templates; null = no panel seen)
 
 to the row in game_XX.jsonl (see src/vision/unit_reader.py). Rows that were
 not read have no units_raw; units_raw = [] means read and empty. Own-board frames
@@ -87,6 +89,18 @@ def _frame_clf():
         from src.vision.frame_classifier import FrameClassifier
         _FRAME_CLF = FrameClassifier() if FrameClassifier.available() else False
     return _FRAME_CLF or None
+
+
+_PANEL = None
+
+
+def _traits(frame) -> dict:
+    """{"traits_raw": what the trait panel shows}, or {} for a set without panel templates."""
+    global _PANEL
+    if _PANEL is None:
+        from src.vision.trait_panel import TraitPanel
+        _PANEL = TraitPanel() if TraitPanel.available() else False
+    return {"traits_raw": _PANEL.read(frame)} if _PANEL else {}
 
 
 AWAY_PICKS = 6            # frames of an away fight looked through for the one showing his bench
@@ -211,6 +225,7 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
                 missing += 1
                 continue
             row["board_counter"] = reader.read_counter(frame)
+            row.update(_traits(frame))
             covered = set(reader.covered(frame))
             kept = [u for u in row["units_raw"] if u["at"] not in covered and not u.get("covered")]
             row["units_raw"] = kept + [{"at": at, "covered": True} for at in sorted(covered)]
@@ -246,6 +261,7 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
         row.pop("board_counter", None)
         row.pop("bench_raw", None)
         row.pop("bench_away", None)
+        row.pop("traits_raw", None)
         if row["frame"] not in wanted | bench_wanted | away_wanted:
             continue
         frame = cv2.imread(str(vod_dir / states.stem / frame_name(row['frame'])))
@@ -290,6 +306,7 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
                 bench_only()
                 continue
         row["units_raw"] = reader.read(frame)
+        row.update(_traits(frame))
         row["board_counter"] = counter
         read += 1
     # frames that failed on the picture (far-half bars, banner, veto) between two planning frames
@@ -307,6 +324,7 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
         row.pop("bench_raw", None)
         row.pop("bench_away", None)
         row["units_raw"] = reader.read(frame)
+        row.update(_traits(frame))
         if row.get("board_counter") is None:       # not read above on a frame that failed the far-half rule
             row["board_counter"] = reader.read_counter(frame)
         read += 1

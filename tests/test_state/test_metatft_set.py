@@ -74,6 +74,12 @@ def test_traits_without_a_breakpoint_are_left_out():
     assert t["Hyperpop"]["breakpoints"] == [2, 3] and "Mystical Instrument" not in t
 
 
+def test_beach_pop_starts_at_three():
+    """MetaTFT lists it with 0 units ("placeholder"); the panel shows 1 / 3, 2 / 3, then active (2026-12-23)."""
+    raw = {**RAW, "traits": RAW["traits"] + [{"apiName": "DA_OceanSong19", "name": "Beach Pop", "effects": [{"minUnits": 0, "maxUnits": 300}]}]}
+    assert build_set(raw, "TFTSet19")["traits"]["Beach Pop"]["breakpoints"] == [3]
+
+
 def test_items_keep_the_names_used_so_far_and_what_no_set_owns():
     old = {"Reforger": {"api_name": "TFT_Consumable_Reforger", "kind": "other", "recipe": []},
            "Coven Emblem": {"api_name": "DA_18_EmblemCoven", "kind": "emblem", "recipe": []},

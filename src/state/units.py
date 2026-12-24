@@ -97,6 +97,7 @@ from bisect import bisect_left
 from collections import Counter, defaultdict
 
 from src.state.items import track_items
+from src.state.trait_fit import fitter
 from src.vision.bench import BENCH_OBJECTS
 
 MAX_STABLE_SECONDS = 10.0
@@ -209,6 +210,7 @@ ALT_MIN = 0.1             # a next guess this likely may replace a doubted readi
 STACKS = True             # step 6: put a unit dragged over another back on its hex
 ACROSS_COMBAT = False     # step 6: carry a stretch into the next round when the bench is unchanged (worse: crops broken 28 -> 35 with it)
 STANDING_LOOSE = True     # keep a loose unit standing still (no sell panel) without the counter
+TRAIT_FIT = True          # board readings checked against the trait panel first (trait_fit.py)
 ITEM_TRACKS = True        # follow units' items: keep a dropped item unless the column got items back (items.py)
 
 
@@ -780,6 +782,10 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
         unit's stretch when the reading was filled in.
     """
     weights_all = frame_weights([r["frame"] for r in rows])
+    # Board readings set right by the trait panel's counts (trait_fit.py), before anything else looks at them
+    fitted: Counter = Counter()
+    if game is not None and TRAIT_FIT and any(r.get("traits_raw") for r in rows):
+        rows, fitted = fitter(game).apply(rows)
     # Bench-only readings (bench_raw, combat frames; Hamza, 2026-11-25) count for the bench;
     # the board there is hidden (no evidence), filled from the nearest planning reading.
     # Away fights' benches only where they match his own (away_bench_rejected).
@@ -805,7 +811,9 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
              "stretch_removed": 0, "stretch_filled": 0, "stretch_stars": 0, "stretch_stacked": 0,
              "doubted": 0, "doubted_renamed": 0, "loose_standing": 0,
              "items_kept": 0, "item_equip": 0, "item_combine": 0, "item_removed": 0, "item_reforged": 0,
-             "item_sold": 0, "item_lost": 0, "bought_renamed": 0, "bought_filled": 0}
+             "item_sold": 0, "item_lost": 0, "bought_renamed": 0, "bought_filled": 0,
+             **{"trait_" + k: fitted["trait_" + k] for k in ("confirmed", "changed", "ambiguous", "unexplained", "renamed",
+                                                             "dropped", "placed", "missing")}}
     rounds = rounds or [None] * len(rows)
     out = [{"board": [], "bench": [], "read": False, "bench_objects": [], "bench_read": False} for _ in rows]
     if not read:
@@ -1018,6 +1026,8 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
     for k, i in enumerate(read):
         out[i]["bench_objects"] = [{"name": n, "slot": s} for s, n in sorted(objects[k].items())]
         out[i]["bench_read"] = rows[i].get("bench_slots") is not None
+        if rows[i].get("traits_extra"):
+            out[i]["traits_extra"] = rows[i]["traits_extra"]
 
     # Carry the last planning board through combat and away frames.
     last = None

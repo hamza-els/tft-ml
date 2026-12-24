@@ -1379,3 +1379,61 @@ def test_a_shop_seen_only_long_after_a_unit_came_does_not_say_its_card_stayed():
     from src.state.actions import card_stayed
     assert card_stayed([SHOP_A, SHOP_A, None, None, SHOP_A], "Karma", 0, 2)
     assert not card_stayed([SHOP_A, SHOP_A] + [None] * 10 + [SHOP_A], "Karma", 0, 2)
+
+
+# the trait panel as a witness (Hamza, 2026-12-23: a change of the traits has one possible cause)
+
+def _with_panel(rows, late=0):
+    """Each row's trait panel as the game would show its board; late: rows by which it follows."""
+    from src.state.trait_fit import fitter
+    g19 = load_game_data("TFTSet19")
+    counts = [fitter(g19).counts(r["board"]) for r in rows]
+    for i, r in enumerate(rows):
+        r["traits_raw"] = {"traits": counts[max(0, i - late)], "more": 0, "unread": 0}
+    return g19, rows
+
+
+SHOP_19 = ["Olaf", "Braum", "Galio", "Swain", "Annie"]
+STANDS = [("Nasus", 1, (0, 3)), ("Vi", 1, (0, 4))]
+
+
+@pytest.mark.parametrize("late", [0, 1])
+def test_traits_agree_with_a_unit_put_on_the_board(late):
+    off, on = dict(bench=[("Bard", 1, 0)], board=STANDS), dict(board=[*STANDS, ("Bard", 1, (3, 3))])
+    game, rows = _with_panel([_row(10 + k, 10, SHOP_19, **(off if k < 3 else on)) for k in range(7)], late)
+    actions, _ = derive_actions(rows, game)
+    assert [(a["kind"], a["name"], a["traits"]) for a in actions] == [("to_board", "Bard", "agree")]
+
+
+def test_traits_that_never_moved_speak_against_a_buy():
+    game, rows = _with_panel([_row(10 + k, 10, SHOP_19, board=STANDS + ([("Bard", 1, (3, 3))] if k > 2 else [])) for k in range(12)])
+    for r in rows:
+        r["traits_raw"] = rows[0]["traits_raw"]
+    actions, _ = derive_actions(rows, game)
+    assert [a["traits"] for a in actions if a.get("name") == "Bard"] == ["against"]
+
+
+def test_a_sale_the_gold_leaves_open_is_proven_by_the_traits():
+    # Vi leaves the board as loot gold comes in: 10 -> 17 is no price of hers
+    rows = [_row(10 + k, 10 if k < 3 else 17, SHOP_19, board=STANDS if k < 3 else STANDS[:1]) for k in range(7)]
+    plain, _ = derive_actions(rows, load_game_data("TFTSet19"))
+    game, rows = _with_panel(rows)
+    actions, _ = derive_actions(rows, game)
+    sale = next(a for a in actions if a.get("name") == "Vi")
+    assert sale["kind"] == "sell" and sale["traits"] == "agree" and proven(sale)
+    assert not proven(next(a for a in plain if a.get("name") == "Vi"))
+
+
+def test_a_unit_that_only_got_its_name_wasnt_bought():
+    # K'Sante stood there all along, covered by the Little Legend (K9afoFFDdHk/game_02 13173.5)
+    rows = [_row(10 + k, 10, SHOP_19, board=STANDS + [("_unknown" if k < 3 else "K'Sante", 2, (0, 2))]) for k in range(7)]
+    actions, _ = derive_actions(rows, load_game_data("TFTSet19"))
+    assert _kinds(actions) == [("reread", "K'Sante")]
+
+
+def test_the_panel_may_be_ahead_of_the_cleaned_board():
+    # Seraphine for Zeri: the panel showed Zeri's traits a frame before the cleaned board did (LTMieHzCBSw/game_02 17202)
+    off, on = dict(bench=[("Bard", 1, 0)], board=STANDS), dict(board=[*STANDS, ("Bard", 1, (3, 3))])
+    game, rows = _with_panel([_row(10 + k, 10, SHOP_19, **(off if k < 3 else on)) for k in range(7)])
+    rows[2]["traits_raw"] = rows[3]["traits_raw"]
+    assert [a["traits"] for a in derive_actions(rows, game)[0]] == ["agree"]

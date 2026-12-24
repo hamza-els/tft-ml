@@ -76,6 +76,12 @@ class GameData:
             if base not in merged or name == base:
                 merged[base] = Champion(base, c["cost"], tuple(c["traits"]))
         self.champions: dict[str, Champion] = dict(sorted(merged.items()))
+        # every trait set a name comes with: "Akali (K/DA)" and "Akali (True Damage)" share one name
+        self.trait_sets: dict[str, list[tuple[str, ...]]] = {}
+        for name, c in raw["champions"].items():
+            sets = self.trait_sets.setdefault(name.split(" (")[0], [])
+            if tuple(c["traits"]) not in sets:
+                sets.append(tuple(c["traits"]))
         self.champion_names: list[str] = list(self.champions)
         self.max_cost: int = max([5] + [c.cost for c in self.champions.values()])      # Set 19 has 7-costs
         self.max_level: int = max_level                # Set 19: 11 (Gu Feng scrolls)

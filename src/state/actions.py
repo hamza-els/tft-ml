@@ -50,6 +50,7 @@ How:
  4. What the gold alone can't settle is settled by other evidence where there is some ("linked"): a unit's own
     price coming in as it leaves, the sell panel's and the cards' printed prices, the round income by the
     game's rules (src/state/economy.py), the carousel round (x-4), champions the shop never offered.
+    The trait panel is a witness for units going onto or off the board (trait_witness, `traits` on the action).
     proven() is the strict count: no assumed income, no sale without a name.
 """
 
@@ -61,6 +62,7 @@ from scipy.optimize import linear_sum_assignment
 
 from src.state.economy import ROUND_XP, WIN_GOLD, is_next, is_pve, round_income, win_rows
 from src.state.events import purchases, read_shops
+from src.state.trait_fit import fitter
 from src.state.units import sell_panel
 
 REROLL_COST, XP_COST, XP_PER_BUY = 2, 4, 4
@@ -752,6 +754,66 @@ def _hidden_pairs(actions: list[dict]) -> list[tuple]:
     return sorted(out, key=lambda p: p[4] - p[3])
 
 
+PANEL_BEFORE = 12                # frames (6 s) before an action within which a trait panel must have been read
+PANEL_AFTER = 6                  # ... and (3 s) after it, for the panel to follow the board
+PANEL_AHEAD = 4                  # ... it can also be ahead of the cleaned board, by up to this many (2 s)
+
+
+def trait_witness(actions: list[dict], rows: list[dict], game) -> Counter:
+    """
+    In place: `traits` on every action taking a champion onto or off the board: "agree" when the trait panel changed
+    by what all such actions between two of its readings add up to, "against" when it didn't within PANEL_AFTER
+    (a held emblem's trait leaves with its holder: not told apart); no key where no two panels were read around it.
+    A sale from the board the gold left open is proven when the traits agree.
+    """
+    stats = Counter()
+    fit = fitter(game)
+    # counts per trait, -1 where not known: a trait not shown is 0 unless the panel's "+" says some aren't shown
+    target = {i: t[0] if t[2] else np.maximum(t[0], 0) for i, r in enumerate(rows)
+              if r.get("traits_raw") and r.get("home_board") and r.get("planning") and (t := fit._target(r["traits_raw"])) is not None}
+    if not target:
+        return stats
+    row_of = {r["frame"]: i for i, r in enumerate(rows)}
+
+    def onto(e: dict) -> int:
+        """+1: puts its champion on the board, -1: takes it off."""
+        board = {k: (e.get(k) or ["?"])[0] == "h" for k in ("from", "to")}
+        if not e.get("name") or e["name"] not in game.trait_sets:
+            return 0
+        if e["kind"] in ("to_board", "to_bench"):
+            return 1 if e["kind"] == "to_board" else -1
+        return -(e["kind"] == "sell" and board["from"]) or int(e["kind"] in ("buy", "gain") and board["to"])
+
+    crossing = [(e, onto(e)) for e in actions if onto(e)]
+    for e, _ in crossing:
+        a, b = row_of[e["state_frame"]], row_of[e["frame"]]
+        near = [q for q in target if q <= a and _round(rows[q]) == _round(rows[b]) and rows[b]["frame"] - rows[q]["frame"] <= PANEL_BEFORE]
+        near = [q for q in near if rows[near[-1]]["frame"] - rows[q]["frame"] <= PANEL_AHEAD][::-1]
+        after = [q for q in target if q >= b and rows[q]["frame"] - rows[b]["frame"] <= PANEL_AFTER and _round(rows[q]) == _round(rows[b])]
+        for i, j in ((i, j) for i in near for j in after):
+            stood, net = Counter(u["name"] for u in rows[i]["board"]), Counter()
+            for x, way in crossing:
+                if rows[i]["frame"] <= x["state_frame"] and x["frame"] <= rows[j]["frame"]:
+                    net[x["name"]] += way
+            both = (target[i] >= 0) & (target[j] >= 0)
+            if fit.kda is not None:
+                both[fit.kda] = False
+            due = [(1 if way > 0 else -1, n) for n, way in net.items() if way and (stood[n] > 0) != (stood[n] + way > 0)]
+            moved = (target[j].astype(int) - target[i])[both]
+            hit = any((moved == sum((w * fit._vector(n, v).astype(int) for w, n in due), np.zeros(len(both), int))[both]).all() for v in (0, 1))
+            e["traits"] = "agree" if hit else "against"
+            if hit:
+                e["_told"] = bool(moved.any())              # a change that shows in no trait is no proof
+                break
+        told = e.pop("_told", False)
+        if e.get("traits"):
+            stats["traits_" + e["traits"]] += 1
+        if e["kind"] == "sell" and told and not proven(e):
+            e["check"], e["confirmed"] = "linked", True
+            stats["sell_by_traits"] += 1
+    return stats
+
+
 def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[list[dict], dict]:
     """
     One game's cleaned rows (frame order) -> (actions, stats). Each action:
@@ -772,6 +834,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
         if doubt(a) < doubt(actions):
             actions, stats, put_back = a, s, put_back + [pair]
     stats["put_back"] = len(put_back)
+    stats.update(trait_witness(actions, rows, game))
     for a in actions:
         a.pop("unit_state_frame", None)
     return actions, stats
@@ -889,6 +952,13 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
             if x is not None:
                 x["kind"] = y["kind"] = "reread"
                 stats["reread_star"] += 1
+        # a unit that stood at its spot as "can't tell" and now has a name wasn't bought (a covered K'Sante,
+        # K9afoFFDdHk/game_02 13173.5), unless its card left the shop
+        nameless = {_pos(u) for u in (rows[a[1]].get("board") or []) + (rows[a[1]].get("bench") or []) if u.get("name") == "_unknown"}
+        for e in ev:
+            if e["kind"] == "buy" and e.get("to") and tuple(e["to"]) in nameless and not in_shop[e["name"]]:
+                e["kind"] = "reread"
+                stats["reread_named"] += 1
         for e in ev:
             e["state_frame"], e["frame"] = rows[a[1]]["frame"], rows[b[0]]["frame"]
             e["_row"], e["_srow"] = b[0], a[1]

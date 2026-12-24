@@ -1003,6 +1003,12 @@
     6
    ]
   },
+  "Beach Pop": {
+   "api_name": "DA_OceanSong19",
+   "breakpoints": [
+    3
+   ]
+  },
   "Beat Master": {
    "api_name": "DA_Rell19_UniqueTrait",
    "breakpoints": [

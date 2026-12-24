@@ -50,12 +50,16 @@ def _bench_only(u: dict) -> bool:
     return not u.get("traits") and u["apiName"].startswith("DA_BaronNashor") and (u.get("cost") or 0) > 0
 
 
+# Listed without unit counts there; read off the game's trait panel
+NO_POINTS = {"Beach Pop": [3]}
+
+
 def build_set(raw: dict, set_key: str) -> dict:
     sold = [u for u in raw["units"] if u.get("shopUnit") or _bench_only(u)]
     names = [u["name"] for u in sold]
     traits, slots = {}, {}
     for t in raw["traits"]:
-        points = sorted({e["minUnits"] for e in t["effects"] if e.get("minUnits")})
+        points = sorted({e["minUnits"] for e in t["effects"] if e.get("minUnits")}) or NO_POINTS.get(t["name"])
         if not points:
             continue
         traits[t["name"]] = {"api_name": t["apiName"], "breakpoints": points}
