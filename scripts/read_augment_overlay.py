@@ -18,6 +18,10 @@ costs only the frame loads ("shown": 0 in the output).
 Readings are voted per position: the length is the longest one at
 least 3 frames (and 30% of the readable ones) agree on, then each position
 takes its commonest name among those frames.
+
+Also "offers": the three augments of each pick, rerolled ones included, read from the choice cards
+(src/vision/augment_offers.py), and in games without the overlay "taken": the bar's icons named
+among the offered augments only (used by clean_states.py).
 """
 
 import sys
@@ -32,8 +36,11 @@ import cv2
 import numpy as np
 from tqdm import tqdm
 
-from src.state.game_data import GameData
+from src.state.game_data import GameData, load_game_data
+from src.state.sequence import augment_name, canonical_augment
 from src.utils import paths
+from src.vision import augment_offers
+from src.vision.augments import AugmentReader, expected_counts
 from src.vision.augment_overlay import AUG_BOX, PORTAL_BOX, SHOWN_MIN, read, shown
 from src.vision.ocr_pipeline import _get_reader
 from src.utils.frames import frame_name
@@ -69,8 +76,61 @@ def read_game(states: Path, frames_dir: Path, reader, n_frames: int) -> dict:
         readings.append(augs)
         if portal:
             portals[portal] += 1
-    return {"augments": vote(readings), "portal": portals.most_common(1)[0][0] if portals else None,
-            "frames": len(picks), "readable": sum(1 for r in readings if r), "shown": seen}
+    names = vote(readings)
+    offers = read_offers(rows, frames_dir, reader)
+    out = {"augments": names, "portal": portals.most_common(1)[0][0] if portals else None,
+           "frames": len(picks), "readable": sum(1 for r in readings if r), "shown": seen, "offers": offers}
+    if offers and not names:
+        out["taken"] = taken_from_icons(offers, late, frames_dir)
+    return out
+
+
+# rounds whose rows can show an augment choice (the round's label changes a moment after it opens)
+CHOICE_ROUNDS = {(1, 4), (2, 1), (3, 1), (3, 2), (4, 1), (4, 2)}
+
+
+def choice_rows(rows: list[dict]) -> list[tuple[tuple[int, int], float]]:
+    """(round, frame) of the rows that can show an augment choice: no gold read (it hides the shop bar), in a choice's
+    round. It can hide the stage too: then the last round read counts."""
+    out, rnd = [], None
+    for r in rows:
+        if r.get("stage") and r.get("round_num"):
+            rnd = (int(r["stage"]), int(r["round_num"]))
+        if rnd in CHOICE_ROUNDS and r.get("gold") is None:
+            out.append((rnd, r["frame"]))
+    return out
+
+
+def read_offers(rows: list[dict], frames_dir: Path, reader) -> list[dict]:
+    """The augments offered at each pick (src/vision/augment_offers.py)."""
+    names, seen = load_game_data().augments, []
+    for rnd, frame in choice_rows(rows):
+        img = cv2.imread(str(frames_dir / frame_name(frame)))
+        cards = augment_offers.read_cards(img, reader, names) if img is not None else None
+        if cards:
+            seen.append((rnd, cards))
+    return augment_offers.picks(seen)
+
+
+def taken_from_icons(offers: list[dict], late: list[dict], frames_dir: Path, n_frames: int = 12) -> dict[str, str]:
+    """Bar slot -> augment, the bar's icons (own board, after 4-2) matched with the last offered names only."""
+    last = [[canonical_augment(n) if n else None for n in augment_offers.last_offer(p)] for p in offers]
+    offered = {n for cards in last for n in cards if n}
+    icons, fits = AugmentReader(), {}
+    late = [r for r in late if r.get("augments")]
+    for i in np.unique(np.linspace(0, len(late) - 1, min(n_frames, len(late))).astype(int)) if late else []:
+        img = cv2.imread(str(frames_dir / frame_name(late[i]["frame"])))
+        if img is None:
+            continue
+        for slot, icon in enumerate(icons.icons(img, expected_counts(late[i].get("stage"), late[i].get("round_num")))):
+            tier, best = icons.tier(icon), {}
+            for template, score in zip(*icons.scores(icon)):
+                name = augment_name(template, tier)
+                if name in offered:
+                    best[name] = max(best.get(name, 0.0), float(score))
+            fits.setdefault(slot, []).append(best)
+    means = {slot: {n: float(np.mean([b.get(n, 0.0) for b in bests])) for n in offered} for slot, bests in fits.items()}
+    return {str(k): n for k, n in augment_offers.taken(last, means).items()}
 
 
 def main():

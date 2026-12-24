@@ -75,11 +75,15 @@ def main():
         seen = overlay.get(path.stem) or {}
         if label is None and seen.get("augments"):
             label = {"augments": seen["augments"], "tiers": [], "typed": True}
+        elif label is None and seen.get("taken"):
+            # no overlay: the bar's icons, named among the augments he was offered (src/vision/augment_offers.py)
+            slots = {int(k): n for k, n in seen["taken"].items()}
+            label = {"augments": [slots.get(k, "_unknown") for k in range(max(slots) + 1)], "tiers": []}
         cleaned = clean_game(rows, label)
         for r in cleaned:
             r["portal"] = seen.get("portal")
             r["augment_source"] = ("label" if augment_labels.get(f"{path.parent.name}/{path.stem}")
-                                   else "overlay" if seen.get("augments") else "icons")
+                                   else "overlay" if seen.get("augments") else "offers" if seen.get("taken") else "icons")
         out.write_text("".join(json.dumps(r) + "\n" for r in cleaned), encoding="utf-8")
 
         rep = quality_report(rows, cleaned)
