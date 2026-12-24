@@ -12,6 +12,7 @@ to exactly one, name is None and the pick is not confirmed: the offer itself is 
 from collections import Counter
 
 from src.state.sequence import canonical_augment
+from src.vision.augment_offers import on_card
 from src.vision.item_offers import one_spelling
 
 AFTER = 60           # frames (30 s) after the choice in which the item must show
@@ -72,7 +73,7 @@ def _augment_picks(rows: list[dict], offers: list[dict]) -> list[dict]:
     for offer in offers:
         rnd = tuple(int(x) for x in offer["round"].split("-"))
         options = [names[-1] if names else None for names in offer["cards"]]
-        rerolled = [n for names in offer["cards"] for n in names[:-1]]
+        rerolled = [n for names in offer["cards"] for n in on_card(names)[:-1]]
         def at(r):
             return (r.get("stage") or 0, r.get("round_num") or 0)
         # the bar's list grows in the pick's round, or a round later when the choice is read late

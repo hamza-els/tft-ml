@@ -54,6 +54,17 @@ def read_cards(frame: np.ndarray, reader, names) -> list[str | None] | None:
     return out
 
 
+def on_card(names: list[str]) -> list[str]:
+    """
+    The names one card really showed, in order. A rerolled augment does not come back within the pick, so when a name
+    returns, those read in between were misreads of it ("III" lost off the end of "Pandora's Items III").
+    """
+    out = []
+    for name in names:
+        out = out[:out.index(name) + 1] if name in out else out + [name]
+    return out
+
+
 def picks(seen: list[tuple[tuple[int, int], list[str | None]]]) -> list[dict]:
     """
     ((stage, round), cards) in time order -> one entry per pick: every name each of the three cards showed, in order
@@ -68,7 +79,7 @@ def picks(seen: list[tuple[tuple[int, int], list[str | None]]]) -> list[dict]:
         for names, name in zip(shown, cards):
             if name and (not names or names[-1] != name):
                 names.append(name)
-    return [{"round": f"{p[0]}-{p[1]}", "cards": out[p]} for p in PICKS if p in out and any(out[p])]
+    return [{"round": f"{p[0]}-{p[1]}", "cards": [on_card(names) for names in out[p]]} for p in PICKS if p in out and any(out[p])]
 
 
 def last_offer(pick: dict) -> list[str | None]:

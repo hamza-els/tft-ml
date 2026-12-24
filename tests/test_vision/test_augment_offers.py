@@ -56,3 +56,13 @@ def test_read_cards_on_a_real_choice():
     frame[180:570, 380:1540] = cv2.imread(str(FOLDER / "offer_other_arena.jpg"))
     assert ao.read_cards(frame, _get_reader(), GAME.augments) == ["Build A Bud", "Comeback Story", "Trait Ladder"]
     assert ao.read_cards(np.zeros((1080, 1920, 3), np.uint8), _get_reader(), GAME.augments) is None
+
+
+def test_a_name_that_comes_back_was_never_rerolled():
+    # nkFgoUAcU-w/game_06 3-2: "III" lost on some looks; a rerolled augment is not offered again in the same pick
+    from src.vision.augment_offers import on_card
+    three, bare = "Pandora's Items III", "Pandora's Items"
+    assert on_card([three, bare, three, "Pandora's Items II", three]) == [three]
+    assert on_card(["Golden Gamble+", three, bare, three]) == ["Golden Gamble+", three]
+    assert on_card(["Golden Gamble+", "Giant and Mighty"]) == ["Golden Gamble+", "Giant and Mighty"]
+    assert on_card([]) == []
