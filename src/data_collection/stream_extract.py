@@ -49,14 +49,16 @@ after: it grows the templates in game order across the whole VOD.
 """
 
 import json
+import logging
 import multiprocessing
 import queue as queue_mod
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from collections import deque
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -168,9 +170,10 @@ class _Run:
     kept_board: int = 0
     ref_offer: list | None = None   # the names on the augment choice at the last kept frame showing one
 
-    def dedup_keep(self, frame: np.ndarray, number: int, hud) -> bool:
+    def dedup_keep(self, frame: np.ndarray, number: int, hud, planning: bool | None = None) -> bool:
         bar, dx = hud.shop_visible, hud.bottom_dx
-        planning = is_planning(frame)
+        if planning is None:                        # not looked at yet
+            planning = is_planning(frame)
         if bar is False and self.ref_bar is False:
             regions = ["stage"]
         elif not planning:
@@ -199,22 +202,110 @@ class _Run:
         return keep
 
 
-def _ffmpeg_frames(video: str, start: float, end: float):
-    """Raw BGR frames at EXTRACT_FPS from start to end seconds, with their frame numbers."""
-    cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-ss", f"{start:.3f}", "-i", video,
-           "-t", f"{end - start:.3f}", "-vf", f"fps={EXTRACT_FPS}", "-f", "rawvideo", "-pix_fmt", "bgr24", "pipe:1"]
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=W * H * 3 * 4)
-    size, k = W * H * 3, 0
+# The graphics card's video decoder (NVDEC) gives the same pixels as the CPU (H.264 says exactly what a decoded
+# frame is; the colour conversion is ffmpeg's either way) at about the same speed, and leaves the CPU to the rest.
+_GPU_IN = ["-hwaccel", "cuda", "-hwaccel_output_format", "cuda"]
+_GPU_FILTER = ",hwdownload,format=nv12,format=yuv420p"
+CHECK_FRAMES = 4             # frames of a stretch decoded both ways before the card is trusted with it
+
+
+def _ffmpeg_cmd(video: str, start: float, seconds: float, gpu: bool) -> list[str]:
+    return [imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", *(_GPU_IN if gpu else []), "-ss", f"{start:.3f}", "-i", video,
+            "-t", f"{seconds:.3f}", "-vf", f"fps={EXTRACT_FPS}" + (_GPU_FILTER if gpu else ""),
+            "-f", "rawvideo", "-pix_fmt", "bgr24", "pipe:1"]
+
+
+def gpu_decodes(video: str, start: float) -> bool:
+    """Does the graphics card decode this video, to the very same pixels as the CPU?"""
+    try:
+        cpu, gpu = (subprocess.run(_ffmpeg_cmd(video, start, CHECK_FRAMES / EXTRACT_FPS, g), stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL, timeout=120) for g in (False, True))
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return gpu.returncode == 0 and len(gpu.stdout) > 0 and gpu.stdout == cpu.stdout
+
+
+def _ffmpeg_frames(video: str, start: float, end: float, gpu: bool = False):
+    """
+    Raw BGR frames at EXTRACT_FPS from start to end seconds, with their frame numbers. gpu: decoded by the
+    graphics card (see gpu_decodes); when that breaks off, the CPU decodes the rest.
+    """
+    proc = subprocess.Popen(_ffmpeg_cmd(video, start, end - start, gpu), stdout=subprocess.PIPE,
+                            stderr=subprocess.DEVNULL, bufsize=W * H * 3 * 4)
+    size, k, whole = W * H * 3, 0, False
     try:
         while True:
             buf = proc.stdout.read(size)
             if len(buf) < size:
+                whole = True
                 break
             yield frame_no(start + k / EXTRACT_FPS), np.frombuffer(buf, np.uint8).reshape(H, W, 3)
             k += 1
     finally:
         proc.stdout.close()
         proc.wait()
+    if gpu and whole and proc.returncode != 0:
+        logging.warning("the graphics card stopped decoding %s after %d frames: the CPU goes on", video, k)
+        yield from _ffmpeg_frames(video, start + k / EXTRACT_FPS, end)
+
+
+LOOKERS, AHEAD = 2, 6        # threads looking at frames ahead of the dedup, and frames waiting at most (6 MB each)
+
+
+def _ahead(frames, look):
+    """(number, frame, look(frame)) in order: decoding and looking go on while the caller works on earlier frames."""
+    ready: queue_mod.Queue = queue_mod.Queue(maxsize=AHEAD)
+    stop = threading.Event()
+
+    def put(item) -> bool:
+        while not stop.is_set():
+            try:
+                ready.put(item, timeout=0.5)
+                return True
+            except queue_mod.Full:
+                continue
+        return False
+
+    def feed():
+        try:
+            for number, frame in frames:
+                if not put((number, frame, pool.submit(look, frame))):
+                    break
+            put(None)
+        except BaseException as e:      # noqa: BLE001 - raised again below, in the caller's thread
+            put(e)
+        finally:
+            frames.close()
+
+    with ThreadPoolExecutor(max_workers=LOOKERS) as pool:
+        feeder = threading.Thread(target=feed, daemon=True)
+        feeder.start()
+        try:
+            while (item := ready.get()) is not None:
+                if isinstance(item, BaseException):
+                    raise item
+                yield item[0], item[1], item[2].result()
+        finally:
+            stop.set()
+            feeder.join()
+
+
+class _Writer:
+    """Kept frames written as JPEG by a thread of its own (~10 ms each, outside Python's lock)."""
+    WAITING = 8                         # frames in memory at most
+
+    def __init__(self):
+        self.pool, self.waiting = ThreadPoolExecutor(max_workers=1), deque()
+
+    def write(self, path: Path, frame: np.ndarray) -> None:
+        while len(self.waiting) >= self.WAITING:
+            self.waiting.popleft().result()
+        self.waiting.append(self.pool.submit(cv2.imwrite, str(path), frame, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY]))
+
+    def finish(self) -> None:
+        """Every frame given so far is on disk."""
+        while self.waiting:
+            self.waiting.popleft().result()
 
 
 def _is_game(start: int, end: int | None) -> bool:
@@ -230,14 +321,15 @@ def stream_range(video: str, start: float, end: float, out_dir: str, tag: str, d
     is put on it (its folder) the moment its last frame is written, so it can be read meanwhile.
     """
     out = Path(out_dir)
-    detector = HudDetector()
+    detector, writer = HudDetector(), _Writer()
     runs: list[_Run] = []
     closed: list[_Run] = []
     current: _Run | None = None
-    recent: deque = deque(maxlen=int(STEP * EXTRACT_FPS / FPS))   # (number, frame, hud) of the last STEP, for the start padding
+    recent: deque = deque(maxlen=int(STEP * EXTRACT_FPS / FPS))   # (number, frame, hud, planning) of the last STEP, for the start padding
 
     def close(run: _Run, next_start: int | None):
         """End a run: trim frames past its end (+ padding, never past the midpoint to the next game)."""
+        writer.finish()
         if run.end is None:
             hi = run.lo - 1                                       # no gold icon ever: nothing to keep
         else:
@@ -252,8 +344,11 @@ def stream_range(video: str, start: float, end: float, out_dir: str, tag: str, d
         if done_queue is not None and _is_game(run.start, run.end):
             done_queue.put(str(run.folder))
 
-    for number, frame in _ffmpeg_frames(video, start, end):
-        hud = detector.detect(frame)
+    def look(frame):
+        return detector.detect(frame), is_planning(frame)
+
+    frames = _ffmpeg_frames(video, start, end, gpu_decodes(video, start))
+    for number, frame, (hud, planning) in _ahead(frames, look):
         sampled = (number - 1) % STEP == 0
         if sampled and hud.stage_visible:
             gap = current is not None and number - current.last_stage > MAX_GAP_SEC * FPS
@@ -275,9 +370,9 @@ def stream_range(video: str, start: float, end: float, out_dir: str, tag: str, d
                 current = _Run(folder=folder, start=number, lo=lo)
                 runs.append(current)
                 # frames already streamed past that belong to the game (the padding)
-                for n, f, h in recent:
-                    if n >= lo and current.dedup_keep(f, n, h):
-                        cv2.imwrite(str(folder / frame_name(n)), f, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])
+                for n, f, h, p in recent:
+                    if n >= lo and current.dedup_keep(f, n, h, p):
+                        writer.write(folder / frame_name(n), f)
                         current.written.append(n)
             current.last_stage = number
             if not hud.stage_one_layout and current.normal_since is None:
@@ -285,12 +380,13 @@ def stream_range(video: str, start: float, end: float, out_dir: str, tag: str, d
             if hud.shop_visible:
                 current.end = number
         if current is not None:
-            if current.dedup_keep(frame, number, hud):
-                cv2.imwrite(str(current.folder / frame_name(number)), frame, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])
+            if current.dedup_keep(frame, number, hud, planning):
+                writer.write(current.folder / frame_name(number), frame)
                 current.written.append(number)
-        recent.append((number, frame.copy(), hud))
+        recent.append((number, frame, hud, planning))
     if current is not None:
         close(current, None)
+    writer.pool.shutdown()
     return [{"start": r.start, "end": r.end, "lo": r.lo, "hi": r.hi, "folder": str(r.folder),
              "kept": len(r.written), "board_kept": r.kept_board} for r in closed]
 
