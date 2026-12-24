@@ -13,7 +13,8 @@ Work out which champion each unit is from what the player bought, so labelling a
         or not sold at all. Writes one crop per different look of every unit to the crop folder, index.json, and
         the queue ~/tft_data/unit_crops_<set>/confirm_queue.json: {crop: {name, how, p, alt}}.
 
-"how": "bought" (the unit itself came from a purchase), "learned" (looks like units that did).
+"how": "bought" (the unit itself came from a purchase), "learned" (looks like units that did), "confirmed" (another
+picture of the unit was confirmed). Run --name again after confirming: confirmed names beat purchases and teach most.
 """
 
 import sys
@@ -24,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import argparse
 import json
 from collections import Counter, defaultdict
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import cv2
 import numpy as np
@@ -41,6 +42,7 @@ LOOKS_MODEL = paths.REPO / "assets" / "unit_classifier.pt"      # the previous s
 NEW_LOOK = 0.85        # a unit's further pictures are kept when less alike than this to the kept ones
 MAX_LOOKS = 4          # pictures per unit
 PER_CHAMPION = 108     # pictures of one champion in the queue (3 pages)
+MIN_P = 0.7            # guesses less sure than this wait until more units are confirmed
 MIN_NAMED = 2          # named units a champion needs before others are guessed to be it
 
 
@@ -120,7 +122,8 @@ def last_seen(rows: list[dict], buy: dict) -> float:
 
 def load_game(path: Path) -> dict:
     """A scanned game: its scans, the unit number and purchase name of every picture, the champions offered."""
-    z = np.load(path)
+    with np.load(path) as f:
+        z = {k: f[k] for k in f.files}          # unpacked once: the file object unpacks an array on every access
     vod, game = path.stem.rsplit("__", 1)
     look, frame, at = z["look"].astype(np.float32), z["frame"], z["at"]
     if len(look):                       # centred: see src/state/unit_names.py
@@ -166,20 +169,36 @@ def probabilities(m: np.ndarray, x: np.ndarray, allowed: np.ndarray) -> np.ndarr
     return p / p.sum(axis=1, keepdims=True)
 
 
-def units_of(g: dict) -> dict[int, dict]:
-    """unit number -> its pictures (indices into the game's arrays) and the name its purchase gave it."""
+def picture_name(g: dict, k: int) -> str:
+    return f"{g['vod']}__{g['game']}__f{frame_tag(float(g['z']['frame'][k]))}__{g['z']['at'][k]}.jpg"
+
+
+def confirmed_name(labels: list[str | None]) -> str | None:
+    """The champion confirmed for a unit from its pictures' labels; None if none or they disagree."""
+    names = {n for n in labels if n and n[0] != "_"}
+    return names.pop() if len(names) == 1 else None
+
+
+def units_of(g: dict, labels: dict | None = None) -> dict[int, dict]:
+    """unit number -> its pictures (indices into the game's arrays), its name and whether that was confirmed or bought."""
     said = name_tracks(g["tracks"], g["named"])
-    out = defaultdict(lambda: {"pics": [], "name": None})
+    out = defaultdict(lambda: {"pics": [], "name": None, "sure": False})
     for key, t in g["tracks"].items():
         out[t]["pics"].append(g["keys"][key])
     for t, (name, n, total) in said.items():
         out[t]["name"] = name if n == total else None              # two purchases, two names: not used
+    for u in out.values() if labels else ():
+        name = confirmed_name([labels.get(picture_name(g, k)) for k in u["pics"]])
+        if name:
+            u["name"], u["sure"] = name, True
     return out
 
 
 def name_all(games: list[dict], quiet: bool = False) -> list[dict]:
     """Every unit of every game with its name: {"g", "pics", "name", "how", "p", "alt"}."""
-    units = [{"g": i, **u} for i, g in enumerate(games) for u in units_of(g).values()]
+    path = paths.CROP_DIR / "labels.json"
+    labels = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    units = [{"g": i, **u} for i, g in enumerate(games) for u in units_of(g, labels).values()]
     mean = np.stack([_mean(games[u["g"]]["look"][u["pics"]]) for u in units])
     counts = Counter(u["name"] for u in units if u["name"])
     names = sorted(n for n, c in counts.items() if c >= MIN_NAMED)
@@ -203,20 +222,21 @@ def name_all(games: list[dict], quiet: bool = False) -> list[dict]:
         p, ks = guess(fit(mean[train], known[train], bal, len(names)), test)
         cv[0][ks], cv[1][ks] = p.argmax(1), p.max(1)
     has = known >= 0
+    sure = np.array([u["sure"] for u in units])
     agree = cv[0] == known
     if not quiet:
-        print(f"{len(units)} units, {has.sum()} named by a purchase ({len(names)} champions); the looks learned from other games "
+        print(f"{len(units)} units, {has.sum()} named by a purchase or confirmed ({sure.sum()}), {len(names)} champions; the looks learned from other games "
               f"agree on {agree[has].mean():.1%}, where they are sure (p >= 0.8) on {agree[has & (cv[1] >= .8)].mean():.1%} of {(has & (cv[1] >= .8)).sum()}")
     # purchases the other games' looks surely contradict don't teach
-    good = has & ~(~agree & (cv[1] >= 0.8))
+    good = has & (sure | agree | (cv[1] < 0.8))
     train = np.flatnonzero(good)
-    bal = 1 / np.maximum(np.bincount(known[train], minlength=len(names)), 1)[known[train]] ** 0.5
+    bal = 1 / np.maximum(np.bincount(known[train], minlength=len(names)), 1)[known[train]] ** 0.5 * np.where(sure[train], 3, 1)
     p, ks = guess(fit(mean[train], known[train], bal, len(names)), np.arange(len(units)))
     out = []
     for row, k in zip(p, ks):
         order = np.argsort(-row)[:4]
         u = units[k]
-        name, how = (u["name"], "bought") if good[k] or (u["name"] and u["name"] not in index) else (names[order[0]], "learned")
+        name, how = (u["name"], "confirmed" if u["sure"] else "bought") if good[k] or (u["name"] and u["name"] not in index) else (names[order[0]], "learned")
         out.append({"g": u["g"], "pics": u["pics"], "name": name, "how": how,
                     "p": float(row[index[name]]) if name in index else 0.0, "alt": [names[i] for i in order if names[i] != name][:3]})
     return out
@@ -248,15 +268,15 @@ def choose(cands: list[dict], per_champion: int = PER_CHAMPION) -> list[dict]:
     """
     by_name = defaultdict(list)
     for c in cands:
-        if c["how"] == "bought" or c["seen"] > 1:
+        if c["how"] != "learned" or c["seen"] > 1 and c["p"] >= MIN_P:
             by_name[c["name"]].append(c)
     kept = []
     for cs in by_name.values():
         turn = Counter()
         ranked = []
-        for c in sorted(cs, key=lambda c: (c["how"] != "bought", c["n"], -c["p"])):
-            key = (c["how"] != "bought", c["n"], c["g"])
-            ranked.append(((c["how"] != "bought", c["n"], turn[key]), c))
+        for c in sorted(cs, key=lambda c: (c["how"] == "learned", c["n"], -c["p"])):
+            key = (c["how"] == "learned", c["n"], c["g"])
+            ranked.append(((c["how"] == "learned", c["n"], turn[key]), c))
             turn[key] += 1
         kept += [c for _, c in sorted(ranked, key=lambda r: r[0])[:per_champion]]
     return kept
@@ -276,17 +296,20 @@ def write_queue(games: list[dict], units: list[dict]):
         u, g, k = units[c["unit"]], games[c["g"]], c["k"]
         z = g["z"]
         f, at = float(z["frame"][k]), str(z["at"][k])
-        name = f"{g['vod']}__{g['game']}__f{frame_tag(f)}__{at}.jpg"
+        name = picture_name(g, k)
         src = paths.FRAMES / g["vod"] / g["game"] / frame_name(f)
         x, y, w, h = (int(v) for v in z["window"][k])
         queue[name] = {"name": u["name"], "how": u["how"], "p": round(u["p"], 3), "alt": u["alt"], "unit": c["unit"]}
         index[name] = {"frame_path": str(src), "window": [x, y, w, h], "where": "bench" if at[0] == "s" else "board"}
         by_frame[src].append((name, (x, y, w, h)))
-    for src, crops in by_frame.items():
+    def cut(item):
+        src, crops = item
         todo = [c for c in crops if not (paths.CROP_IMAGES / c[0]).exists()]
         img = cv2.imread(str(src)) if todo else None
         for name, (x, y, w, h) in todo if img is not None else ():
             cv2.imwrite(str(paths.CROP_IMAGES / name), img[max(0, y):y + h, max(0, x):x + w])
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(cut, by_frame.items()))
     path = paths.CROP_DIR / "index.json"
     old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     path.write_text(json.dumps(old | index, indent=0), encoding="utf-8")

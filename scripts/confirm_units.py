@@ -50,7 +50,7 @@ class Session:
                 by_name[q["name"]].append(f)
         self.pages = []
         for name in sorted(by_name, key=lambda n: (-len(by_name[n]), n)):
-            files = sorted(by_name[name], key=lambda f: (queue[f]["how"] != "bought", -queue[f]["p"]))
+            files = sorted(by_name[name], key=lambda f: (queue[f]["how"] == "learned", -queue[f]["p"]))
             self.pages += [files[i:i + per_page] for i in range(0, len(files), per_page)]
         self.fixes = [f for f in queue if f in wrong and f not in labels]
         self.pos, self.marked, self.done = 0, set(), []
@@ -171,7 +171,7 @@ class Window:
             for i, f in enumerate(page):
                 q = self.s.queue[f]
                 cell = self.tk.Label(self.grid, image=self.image(paths.CROP_IMAGES / f, (W, H)), bd=4, bg="#1b1f24", compound="top",
-                                     text="bought" if q["how"] == "bought" else f"{q['p']:.0%}", fg="#8a949e", font=("Segoe UI", 8))
+                                     text=q["how"] if q["how"] != "learned" else f"{q['p']:.0%}", fg="#8a949e", font=("Segoe UI", 8))
                 cell.grid(row=i // COLS, column=i % COLS, padx=1, pady=1)
                 cell.bind("<Button-1>", lambda e, f=f: self.click(f))
                 self.cells[f] = cell

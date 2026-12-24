@@ -78,3 +78,18 @@ def test_bought_units_come_first_and_a_unit_seen_once_is_left_out():
     cands = [_cand("Lulu", u, 0) for u in range(50)] + [_cand("Lulu", 99, 1, how="bought"), _cand("Lulu", 98, 1, seen=1), _cand("Jax", 97, 1, how="bought", seen=1)]
     kept = choose(cands, per_champion=10)
     assert 99 in {k["unit"] for k in kept} and 97 in {k["unit"] for k in kept} and 98 not in {k["unit"] for k in kept}
+
+
+def test_unsure_guesses_wait_for_a_later_round():
+    """First Set 19 VOD: guesses under ~0.7 were mostly wrong by eye."""
+    from scripts.infer_unit_labels import choose
+    unsure = [_cand("Lulu", 1, 0) | {"p": 0.4}, _cand("Lulu", 2, 0, how="bought") | {"p": 0.1}, _cand("Lulu", 3, 0)]
+    assert {k["unit"] for k in choose(unsure)} == {2, 3}
+
+
+def test_confirmed_pictures_name_their_unit():
+    """What Hamza confirmed beats the purchase, and is learned from; "not a unit" and "can't tell" name nothing."""
+    from scripts.infer_unit_labels import confirmed_name
+    assert confirmed_name(["Jax", "Jax", None]) == "Jax"
+    assert confirmed_name([None, "_none", "_unknown"]) is None
+    assert confirmed_name(["Jax", "Lulu"]) is None          # two champions in one unit: the following slipped

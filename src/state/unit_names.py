@@ -98,9 +98,6 @@ class _Unit:
     seen: int                   # scan index
     at: str
 
-    def alike(self, look: np.ndarray) -> float:
-        return max(float(self.look @ look), float(self.last @ look))
-
     def add(self, look: np.ndarray, k: int, at: str):
         m = 0.8 * self.look + 0.2 * look
         self.look, self.last, self.seen, self.at = m / max(float(np.linalg.norm(m)), 1e-6), look, k, at
@@ -116,9 +113,13 @@ def follow(scans: list[Scan]) -> dict[tuple[int, str], int]:
     for k, s in enumerate(scans):
         units = [u for u in units if k - u.seen <= MEMORY or u.at in s.covered]
         pairs = []
-        for at, (look, _) in s.units.items():
-            for u in units:
-                score = u.alike(look)
+        places = list(s.units)
+        if places and units:            # one product for the frame: a game has over 100,000 pictures
+            now = np.stack([s.units[at][0] for at in places])
+            alike = np.maximum(now @ np.stack([u.look for u in units]).T, now @ np.stack([u.last for u in units]).T)
+        for i, at in enumerate(places):
+            for j, u in enumerate(units):
+                score = float(alike[i, j])
                 if u.at == at and score >= SAME_PLACE:
                     pairs.append((2 + score, u.seen, at, u))              # staying comes before moving
                 elif u.at != at and score >= MOVED:
