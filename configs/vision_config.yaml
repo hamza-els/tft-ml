@@ -293,6 +293,14 @@ unit_bar:
     high_dy: [-100, -60]
     high_dx: [-20, 20]
     high_drop: 85                      # a high BFF's bar sits 77-95 px over its hex's usual bar spot
+  # Champions that grow during the game (unit_reader.raised_bars): their bar rises 70-115 px over the hex's
+  # usual spot (measured on 84 pictures of 2 games: 72-113). Only a crop read as one of them, at least this
+  # surely, counts there. zone: x, y, w, h where such bars are looked for.
+  grown:
+    names: [Dr. Mundo]                 # Set 19, Record Mogul
+    rise: [60, 120]
+    zone: [420, 200, 1100, 320]
+    min_p: 0.5
   item_dx: -9                          # first item icon: dx, dy from the bar; icons are item_size square
   item_dy: 12
   item_size: 25

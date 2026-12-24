@@ -57,6 +57,17 @@ class UnitReader:
         self.items = UnitItemReader()
         self.counter = BoardCounter()
 
+    def with_grown(self, frame: np.ndarray, fixed: list, loose: list) -> tuple[list, list]:
+        """Raised bars (raised_bars) whose crop reads as a champion that grows join the hexes' own units."""
+        high = raised_bars(frame, self.board, [f for f in fixed if f[0][0] == "h"])
+        if not high:
+            return fixed, loose
+        probs = self.classifier.probabilities([frame[max(0, y):y + h, max(0, x):x + w] for _, (x, y, w, h), _ in high])
+        high = [f for f, p in zip(high, probs)
+                if self.classifier.classes[int(np.argmax(p))] in _GROWN["names"] and p.max() >= _GROWN["min_p"]]
+        spots = {at for at, _, _ in high}
+        return fixed + high, [f for f in loose if f[0] not in spots and not any(_same_bar(f[2], b) for _, _, b in high)]
+
     def read_counter(self, frame: np.ndarray) -> list[int | None] | None:
         """The game's "units / team size" counter as [units, team size] (None where unreadable)."""
         if not self.counter.available():
@@ -103,6 +114,8 @@ class UnitReader:
         fixed, loose = occupied_split(frame, self.board, self.bench)
         if bench_only:
             fixed, loose = [f for f in fixed if f[0][0] == "s"], []
+        else:
+            fixed, loose = self.with_grown(frame, fixed, loose)
         loose_ids = {id(bar) for _, _, bar in loose}
         found = [f for f in fixed + loose if f[0] not in covered]
         if not found:
@@ -272,6 +285,7 @@ def _search_box(board: BoardHexes, bench: BenchSlots) -> tuple[int, int, int, in
     return int(x0), int(y0), int(x1 - x0), int(y1 - y0)
 _LOOSE = _BAR_CFG["loose"]
 _RIDER = _BAR_CFG["rider"]
+_GROWN = _BAR_CFG["grown"]
 
 
 def _badged_bars(frame: np.ndarray) -> list[Bar]:
@@ -356,6 +370,34 @@ def rider_bars(frame: np.ndarray, board: BoardHexes,
 
 def _same_bar(a: Bar, b: Bar) -> bool:
     return abs(a.left - b.left) <= 3 and abs(a.top - b.top) <= 3
+
+
+def raised_bars(frame: np.ndarray, board: BoardHexes,
+                claimed: list[tuple[str, tuple, Bar]]) -> list[tuple[str, tuple, Bar]]:
+    """
+    Bars no hex claimed that hang over a free hex's column, config unit_bar.grown.rise px above its usual bar
+    spot: a champion that grows during the game (Dr. Mundo with Record Mogul). Before 2026-12-24 the front
+    row's were above the searched area and the second row's went loose to a hex of the front row. The reader
+    keeps one only when the crop reads as such a champion.
+    """
+    if not _GROWN["names"]:
+        return []
+    lo, hi = _GROWN["rise"]
+    taken = [bar for _, _, bar in claimed]
+    used = {at[:3] for at, _, _ in claimed}
+    out = []
+    for left, right, top in green_bars_at(frame, tuple(_GROWN["zone"])):
+        bar = Bar(left, right, top)
+        if any(_same_bar(bar, t) for t in taken) or not is_unit_bar(frame, bar):
+            continue
+        for r, c in board.hexes():
+            rise = board.region(r, c)[1] + _LOOSE["bar_top"][r] - top
+            if (f"h{r}{c}" not in used and lo <= rise <= hi
+                    and abs(left - expected_left(board.center(r, c)[0])) <= _BAR_CFG["max_dx"]):
+                used.add(f"h{r}{c}")
+                out.append((f"h{r}{c}", board.window(r, c, bar), bar))
+                break
+    return out
 
 
 def _nearest_free_hex(board: BoardHexes, bar: Bar, used: set, cfg: dict) -> tuple[int, int] | None:
