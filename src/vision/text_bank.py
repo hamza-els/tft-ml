@@ -22,6 +22,10 @@ Held out by VOD against the stored readings: stage/gold/level/streak/xp/shop ans
 77/87/96/88/80/78%, 1 wrong in 54k answers; hp_own 57% (99.85%), hp_row 59% (99.92%; the
 12 disagreements looked at were all the stored OCR's misreads). read_hp on 120 held-out
 round-start frames: 126 -> 73 ms, 118 the same as OCR only.
+
+Rebuilt 2026-12-24 from the 24 Set 19 games of 3 VODs (Set 18's answered ~20% there). Held out by VOD, on 1,350
+frames: every state the same as read with Set 18's bank and OCR, in about half the time. The old bank:
+~/tft_data/backup/text_bank_2026-12-24_before_set19.
 """
 
 from pathlib import Path
@@ -35,6 +39,11 @@ INK = 20              # fewer text pixels than this: not read from the bank
 DIM = 80              # a shop card is empty only if it has no text at this grey level either: cards fading in
                       # show their names dimmer than LEVEL (empty slots: 0 pixels above 80 on 95%; fading names ~150)
 EMPTY = ""            # a shop card with no text: an empty slot
+# A picture farther off than its field's tolerance still counts up to the first number when every other value's
+# masks are at least the second number farther still (2026-12-24). Checked on random Set 19 crops: held out by VOD
+# (~1,500 a field) none wrong, and none answered when their own value was taken out of the bank (~2,500 a field). Not
+# for gold and XP, whose values are many and alike: there a missing value was taken for its neighbour (51 for 31).
+WIDER = {"stage": (12, 8), "level": (20, 14), "streak": (20, 14), "shop": (30, 20)}
 _POP = np.array([bin(i).count("1") for i in range(256)], np.uint16)
 
 
@@ -61,14 +70,16 @@ class TextBank:
                 self.hits += 1
                 return EMPTY
             return None
-        # masks whose pixel count differs by more than the tolerance can't be within it
-        tol = bank["tol"]
-        cand = np.flatnonzero(np.abs(bank["ink"] - ink) <= tol)
+        # masks whose pixel count differs by more than this can't be as near
+        tol, (far, lead) = bank["tol"], WIDER.get(field, (0, 0))
+        cand = np.flatnonzero(np.abs(bank["ink"] - ink) <= max(tol, far + lead))
         if len(cand) == 0:
             self.misses += 1
             return None
         d = _POP[np.bitwise_xor(bank["packed"][cand], np.packbits(mask.ravel())[None, :])].sum(axis=1)
         close = cand[d <= tol]
+        if len(close) == 0 and far and d.min() <= far:
+            close = cand[d < d.min() + lead]
         if len(close) == 0:
             self.misses += 1
             return None

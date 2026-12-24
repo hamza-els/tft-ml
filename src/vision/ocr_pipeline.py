@@ -44,6 +44,30 @@ def field_region(key: str, hud: HudState) -> tuple[int, int, int, int]:
     return shift(region, hud.bottom_dx)
 
 
+_COIN_X = int(vision_cfg["hud"]["gold_icon_x"])
+COIN_STEP = 7            # the coin sits this much further left beside a second digit of gold
+
+
+def _from_bank(field: str, frame: np.ndarray, region: tuple[int, int, int, int], hud: HudState | None = None) -> str | None:
+    """
+    The region's value by picture (src/vision/text_bank.py), or None: OCR reads it. hud: for a part of the bottom
+    bar, which sits a few px beside its calibrated places in some VODs (LTMieHzCBSw -5): close enough for OCR, not
+    for a picture, so it is also tried where the coin says the bar is.
+    """
+    bank = text_bank()
+    if bank is None:
+        return None
+    moves = [0]
+    if hud is not None and hud.gold_x is not None:
+        off = hud.gold_x - _COIN_X - hud.bottom_dx
+        moves += [d for d in (off, off + COIN_STEP) if d and abs(d) <= 2 * COIN_STEP]
+    for dx in moves:
+        value = bank.lookup(field, cv2.cvtColor(crop_region(frame, shift(region, dx)), cv2.COLOR_BGR2GRAY))
+        if value is not None and (value != EMPTY or dx == 0):
+            return value
+    return None
+
+
 SHOP_SLOTS: list[tuple[int, int, int, int]] = [tuple(v) for v in _OCR_CFG["shop_slots"]]
 CHAMPIONS: list[str] = load_game_data().champion_names        # names on the shop cards
 
@@ -246,12 +270,8 @@ def extract_ui_and_lobby(
     def read(key: str, region, allowlist: str) -> str:
         def look():
             # the text bank first (a picture seen before, src/vision/text_bank.py), else OCR
-            bank = text_bank()
-            if bank is not None:
-                value = bank.lookup(key, cv2.cvtColor(crop_region(frame, region), cv2.COLOR_BGR2GRAY))
-                if value:
-                    return value
-            return _read_text(frame, region, allowlist)
+            # (gold's region is already measured from the coin)
+            return _from_bank(key, frame, region, None if key in ("stage", "gold") else hud) or _read_text(frame, region, allowlist)
         if cache is None:
             return look()
         return cache.get(key, frame, region, look)
@@ -466,17 +486,15 @@ def read_shop(frame: np.ndarray, hud: HudState | None = None,
     or a name that couldn't be matched to the champion list. With a cache,
     a card whose text didn't change since the last frame is not read again.
     """
-    dx = (hud or _get_hud().detect(frame)).bottom_dx
+    hud = hud or _get_hud().detect(frame)
     names = []
     for i, slot in enumerate(SHOP_SLOTS):
-        region = shift(slot, dx)
+        region = shift(slot, hud.bottom_dx)
 
         def read(region=region):
-            bank = text_bank()
-            if bank is not None:
-                value = bank.lookup("shop", cv2.cvtColor(crop_region(frame, region), cv2.COLOR_BGR2GRAY))
-                if value is not None:
-                    return None if value == EMPTY else value
+            value = _from_bank("shop", frame, region, hud)
+            if value is not None:
+                return None if value == EMPTY else value
             boxes = sorted(_read_boxes(frame, region, _ALLOWLIST["shop"], scale=2))
             return snap_name(" ".join(text for _, text, _ in boxes), CHAMPIONS)
         names.append(read() if cache is None else cache.get(f"shop{i}", frame, region, read))
