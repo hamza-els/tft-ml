@@ -26,8 +26,7 @@ Options for long batches:
                           (scripts/redo_augments.py), units/OCR need a re-download.
                           With --keep-frames-gb N, full frames are kept instead while N GB
                           would still be free.
-    --skip-augment-icons  don't harvest augment templates / rewrite augments in this
-                          batch (do it later with scripts/redo_augments.py).
+    --harvest-items       also cut pictures of new items (for a new set)
     --wait-on-bot-check H when YouTube asks to confirm we're not a bot, wait H hours
                           and carry on instead of stopping the batch.
     --no-augment-rebuild  at the end of the batch, don't rebuild the augment templates from the
@@ -81,7 +80,7 @@ def run(step: str, args: list[str]) -> bool:
 
 COOKIES: list[str] = []   # extra run_pipeline arguments, set from --cookies-from-browser
 JOBS = [3]                # games read in parallel by the state and unit readers (--jobs)
-OPTS = {"stream": True, "stream_read": True, "augment_rebuild": True, "skip_augments": False, "slim": False, "keep_frames_gb": 0.0, "min_free_gb": 0.0, "prefetch": True, "prefetch_gb": 25.0}
+OPTS = {"stream": True, "stream_read": True, "augment_rebuild": True, "harvest_items": False, "slim": False, "keep_frames_gb": 0.0, "min_free_gb": 0.0, "prefetch": True, "prefetch_gb": 25.0}
 PREFETCH_LOG = paths.LOGS / "prefetch.log"
 _prefetch: dict = {}      # the next VOD's background download: {"url", "proc", "log", "start"}
 
@@ -152,6 +151,27 @@ def _log_tail(chars: int = 20000) -> str:
         return f.read()
 
 
+def steps_after(vid: str, read: bool, opts: dict) -> list[tuple[str, list[str]]]:
+    """(name, arguments) of the step scripts that follow the first step. read: the games were read while streaming."""
+    frames, states, jobs = str(FRAMES / vid), str(STATES / vid), str(JOBS[0])
+    steps = [
+        ("read states", ["scripts/extract_states.py", "--frames", frames, "--jobs", jobs]),
+        # augment names from the stream overlay; needs the full frames, so before any slimming
+        ("augment overlay", ["scripts/read_augment_overlay.py", "--", vid]),
+        # only to cut pictures of new items (a new set): the states step reads the item column with the same ones
+        ("item icons", ["scripts/harvest_item_icons.py", "--frames", frames, "--update-states", states]),
+        ("read units", ["scripts/read_units.py", "--frames", frames, "--states", states, "--jobs", jobs]),
+        ("clean states", ["scripts/clean_states.py", "--states", states, "--jobs", jobs]),
+        ("encode dataset", ["scripts/build_dataset.py", "--states", states]),
+        ("unit crops", ["scripts/collect_unit_crops.py", "--frames", frames, "--states", states]),
+        ("upload states", ["scripts/upload_states.py", "--", vid]),
+    ]
+    skip = {"read states", "augment overlay", "read units"} if read else set()
+    if not opts["harvest_items"]:
+        skip.add("item icons")
+    return [s for s in steps if s[0] not in skip]
+
+
 def process(url: str, next_url: str | None = None) -> bool:
     vid = video_id(url)
     frames, states = FRAMES / vid, STATES / vid
@@ -188,23 +208,11 @@ def process(url: str, next_url: str | None = None) -> bool:
     # This VOD's own download is over: fetch the next one while this one is read.
     start_prefetch(next_url)
 
-    steps = [
-        ("read states", ["scripts/extract_states.py", "--frames", str(frames), "--jobs", str(JOBS[0])]),
-        # augment names from the stream overlay; needs the full frames, so before any slimming
-        ("augment overlay", ["scripts/read_augment_overlay.py", "--", vid]),
-        ("item icons", ["scripts/harvest_item_icons.py", "--frames", str(frames), "--update-states", str(states)]),
-        ("read units", ["scripts/read_units.py", "--frames", str(frames), "--states", str(states), "--jobs", str(JOBS[0])]),
-        ("clean states", ["scripts/clean_states.py", "--states", str(states)]),
-        ("encode dataset", ["scripts/build_dataset.py", "--states", str(states)]),
-        ("unit crops", ["scripts/collect_unit_crops.py", "--frames", str(frames), "--states", str(states)]),
-        ("upload states", ["scripts/upload_states.py", "--", vid]),
-    ]
-    if OPTS["skip_augments"]:
-        steps = [s for s in steps if s[0] != "augment icons"]
-    if (states / ".stream_read").exists():
+    read = (states / ".stream_read").exists()
+    if read:
         # every game was already read in the streaming pass (src/data_collection/stream_extract.py)
         print("    states, augment overlay and units read in the streaming pass", flush=True)
-        steps = [s for s in steps if s[0] not in ("read states", "augment overlay", "read units")]
+    steps = steps_after(vid, read, OPTS)
     for step, args in steps:
         if not run(step, args):
             return False
@@ -231,8 +239,8 @@ def main():
     parser.add_argument("--keep-frames-gb", type=float, default=0, metavar="GB",
                         help="With --slim-frames: keep a VOD's full frames instead while at least this much "
                              "disk is still free after it (e.g. 45: room for a 9 h VOD's ~34 GB peak)")
-    parser.add_argument("--skip-augment-icons", action="store_true",
-                        help="Skip the augment harvest step (redo later with scripts/redo_augments.py)")
+    parser.add_argument("--harvest-items", action="store_true",
+                        help="Also cut pictures of new items from the item column (for a new set; ~2 min a VOD)")
     parser.add_argument("--wait-on-bot-check", type=float, default=0, metavar="HOURS",
                         help="On YouTube's bot check, wait this long and retry instead of stopping")
     parser.add_argument("--min-free-gb", type=float, default=30,
@@ -251,7 +259,7 @@ def main():
                              "copies of the mp4; video-only downloads need about half)")
     args = parser.parse_args()
     JOBS[0] = args.jobs
-    OPTS.update(skip_augments=args.skip_augment_icons, slim=args.slim_frames, keep_frames_gb=args.keep_frames_gb,
+    OPTS.update(harvest_items=args.harvest_items, slim=args.slim_frames, keep_frames_gb=args.keep_frames_gb,
                 min_free_gb=args.min_free_gb,
                 prefetch=not args.no_prefetch, augment_rebuild=not args.no_augment_rebuild, stream=not args.no_stream, stream_read=not args.no_stream_read, prefetch_gb=args.prefetch_gb)
     if args.cookies_from_browser:
