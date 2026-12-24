@@ -24,6 +24,7 @@ Only the new set counts now. The full-frame Set 18 VODs were deleted on 2026-12-
   - *Actions:* `trait_witness` marks each action taking a champion onto / off the board `traits`: "agree" / "against" (103 / 5; 3 of the 5 are emblem holders sold). The panel can be ~0.5 s ahead or up to ~3 s behind. The share of proven actions didn't move (94.9 -> 95.2%): what is left open is mostly bench and nameless sales, which show in no trait.
   - *Can't tell apart:* Elise / Shyvana, Kayn / Yone, Lee Sin / Wukong, Taric / Zac (same traits). No templates yet for Freestyle, Hype Man, One Monster Band and counts of 8+ (never seen in 32 games): rows with them read as "no panel".
   - *Cost:* 11 s to ~1.5 min of cleaning per game (many emblems = slow). To be optimized later.
+- **Set 18's unit pictures and labels were deleted on 2026-12-24** (Hamza): `~/tft_data/unit_crops/`, `data/processed/{unit_crops,champion_crops,labeled}/`. The trained models stay, but can't be retrained; `labels.json` and `index.json` are still in git history, the pictures are gone. Kept: item pictures and labels, and augment labels and pictures (142 of the 167 labelled augments are in Set 19 too). Set 18 states are kept too.
 - **VODs:** channel `https://www.youtube.com/@BoxBoxVoD/videos`, list `data/raw/urls_set19.txt`. Full frames stay until the Set 19 unit model is good.
 - **Set data** comes from MetaTFT (Community Dragon stopped at Set 18): `scripts/fetch_metatft_set.py`, then `scripts/switch_set_templates.py` for the augment templates. The set in use is `game_data.set` in the config, with one entry per set under `game_data.sets` (extra units, aliases, max level). Tests are pinned to Set 18 (`tests/conftest.py`).
 - **Nothing is carried onto a board that adds up to the panel** (2026-12-24): the fill to the team size kept putting back a unit long gone, because a carried unit counted as seen again.
@@ -118,7 +119,7 @@ plain language and say plainly what was and wasn't verified.
   - `~/tft_data/unit_crops/images/`, `.../removed/` crop images; `~/tft_data/datasets/states/` encoded `.npz`; `~/tft_data/logs/process_vods.log`
   - Only finished state files are copied into the repo's `data/processed/state_vectors/` (`scripts/upload_states.py`, the last step of `process_vods.py`). Small repo files still written by the pipeline: `unit_crops/index.json`, `labels.json`, icon templates.
 - **Gitignored outputs:** `data/raw/`, `data/processed/state_vectors/`, `data/datasets/`, `data/processed/champion_crops/`, `data/processed/labeled/images/`.
-- **In git:** code, `configs/`, `assets/templates/` (icon templates), `assets/game_data/`, `data/processed/unit_crops/{index,labels}.json`, `.../removed/labels.json`.
+- **In git:** code, `configs/`, `assets/templates/` (icon templates), `assets/game_data/`, `data/processed/unit_crops_set19/{index,labels}.json`.
 - `data/raw/review/` holds pictures made for Hamza to check by eye.
 
 ## Pipeline, in order
