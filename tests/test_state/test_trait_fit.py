@@ -3,6 +3,7 @@ import pytest
 
 from src.state.game_data import load_game_data
 from src.state.trait_fit import TraitFit
+from src.state.units import clean_units
 
 
 @pytest.fixture(scope="module")
@@ -203,7 +204,6 @@ def test_rows_without_a_panel_pass_through(fit):
 
 def test_cleaning_uses_the_panel(fit):
     """A misread that stands still for a while survives smoothing; the panel settles it."""
-    from src.state.units import clean_units
     bad = [u(n) for n in BOARD[:7]] + [{**u("Yuumi", 0.6), "at": "h31"}]
     good = [{**x, "at": f"h{k // 7}{k % 7}"} for k, x in enumerate(bad[:7])] + [bad[7]]
     rows = [row(fit, i, good, BOARD) for i in range(4)]
@@ -270,7 +270,6 @@ def test_a_sure_reading_is_never_renamed_to_what_the_model_never_thought_of(fit)
 
 
 def test_cleaned_rows_say_which_emblems_were_found(fit):
-    from src.state.units import clean_units
     units = [{**u(n), "at": f"h{k // 7}{k % 7}"} for k, n in enumerate(BOARD)]
     rows = [{"frame": i, "units_raw": units, "traits_raw": with_emblem(fit, BOARD, "Manager")} for i in range(4)]
     out, _ = clean_units(rows, [8] * 4, fit.game, [(4, 1)] * 4)
@@ -305,3 +304,22 @@ def test_of_two_answers_the_one_that_stood_there(fit):
     assert fit.fit(bad, panel(fit, names)).status == "ambiguous"
     out, stats = fit.apply([row(fit, 0, good, names), row(fit, 1, bad, names)])
     assert at(out[1]["units_raw"])["hYone"] == "Yone" and not stats["trait_ambiguous"]
+
+
+def _left(fit, showing):
+    """A unit seen on the board for 3 frames, then gone for 5; the panel shows `showing` after that. Level 9."""
+    rows = [{"frame": i, "units_raw": [u(n) for n in BOARD], "traits_raw": panel(fit, BOARD)} for i in range(3)]
+    rows += [{"frame": i, "units_raw": [u(n) for n in BOARD[:-1]], "traits_raw": panel(fit, showing)} for i in range(3, 8)]
+    for r in rows:
+        r["units_raw"] = [dict(x, at=f"h{k // 7}{k % 7}") for k, x in enumerate(r["units_raw"])]
+    out, _ = clean_units(rows, [9] * 8, load_game_data("TFTSet19"), [(4, 2)] * 8)
+    return [x["name"] for x in out[-1]["board"]]
+
+
+def test_nothing_is_carried_onto_a_board_that_adds_up_to_the_panel(fit):
+    # LTMieHzCBSw/game_04: 7 units at level 8 for five rounds; an Olaf sold long before was put back every frame
+    assert BOARD[-1] not in _left(fit, BOARD[:-1])
+
+
+def test_a_hidden_unit_the_panel_still_counts_is_carried(fit):
+    assert BOARD[-1] in _left(fit, BOARD)

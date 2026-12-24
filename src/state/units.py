@@ -860,7 +860,7 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
              "away_bench_rejected": len(rejected), "units_filled": 0, "units_removed": 0,
              "names_changed": 0, "over_level_frames": 0, "units_dropped_level": 0,
              "team_size_bonus_frames": 0, "team_size_from_counter": 0, "units_from_counter": 0,
-             "counter_more_than_read": 0, "units_carried": 0, "covered_filled": 0,
+             "counter_more_than_read": 0, "units_carried": 0, "not_carried_panel": 0, "covered_filled": 0,
              "loose_kept": 0, "loose_dropped": 0,
              "stretch_removed": 0, "stretch_filled": 0, "stretch_stars": 0, "stretch_stacked": 0,
              "doubted": 0, "doubted_renamed": 0, "loose_standing": 0,
@@ -1043,12 +1043,19 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
                     bench_before |= c
                 now = Counter(units[at]["name"] for at in board_now)
                 gone = [(at, u, k0) for at, (u, k0) in window.items() if at not in units]
+                # A board that adds up to the trait panel as it is misses nobody the panel would show.
+                panel, extra = rows[i].get("traits_raw"), tuple(rows[i].get("traits_extra") or ())
+                there = [units[at] for at in board_now]
+                whole = bool(gone and panel and game is not None and TRAIT_FIT and fitter(game).adds_up(there, panel, extra))
                 for at, u, k0 in sorted(gone, key=lambda t: (-t[2], -t[1]["support"])):
                     need = slots(u["name"], now[u["name"]])
                     if need == 0 or used + need > target or now[u["name"]] >= before[u["name"]]:
                         continue
                     if counts.get(k) is None and bench_now[u["name"]] > bench_before[u["name"]]:
                         continue                     # moved to the bench, not hidden
+                    if whole and not fitter(game).adds_up(there + [u], panel, extra):
+                        stats["not_carried_panel"] += 1
+                        continue
                     units[at] = dict(u, carried=True)
                     now[u["name"]] += 1
                     used += need

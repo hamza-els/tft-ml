@@ -138,6 +138,16 @@ class TraitFit:
             ok &= (n > 0) & (n <= shown[self.kda]) & (shown[self.kda] <= 4 * n)
         return ok
 
+    def adds_up(self, units: list[dict], panel: dict | None, extra: tuple = ()) -> bool | None:
+        """Do these units (and emblems known to be there, `extra`) give the panel's counts? None: no panel to ask."""
+        target = self._target(panel)
+        if target is not None and extra:
+            target = self._without(target, extra)
+        if target is None:
+            return None
+        own = [u["name"] for u in units]
+        return any(bool(self._fits(self._total(own, units, v)[0][None], target)[0]) for v in range(2 if self.variants else 1))
+
     # ── fitting ──────────────────────────────────────────────────────────────
 
     def _without(self, target, extra: tuple):
