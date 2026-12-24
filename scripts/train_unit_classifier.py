@@ -14,7 +14,8 @@ Two passes:
 --auto-bench adds the automatic bar-less bench crops (scripts/build_auto_bench_labels.py,
 ~/tft_data/unit_crops/auto_bench/, --auto-dir for another folder). That model reads the bench by slot only
 (UnitReader.read_slots) and is saved as assets/bench_slot_classifier.pt. The crops of the held-out game are scored separately, own
-board and away fights apart. --compare trains the accuracy check with and without them.
+board and away fights apart. --extra adds folders of machine-made labels (names the trait panel proves) to
+either model. --compare trains the accuracy check with and without them.
 
 Classes with very few labels are learnt poorly; the report lists accuracy per
 class so you can see which champions need more examples.
@@ -94,6 +95,12 @@ def load_auto(folder: Path = AUTO, test=lambda name: False) -> list[tuple[np.nda
         if img is not None and m:
             out.append((img, label, TEST if test(name) else m.group(1), "away" if "__away" in name else "home"))
     return out
+
+
+def load_extra(folders: list[Path], test=lambda name: False) -> tuple[list, list]:
+    """(training, held-out) crops of extra folders laid out like the automatic bench crops: labels no one confirmed by hand."""
+    crops = [a[:3] for folder in folders for a in load_auto(Path(folder), test)]
+    return [e for e in crops if e[2] != TEST], [e for e in crops if e[2] == TEST]
 
 
 def augment(img: np.ndarray, rng: random.Random) -> np.ndarray:
@@ -209,6 +216,8 @@ def main():
                         help="Keep these games out of training instead of every VOD's --holdout game")
     parser.add_argument("--save-check", type=Path, help="Save the model of the accuracy check (never saw the test games)")
     parser.add_argument("--out", type=Path, help="Where the final model goes (default: final_path)")
+    parser.add_argument("--extra", type=Path, nargs="*", default=[], metavar="DIR",
+                        help="Folders (images/, labels.json) of machine-made labels to learn too; their held-out crops are scored apart")
     parser.add_argument("--unconfirmed", type=float, metavar="P",
                         help="Also learn the confirm queue's unconfirmed names: bought, or guessed with at least P (a new set's first model)")
     args = parser.parse_args()
@@ -219,8 +228,10 @@ def main():
 
     examples = load_examples(test, args.unconfirmed)
     auto = load_auto(args.auto_dir, test) if (args.auto_bench or args.compare) else []
-    classes = sorted({label for _, label, _ in examples} | {a[1] for a in auto})
-    print(f"{len(examples)} labelled crops, {len(auto)} automatic bench crops, {len(classes)} classes, device {device}")
+    extra, extra_test = load_extra(args.extra, test)
+    classes = sorted({label for _, label, _ in examples + extra + extra_test} | {a[1] for a in auto})
+    print(f"{len(examples)} labelled crops, {len(auto)} automatic bench crops, "
+          f"{len(extra) + len(extra_test)} extra, {len(classes)} classes, device {device}")
 
     train_set = [e for e in examples if e[2] != TEST]
     test_set = [e for e in examples if e[2] == TEST]
@@ -229,7 +240,7 @@ def main():
     if test_set and train_set:
         runs = [False, True] if args.compare else [args.auto_bench]
         for with_auto in runs:
-            data = train_set + (auto_train if with_auto else [])
+            data = train_set + extra + (auto_train if with_auto else [])
             print(f"\n1. Accuracy check{' WITH' if with_auto else ''}{' automatic bench crops' if with_auto else ''}: "
                   f"train on {len(data)}, test on {len(test_set)} crops from {args.holdout_games or args.holdout}")
             model = train(data, classes, args.epochs, device)
@@ -239,6 +250,9 @@ def main():
             acc, top3, per_class = evaluate(model, test_set, classes, device)
             train_counts = Counter(label for _, label, _ in data)
             print(f"\n   Hamza's labels: right first guess {acc:.1%}   right answer in top 3 {top3:.1%}")
+            if extra_test:
+                e_acc, e_top3, _ = evaluate(model, extra_test, classes, device)
+                print(f"   Extra folders: right first guess {e_acc:.1%} of {len(extra_test)}   top 3 {e_top3:.1%}")
             for k, tset in auto_test.items():
                 if tset:
                     a_acc, a_top3, a_pc = evaluate(model, tset, classes, device)
@@ -255,7 +269,7 @@ def main():
 
     if args.no_final:
         return
-    final = examples + ([a[:3] for a in auto] if args.auto_bench else [])
+    final = examples + extra + extra_test + ([a[:3] for a in auto] if args.auto_bench else [])
     print(f"\n2. Final model: training on all {len(final)} crops")
     model = train(final, classes, args.epochs, device)
     path = final_path(args.auto_bench, args.out)
