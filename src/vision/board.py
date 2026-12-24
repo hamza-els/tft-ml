@@ -6,6 +6,7 @@ one window per hex, tall enough to hold the unit and the health bar above it.
 A hex counts as occupied when a health bar is drawn in the top of its window.
 """
 
+import cv2
 import numpy as np
 
 from src.utils.config import vision_cfg
@@ -73,8 +74,9 @@ def anchored(bar, half_width: int, height: int) -> tuple[int, int, int, int]:
 
 def health_bar_pixels(crop: np.ndarray) -> tuple[int, int]:
     """(green, red) health-bar pixel counts in a crop. Own units have green bars, enemies red."""
-    px = crop.astype(np.int16)
-    b, g, r = px[..., 0], px[..., 1], px[..., 2]
-    green = int(((g > 150) & (r < 120) & (b < 120)).sum())
-    red = int(((r > 170) & (g < 90) & (b < 90)).sum())
-    return green, red
+    return cv2.countNonZero(green_mask(crop)), cv2.countNonZero(cv2.inRange(crop, (0, 0, 171), (89, 89, 255)))
+
+
+def green_mask(crop: np.ndarray) -> np.ndarray:
+    """255 where a pixel has the green of a health bar (G > 150, R and B < 120)."""
+    return cv2.inRange(crop, (0, 151, 0), (119, 255, 119))

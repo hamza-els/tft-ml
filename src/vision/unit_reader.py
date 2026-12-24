@@ -34,7 +34,7 @@ from src.vision.board import BoardHexes
 from src.utils.config import vision_cfg
 from src.vision.unit_bar import (Bar, UnitItemReader, bench_bar, board_bar, expected_left, green_bars_at,
                                  is_unit_bar, prefetch_star_scores,
-                                 star_level, star_scores)
+                                 star_levels, star_scores)
 from src.vision.unit_classifier import BENCH_OBJECTS, SLOT_WEIGHTS, UnitClassifier
 
 NONE = "_none"
@@ -153,7 +153,8 @@ class UnitReader:
         # Items of every unit in the frame in one batched model call.
         items = self.items.read_many(frame, [bar for _, bar, _, _ in keep])
         idx = {c: i for i, c in enumerate(self.classifier.classes)}
-        for (at, bar, name, prob), held in zip(keep, items):
+        stars = star_levels(frame, [bar for _, bar, _, _ in keep])
+        for (at, bar, name, prob), held, star in zip(keep, items, stars):
             # the model's next two guesses, for cleaning to fall back on (units.py step 7)
             probs_here = p_of[at]
             alt = [[self.classifier.classes[i], round(float(probs_here[i]), 3)]
@@ -163,7 +164,7 @@ class UnitReader:
                 "name": name,
                 "p": round(prob, 3),
                 **({"alt": alt} if alt else {}),
-                "star": star_level(frame, bar),
+                "star": star,
                 "items": held,
                 **({"loose": True} if id(bar) in loose_ids else {}),
             })

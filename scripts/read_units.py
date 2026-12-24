@@ -53,9 +53,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import argparse
 import json
-from concurrent.futures import ProcessPoolExecutor
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import cv2
+import numpy as np
 from tqdm import tqdm
 
 from src.utils.config import vision_cfg
@@ -103,6 +105,7 @@ def _traits(frame) -> dict:
     return {"traits_raw": _PANEL.read(frame)} if _PANEL else {}
 
 
+THREADS = 4               # frames of a game read at once (units)
 AWAY_PICKS = 6            # frames of an away fight looked through for the one showing his bench
 SLOT_AGREE = 0.6          # share of his known bench units an away fight's bench must show to be taken as his
                           # (half is not enough: with two units a neighbour's slot fits one by chance)
@@ -254,47 +257,40 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
             benched += 1
         states.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
         return f"  {states.name}: bench only on {benched} frames ({missing} missing)"
-    for row in bar:
-        if only_missing and (row.get("units_raw") is not None or row["frame"] not in wanted):
-            continue
-        row.pop("units_raw", None)
-        row.pop("board_counter", None)
-        row.pop("bench_raw", None)
-        row.pop("bench_away", None)
-        row.pop("traits_raw", None)
-        if row["frame"] not in wanted | bench_wanted | away_wanted:
-            continue
-        frame = cv2.imread(str(vod_dir / states.stem / frame_name(row['frame'])))
+
+    def look(row) -> str | None:
+        """Read one row's frame into the row: "read", "bench" (bench only), "missing" (no frame), None (not wanted)."""
+        f = row["frame"]
+        if only_missing and (row.get("units_raw") is not None or f not in wanted):
+            return None
+        for k in ("units_raw", "board_counter", "bench_raw", "bench_away", "traits_raw"):
+            row.pop(k, None)
+        if f not in wanted and f not in bench_wanted and f not in away_wanted:
+            return None
+        frame = load(f)
         if frame is None:
-            missing += 1
-            continue
-
-        def bench_only():
-            nonlocal benched
+            return "missing"
+        if f not in wanted:
             row["bench_raw"] = reader.read(frame, bench_only=True)
-            benched += 1
-
-        if row["frame"] not in wanted:
-            bench_only()
-            if row["frame"] in away_wanted:
+            if f in away_wanted:
                 row["bench_away"] = True
-            continue
+            return "bench"
         # Re-checked on the frame: states extracted before the "Combat"
         # banner check existed still count those frames as planning.
         pve = pve_round(row.get("stage"), row.get("round_num"))
         far_half_clear = is_planning(frame)                  # the usual rule (no bars on the far half)
         if not (far_half_clear or (pve and is_planning(frame, pve=True))):
             row["planning"] = False
-            bench_only()
-            continue
+            row["bench_raw"] = reader.read(frame, bench_only=True)
+            return "bench"
         row["planning"] = far_half_clear
         counter = reader.read_counter(frame)
         if pve and not far_half_clear and not (counter and counter[1] is not None):
             # PvE round: only frames showing the planning-only "units / team size" counter
             # (arena.planning_rows); in a fight the monsters' bars don't tell it apart
             row["board_counter"] = counter
-            bench_only()
-            continue
+            row["bench_raw"] = reader.read(frame, bench_only=True)
+            return "bench"
         # The frame classifier vetoes a fight that passed the rules for an instant, unless the
         # planning-only "units / team size" counter is up (arena.combat_vetoed, also read by
         # arena.planning_rows); a vetoed frame's units are not read.
@@ -303,31 +299,41 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
             row["combat_p"] = round(clf.combat_p([frame])[0], 3)
             if combat_vetoed(row["combat_p"], counter):
                 row["board_counter"] = counter
-                bench_only()
-                continue
+                row["bench_raw"] = reader.read(frame, bench_only=True)
+                return "bench"
         row["units_raw"] = reader.read(frame)
         row.update(_traits(frame))
         row["board_counter"] = counter
-        read += 1
-    # frames that failed on the picture (far-half bars, banner, veto) between two planning frames
-    # of their round are planning after all (arena._lift_bracketed); the frame model's veto and
-    # the counter are only known once read above, so frames freed by them are read now
-    plans_now = planning_rows(in_game)
-    lifted = {r["frame"] for r, home, plan in zip(in_game, homes, plans_now)
-              if home and plan and r.get("units_raw") is None}
-    for row in rows:
-        if row["frame"] not in lifted:
-            continue
-        frame = cv2.imread(str(vod_dir / states.stem / frame_name(row['frame'])))
+        return "read"
+
+    def look_again(row) -> bool:
+        """Read the units of a frame freed below."""
+        frame = load(row["frame"])
         if frame is None:
-            continue
+            return False
         row.pop("bench_raw", None)
         row.pop("bench_away", None)
         row["units_raw"] = reader.read(frame)
         row.update(_traits(frame))
         if row.get("board_counter") is None:       # not read above on a frame that failed the far-half rule
             row["board_counter"] = reader.read_counter(frame)
-        read += 1
+        return True
+
+    # Frames don't depend on each other: THREADS are read at once (decoding, OpenCV and the GPU leave Python's lock)
+    _traits(np.zeros((1080, 1920, 3), np.uint8)), _frame_clf()          # loaded before the threads share them
+    with ThreadPoolExecutor(max_workers=THREADS) as pool:
+        done: Counter = Counter()
+        for came_to in pool.map(look, rows):
+            done[came_to] += 1
+            bar.update()
+        # frames that failed on the picture (far-half bars, banner, veto) between two planning frames
+        # of their round are planning after all (arena._lift_bracketed); the frame model's veto and
+        # the counter are only known once read above, so frames freed by them are read now
+        lifted = {r["frame"] for r, home, plan in zip(in_game, homes, planning_rows(in_game))
+                  if home and plan and r.get("units_raw") is None}
+        read = done["read"] + sum(pool.map(look_again, [r for r in rows if r["frame"] in lifted]))
+    bar.close()
+    benched, missing = done["bench"], done["missing"]
     # the whole game, also after --missing: an away fight is lined up with the bench read before it
     slots = read_slots_pass(rows, load, reader) if reader.slot_classifier is not None else 0
     states.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")

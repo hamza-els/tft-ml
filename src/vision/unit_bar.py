@@ -20,6 +20,7 @@ where cx is the centre of the hex or bench slot. Everything here is in
 configs/vision_config.yaml under unit_bar.
 """
 
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -69,6 +70,13 @@ def _bars_in_mask(mask: np.ndarray) -> list[tuple[int, int, int]]:
       Furry Friend's, touching through a half-filled row) is split into its
       bands, each band's own left and top (the badge sits by the lower one).
     """
+    if 3 * cv2.countNonZero(mask) < 2 * _CFG["min_width"]:
+        return []                          # too few for the area below, even if bridging tripled them (most hexes)
+    x0, y0, w0, h0 = cv2.boundingRect(mask)
+    # What follows needs no more than that. An even corner: OpenCV numbers the blobs by blocks of two rows, and
+    # the bars' order decides which loose bar gets a hex first.
+    x0, y0, x1, y1 = max(0, x0 - 2) & ~1, max(0, y0 - 2) & ~1, x0 + w0 + 2, y0 + h0 + 2
+    mask = mask[y0:y1, x0:x1]
     if _CFG.get("bridge_gaps", True):
         mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, _BRIDGE)
     n, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
@@ -82,7 +90,7 @@ def _bars_in_mask(mask: np.ndarray) -> list[tuple[int, int, int]]:
                 out += [(int(x + l), int(x + r), int(y + t)) for l, r, t in bands if r - l >= _CFG["min_width"]]
                 continue
         out.append((int(x), int(x + w), int(y)))
-    return out
+    return [(l + x0, r + x0, t + y0) for l, r, t in out]
 
 
 def _bands(blob: np.ndarray) -> list[tuple[int, int, int]]:
@@ -526,15 +534,16 @@ _STAR_MAT: tuple | None = None
 _ROOT = Path(__file__).resolve().parents[2]
 # Per frame (the last one seen): badge scores by (bar left, bar top), as one bar is checked by its
 # hex, by the loose/rider search and for its star level; and the green mask. The frame is kept
-# (identity check), so a frame changed in place after scoring would get stale results.
-_SCORED: dict = {"frame": None, "scores": {}}
+# (identity check), so a frame changed in place after scoring would get stale results. One per
+# thread: read_units.py reads several frames at once.
+_SCORED = threading.local()
 
 
 def _frame_cache(frame: np.ndarray) -> dict:
-    if _SCORED["frame"] is not frame:
-        _SCORED.clear()
-        _SCORED.update(frame=frame, scores={})
-    return _SCORED
+    cache = getattr(_SCORED, "cache", None)
+    if cache is None or cache["frame"] is not frame:
+        cache = _SCORED.cache = {"frame": frame, "scores": {}}
+    return cache
 
 
 def star_templates() -> dict[int, np.ndarray]:
@@ -647,12 +656,13 @@ def _star_masks() -> dict[int, np.ndarray]:
     border, i.e. the averaged-out scenery), grown by a pixel, as a 3-channel float mask."""
     global _STAR_MASKS
     if _STAR_MASKS is None:
-        _STAR_MASKS = {}
+        masks = {}                                   # set whole at the end: other threads may be reading it
         for k, t in star_templates().items():
             border = np.concatenate([t[0], t[-1], t[:, 0], t[:, -1]])
             m = (np.abs(t - np.median(border, 0)).sum(2) > 40).astype(np.uint8)
             m = cv2.dilate(m, np.ones((3, 3), np.uint8))
-            _STAR_MASKS[k] = np.repeat(m[:, :, None], 3, 2).astype(np.float32)
+            masks[k] = np.repeat(m[:, :, None], 3, 2).astype(np.float32)
+        _STAR_MASKS = masks
     return _STAR_MASKS
 
 
@@ -669,7 +679,12 @@ def star_level_scores(frame: np.ndarray, bar: Bar) -> dict[int, float]:
     unread badges read (all bronze chevrons, all 1 by eye). Used for the level only; whether a
     bar is a unit's (is_unit_bar, badge_min_score) still uses star_scores.
     """
-    zone = _zone(frame, bar).astype(np.float32)
+    return star_level_scores_many(frame, [bar])[0]
+
+
+def _star_level_scores_cv(zone: np.ndarray) -> dict[int, float]:
+    """star_level_scores of one badge zone, by OpenCV."""
+    zone = zone.astype(np.float32)
     out = {}
     for k, t in star_templates().items():
         if zone.shape[0] < t.shape[0] or zone.shape[1] < t.shape[1]:
@@ -680,6 +695,60 @@ def star_level_scores(frame: np.ndarray, bar: Bar) -> dict[int, float]:
     return out
 
 
+_STAR_LEVEL_MAT: tuple | None = None
+
+
+def _star_level_matrix() -> tuple[list[int], np.ndarray, np.ndarray, np.ndarray]:
+    """Star levels; one column per level: the template under its mask, zero-mean per channel, unit length; one
+    column per level and channel: the mask; and the pixels in each mask."""
+    global _STAR_LEVEL_MAT
+    if _STAR_LEVEL_MAT is None:
+        keys, rows, masks = sorted(star_templates()), [], []
+        for k in keys:
+            t, m = star_templates()[k].astype(np.float64), _star_masks()[k].astype(np.float64)
+            mean = (t * m).reshape(-1, 3).sum(0) / m.reshape(-1, 3).sum(0)
+            t = (t - mean) * m
+            rows.append((t / np.linalg.norm(t)).ravel())
+            for c in range(3):
+                one = np.zeros_like(m)
+                one[..., c] = m[..., c]
+                masks.append(one.ravel())
+        masks = np.stack(masks, 1)
+        _STAR_LEVEL_MAT = keys, np.stack(rows, 1).astype(np.float32), masks.astype(np.float32), masks.sum(0)
+    return _STAR_LEVEL_MAT
+
+
+def star_level_scores_many(frame: np.ndarray, bars: list[Bar]) -> list[dict[int, float]]:
+    """
+    star_level_scores for several bars of one frame, as matrix products over every badge position (the numbers
+    of cv2.matchTemplate with a mask, to float precision): OpenCV took ~6 ms a bar, a fifth of reading a
+    frame's units.
+    """
+    keys, T, masks, area = _star_level_matrix()
+    th, tw = star_templates()[keys[0]].shape[:2]
+    _, _, w, h = _CFG["badge"]
+    sx, sy = _CFG["badge_slack"]
+    zones = [_zone(frame, bar) for bar in bars]
+    full = [i for i, z in enumerate(zones) if z.shape[:2] == (h + 2 * sy, w + 2 * sx)]
+    # partly off screen: fewer positions, one at a time
+    out = [{} if i in full else _star_level_scores_cv(z) for i, z in enumerate(zones)]
+    if not full:
+        return out
+    z = np.stack([zones[i] for i in full]).astype(np.float32)
+    win = np.lib.stride_tricks.sliding_window_view(z, (th, tw), axis=(1, 2))      # (n, py, px, 3, th, tw)
+    n, py, px = win.shape[:3]
+    flat = win.transpose(0, 1, 2, 4, 5, 3).reshape(n * py * px, th * tw * 3)
+    num = (flat @ T).astype(np.float64)                  # templates are zero-mean: no window mean needed
+    s1, s2 = (flat @ masks).astype(np.float64), ((flat * flat) @ masks).astype(np.float64)
+    var = (s2 - s1 * s1 / area).reshape(len(flat), len(keys), 3).sum(2)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        score = np.where(var > 0.5, num / np.sqrt(var), 0.0)                      # a flat window: 0
+    best = score.reshape(n, py * px, len(keys)).max(1)
+    for i, row in zip(full, best):
+        out[i] = {k: float(v) for k, v in zip(keys, row)}
+    return out
+
+
 def star_level(frame: np.ndarray, bar: Bar) -> int | None:
     """
     1, 2 or 3 from the badge's shape and colour (bronze chevron, silver
@@ -687,7 +756,15 @@ def star_level(frame: np.ndarray, bar: Bar) -> int | None:
     (star_level_scores). None when no template fits clearly, which mostly
     means the badge is hidden behind a panel or the screen edge.
     """
-    scores = star_level_scores(frame, bar)
+    return star_levels(frame, [bar])[0]
+
+
+def star_levels(frame: np.ndarray, bars: list[Bar]) -> list[int | None]:
+    """star_level for several bars of one frame."""
+    return [_level(scores) for scores in star_level_scores_many(frame, bars)]
+
+
+def _level(scores: dict[int, float]) -> int | None:
     if not scores:
         return None
     ranked = sorted(scores.values(), reverse=True)

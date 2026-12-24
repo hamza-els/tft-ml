@@ -41,7 +41,7 @@ import numpy as np
 from src.utils.config import vision_cfg
 
 _ROOT = Path(__file__).resolve().parents[2]
-from src.vision.board import health_bar_pixels
+from src.vision.board import green_mask, health_bar_pixels
 
 
 def arena_signature(frame: np.ndarray, cfg: dict | None = None) -> list[float]:
@@ -467,9 +467,7 @@ def far_half_bar_pixels(crop: np.ndarray, cfg: dict | None = None) -> tuple[int,
     green, red = health_bar_pixels(crop)
     if not green:
         return green, red
-    px = crop.astype(np.int16)
-    mask = ((px[..., 1] > 150) & (px[..., 2] < 120) & (px[..., 0] < 120)).astype(np.uint8)
-    _, _, st, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    _, _, st, _ = cv2.connectedComponentsWithStats(green_mask(crop), connectivity=8)
     st = st[1:]
     w, h, area = st[:, cv2.CC_STAT_WIDTH], st[:, cv2.CC_STAT_HEIGHT], st[:, cv2.CC_STAT_AREA]
     (wlo, whi), (hlo, hhi) = cfg.get("nameplate_w", (85, 115)), cfg.get("nameplate_h", (9, 15))
