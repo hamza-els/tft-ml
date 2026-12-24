@@ -66,6 +66,7 @@ import numpy as np
 
 from src.data_collection.frame_dedup import CHANGE_THRESHOLD, COMBAT_REGIONS, _has_changed, board_signature
 from src.data_collection.frame_game_splitter import HudSample, segment_games
+from src.vision import choice
 from src.vision.arena import is_planning
 from src.vision.hud import HudDetector
 from src.utils.frames import frame_name
@@ -165,6 +166,7 @@ class _Run:
     ref_bar: bool | None = None
     ref_board: tuple | None = None
     kept_board: int = 0
+    ref_offer: list | None = None   # the names on the augment choice at the last kept frame showing one
 
     def dedup_keep(self, frame: np.ndarray, number: int, hud) -> bool:
         bar, dx = hud.shop_visible, hud.bottom_dx
@@ -186,7 +188,12 @@ class _Run:
             elif not keep and board_now != self.ref_board:
                 keep = True
                 self.kept_board += 1
+        # an augment choice: every set of names offered keeps a frame (he may reroll or pick within a second or two;
+        # until 2026-12-24 only the 5 s keep-alive caught them)
+        offer = choice.titles(frame) if bar is False else None
+        keep = keep or choice.changed(self.ref_offer, offer)
         if keep:
+            self.ref_offer = offer
             self.reference, self.ref_number, self.ref_bar = frame, number, bar
             self.ref_board = board_now if board_now is not None else (self.ref_board if planning else None)
         return keep
