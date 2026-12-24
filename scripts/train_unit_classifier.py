@@ -54,9 +54,25 @@ IMAGES = paths.CROP_IMAGES         # crop images (local disk, src/utils/paths.py
 AUTO = paths.LOCAL / "unit_crops" / "auto_bench"
 
 
-def load_examples(test=lambda name: False) -> list[tuple[np.ndarray, str, str]]:
+def training_labels(labels: dict, queue: dict, wrong: dict, min_p: float | None) -> dict:
+    """
+    The confirmed labels, and with min_p also the names of the confirm queue (scripts/infer_unit_labels.py)
+    nobody has confirmed yet: named by a purchase, or guessed at least that surely; not one marked wrong.
+    """
+    if min_p is None:
+        return labels
+    return {f: q["name"] for f, q in queue.items()
+            if (q["how"] != "learned" or q["p"] >= min_p) and wrong.get(f) != q["name"]} | labels
+
+
+def _json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+def load_examples(test=lambda name: False, min_p: float | None = None) -> list[tuple[np.ndarray, str, str]]:
     """(crop, label, "test" or its game) for every labelled crop still on disk; test(name): kept out of training."""
-    labels = json.loads((CROP_DIR / "labels.json").read_text(encoding="utf-8"))
+    labels = training_labels(_json(CROP_DIR / "labels.json"), _json(paths.CROPS / "confirm_queue.json"),
+                             _json(CROP_DIR / "marked_wrong.json"), min_p)
     out = []
     for name, label in sorted(labels.items()):
         if label in ("_wrong_frame", "_covered"):   # not classes: a wrong frame; a tooltip (now detected, tooltip.panel_in_crop)
@@ -193,13 +209,15 @@ def main():
                         help="Keep these games out of training instead of every VOD's --holdout game")
     parser.add_argument("--save-check", type=Path, help="Save the model of the accuracy check (never saw the test games)")
     parser.add_argument("--out", type=Path, help="Where the final model goes (default: final_path)")
+    parser.add_argument("--unconfirmed", type=float, metavar="P",
+                        help="Also learn the confirm queue's unconfirmed names: bought, or guessed with at least P (a new set's first model)")
     args = parser.parse_args()
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     def test(name):
         return held_out(name, args.holdout, args.holdout_games)
 
-    examples = load_examples(test)
+    examples = load_examples(test, args.unconfirmed)
     auto = load_auto(args.auto_dir, test) if (args.auto_bench or args.compare) else []
     classes = sorted({label for _, label, _ in examples} | {a[1] for a in auto})
     print(f"{len(examples)} labelled crops, {len(auto)} automatic bench crops, {len(classes)} classes, device {device}")
@@ -243,7 +261,7 @@ def main():
     path = final_path(args.auto_bench, args.out)
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save({"classes": classes, "state_dict": model.state_dict(),
-                "trained_on": len(final), "auto_bench": bool(args.auto_bench)}, path)
+                "trained_on": len(final), "auto_bench": bool(args.auto_bench), "unconfirmed": args.unconfirmed}, path)
     print(f"   Saved {path}")
 
 
