@@ -323,3 +323,19 @@ def test_nothing_is_carried_onto_a_board_that_adds_up_to_the_panel(fit):
 
 def test_a_hidden_unit_the_panel_still_counts_is_carried(fit):
     assert BOARD[-1] in _left(fit, BOARD)
+
+
+def test_a_clones_emblem_counts_once(fit):
+    # y9MEXIgsZhw/game_03: three Rakans on the board, each showing his Ionic Spark Emblem; the panel counts one
+    clones = [u("Rakan", items=("Ionic Spark Emblem",)) for _ in range(3)]
+    assert fit.counts([u("Annie"), *clones])["Ionic Spark"] == 2
+
+
+def test_a_clone_read_wrong_is_named_and_its_emblem_not_counted_again(fit):
+    names = ["Annie", "Nasus", "Swain", "Rakan"]
+    held = {"items": ("Ionic Spark Emblem",)}
+    p = panel(fit, names); p["traits"]["Ionic Spark"] += 1
+    clones = [{**u("Rakan", **held), "at": "h11"}, {**u("Rakan", **held), "at": "h12"},
+              {**u("Vi", 0.23, [("Rakan", 0.11)], **held), "at": "h14"}]
+    got = fit.fit([u(n) for n in names[:3]] + clones, p)
+    assert got.status == "changed" and got.names[-1] == "Rakan"

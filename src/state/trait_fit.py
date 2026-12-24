@@ -100,7 +100,8 @@ class TraitFit:
                 continue
             v = self._vector(n, variant)
             e = np.maximum(self._emblem(unit) - v, 0)
-            total += e + (v if n not in stars else 0)
+            clone = n in stars and n in self.game.cloned        # his emblem shows on every clone, the panel counts it once
+            total += (0 if clone else e) + (v if n not in stars else 0)
             held = self.kda is not None and (v + e)[self.kda]
             stars[n] = max(stars.get(n) or 0, (unit.get("star") or 0) if held else -1)
         known = [s for s in stars.values() if s >= 0]
@@ -249,6 +250,7 @@ class TraitFit:
         place = {n: k for k, n in enumerate(names)}
         vectors = np.stack([self._vector(n, variant) for n in names])
         choices = [self._options(u, names, vectors) for u in slots]
+        cloned = np.array([n in self.game.cloned for n in names])
         last = len(units) + 1                                   # the second added unit: only together with the first
         picks = []
         for picked in [c for k in (1, 2) for c in combinations(range(len(slots)), k)]:
@@ -258,12 +260,14 @@ class TraitFit:
             base = self._total(rest, rows, variant)[0]
             others = np.zeros(len(names), bool)
             others[[place[n] for n in rest if n in place and n]] = True
+            clone = others & cloned
             lists = []
             for i in picked:
                 cost, thought, add, emblem = choices[i]
                 # a second copy of a champion on the board changes no count: only when the model thought of it
                 can = np.flatnonzero((cost <= MAX_COST) & (thought | ~others))
-                lists.append((can, cost, np.where(others[can, None], 0, add[can]) + emblem[can]))
+                lists.append((can, cost, np.where(others[can, None], 0, add[can])
+                              + np.where(clone[can, None], 0, emblem[can])))
             picks.append((picked, base, lists))
         return own, self._total(own, rows, variant)[0], names, picks
 
