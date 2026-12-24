@@ -29,6 +29,21 @@ def test_veto_needs_the_model_and_no_counter():
     assert not combat_vetoed(None, None, CFG)        # model not run: no veto
 
 
+def test_each_set_has_its_own_fight_model_and_threshold():
+    """Set 19's model is only believed when surer (its 0.3-0.8 were mostly planning on a stage it never saw)."""
+    from src.utils.config import vision_cfg
+    cfg = {"combat_veto": {"TFTSet18": 0.3, "TFTSet19": 0.8}}
+    before = vision_cfg["game_data"]["set"]
+    try:
+        for name, vetoed in (("TFTSet18", True), ("TFTSet19", False), ("TFTSet20", False)):
+            vision_cfg["game_data"]["set"] = name
+            assert combat_vetoed(0.6, None, cfg) is vetoed
+        vision_cfg["game_data"]["set"] = "TFTSet19"
+        assert combat_vetoed(0.85, None, cfg)
+    finally:
+        vision_cfg["game_data"]["set"] = before
+
+
 def test_planning_rows_applies_the_veto():
     # (a vetoed frame between two planning frames of its round is lifted: see below)
     rows = [_row(0.8), _row(0.7, combat_p=0.95, counter=[6, 7]), _row(0.6, combat_p=0.1), _row(0.5, combat_p=0.95)]

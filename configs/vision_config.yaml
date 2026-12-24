@@ -338,8 +338,9 @@ arena:
   nameplate_w: [85, 115]
   nameplate_h: [9, 15]
   nameplate_fill: 0.8
-  combat_veto: 0.3                     # frame classifier's combat probability at or above which a "planning" frame is a fight,
-                                       # unless the units/team-size counter was read (arena.combat_vetoed)
+  combat_veto: {TFTSet18: 0.3, TFTSet19: 0.8}   # per set, like the model: frame classifier's combat probability at or above which a "planning" frame is a fight,
+                                       # unless the units/team-size counter was read (arena.combat_vetoed).
+                                       # Set 19 (2026-12-24, a VOD it never saw): at 0.8 planning kept 99.4%, fights caught 97.0%
   # Round timer bar under the stage bar: drains as the clock runs down and
   # refills when the next phase starts.
   timer_bar: [600, 43, 700, 10]

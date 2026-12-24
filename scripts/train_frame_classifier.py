@@ -28,6 +28,7 @@ import json
 import random
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import cv2
 import numpy as np
@@ -97,37 +98,54 @@ def collect(per_game: int):
           f"{sum(k['label'] == 1 for k in keep)} combat) -> {DATA}")
 
 
-def _batches(X, idx, labels, bs, train, rng):
-    order = list(idx)
-    if train:
-        rng.shuffle(order)
-    for i in range(0, len(order), bs):
-        part = order[i:i + bs]
-        imgs = []
-        for j in part:
-            im = X[j]
-            if train:     # brightness jitter and a small shift: what varies between streams and arenas
-                im = np.clip(im.astype(np.float32) * rng.uniform(0.8, 1.2) + rng.uniform(-15, 15), 0, 255).astype(np.uint8)
-                dx = rng.randint(-6, 6)
-                im = np.roll(im, dx, axis=1)
-            imgs.append(to_tensor(im))
-        yield torch.stack(imgs), torch.tensor([labels[j] for j in part])
+def colour_shift(x: torch.Tensor) -> torch.Tensor:
+    """A batch (n, 3, h, w; 0-1) with every picture's colours changed on its own: channels scaled, half of them also mixed
+    with swapped channels, a fifth turned grey. Arenas change with the stage of the set, the model must not learn their
+    colours. 2026-12-24, a VOD with stages it never saw (LTMieHzCBSw), at 0.8: planning kept 92.0 -> 97.7%, fights caught
+    59.7 -> 85.0%; a VOD with known ones (K9afoFFDdHk): 97.9 -> 99.1% and 99.5 -> 99.4%. Set 18 pictures on top made both
+    kinds worse on the unseen stages."""
+    n, d = len(x), x.device
+    scaled = torch.eye(3, device=d).repeat(n, 1, 1) * (0.6 + 0.8 * torch.rand(n, 3, 1, device=d))
+    swapped = torch.stack([torch.eye(3, device=d)[torch.randperm(3)] for _ in range(n)])
+    mix = torch.rand(n, 1, 1, device=d) * (torch.rand(n, 1, 1, device=d) < 0.5)
+    x = torch.einsum("nij,njhw->nihw", (1 - mix) * scaled + mix * swapped, x)
+    grey = (torch.rand(n, 1, 1, 1, device=d) < 0.2).float()
+    return (x * (1 - grey) + x.mean(1, keepdim=True) * grey).clamp(0, 1)
+
+
+def _batch(X, part, device, rng=None) -> torch.Tensor:
+    """Model input of pictures `part`; with rng, varied for training (colours, brightness, a small sideways shift)."""
+    x = torch.from_numpy(np.stack([X[j] for j in part])).to(device).permute(0, 3, 1, 2).float().flip(1) / 255
+    if rng is not None:
+        x = colour_shift(x)
+        x = (x * (0.8 + 0.4 * torch.rand(len(x), 1, 1, 1, device=device))
+             + 0.12 * (torch.rand(len(x), 1, 1, 1, device=device) - 0.5)).clamp(0, 1)
+        x = torch.roll(x, rng.randint(-6, 6), 3)
+    mean = torch.tensor([0.485, 0.456, 0.406], device=device).view(1, 3, 1, 1)
+    std = torch.tensor([0.229, 0.224, 0.225], device=device).view(1, 3, 1, 1)
+    return (x - mean) / std
 
 
 def train_model(X, idx, labels, epochs: int, device: str) -> nn.Module:
+    torch.manual_seed(1)
     model = build_model().to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=3e-4, weight_decay=1e-4)
+    plan = torch.optim.lr_scheduler.OneCycleLR(opt, 6e-4, epochs * ((len(idx) + 63) // 64))
     loss_fn = nn.CrossEntropyLoss()
     rng = random.Random(1)
     for ep in range(epochs):
         model.train()
         total = n = 0
-        for xb, yb in _batches(X, idx, labels, 64, True, rng):
-            xb, yb = xb.to(device), yb.to(device)
+        order = list(idx)
+        rng.shuffle(order)
+        for i in range(0, len(order), 64):
+            part = order[i:i + 64]
+            xb, yb = _batch(X, part, device, rng), torch.tensor([labels[j] for j in part], device=device)
             loss = loss_fn(model(xb), yb)
             opt.zero_grad()
             loss.backward()
             opt.step()
+            plan.step()
             total += float(loss) * len(yb)
             n += len(yb)
         print(f"    epoch {ep + 1}/{epochs}  loss {total / n:.3f}", flush=True)
@@ -137,19 +155,24 @@ def train_model(X, idx, labels, epochs: int, device: str) -> nn.Module:
 @torch.no_grad()
 def predict(model, X, idx, device) -> np.ndarray:
     out = []
-    for xb, _ in _batches(X, idx, [0] * len(X), 128, False, None):
-        out += torch.softmax(model(xb.to(device)), dim=1)[:, 1].cpu().tolist()
+    for i in range(0, len(idx), 128):
+        out += torch.softmax(model(_batch(X, idx[i:i + 128], device)), dim=1)[:, 1].cpu().tolist()
     return np.array(out)
 
 
 @torch.no_grad()
 def predict_paths(model, paths_list, device) -> np.ndarray:
-    imgs = [cv2.imread(p) for p in paths_list]
+    def small(path):                                   # shrunk as read: thousands of full frames don't fit in memory
+        img = cv2.imread(path)
+        return None if img is None else shrink(img)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        imgs = list(pool.map(small, paths_list))
     keep = [i for i, im in enumerate(imgs) if im is not None]
     out = np.full(len(paths_list), np.nan)
     for i in range(0, len(keep), 64):
         part = keep[i:i + 64]
-        x = torch.stack([to_tensor(shrink(imgs[j])) for j in part]).to(device)
+        x = torch.stack([to_tensor(imgs[j]) for j in part]).to(device)
         out[part] = torch.softmax(model(x), dim=1)[:, 1].cpu().numpy()
     return out
 
@@ -182,12 +205,13 @@ def train(epochs: int, holdout: list[str]):
     model = train_model(X, tr, labels, epochs, device)
     p = predict(model, X, te, device)
     y = np.array([labels[i] for i in te])
-    print(f"  held-out VODs (timer labels): {np.mean((p >= 0.5) == y):.1%} right "
-          f"(planning kept {np.mean(p[y == 0] < 0.5):.1%}, combat caught {np.mean(p[y == 1] >= 0.5):.1%})")
+    for t in (0.3, 0.5, 0.8):
+        print(f"  held-out VODs (timer labels) at {t}: planning kept {np.mean(p[y == 0] < t):.1%}, "
+              f"combat caught {np.mean(p[y == 1] >= t):.1%}")
     wrong, ordinary = label_frames()
     pw = predict_paths(model, wrong, device)
     po = predict_paths(model, ordinary, device)
-    for t in (0.5, 0.7, 0.9):
+    for t in (0.3, 0.5, 0.8, 0.9):
         print(f"  veto at combat_p >= {t}: Hamza's wrong frames caught {np.nanmean(pw >= t):.0%} "
               f"({int(np.nansum(pw >= t))}/{int(np.sum(~np.isnan(pw)))}), his ordinary planning frames vetoed "
               f"{np.nanmean(po >= t):.1%} ({int(np.nansum(po >= t))}/{int(np.sum(~np.isnan(po)))})")

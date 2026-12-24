@@ -40,7 +40,7 @@ from tqdm import tqdm
 
 from src.utils import paths
 from src.utils.config import vision_cfg
-from src.vision.arena import home_board_rows, is_planning, planning_rows
+from src.vision.arena import home_board_rows, is_planning, planning_rows, veto_at
 from src.vision.bench import BenchSlots
 from src.vision.board import BoardHexes
 from src.vision.tooltip import panel_in_crop
@@ -109,7 +109,7 @@ def main():
             for row in reversed(frames):
                 frame_path = vod_dir / states.stem / frame_name(row['frame'])
                 frame = cv2.imread(str(frame_path))
-                vetoed = (row.get("combat_p") or 0.0) >= float(vision_cfg["arena"]["combat_veto"])
+                vetoed = (row.get("combat_p") or 0.0) >= veto_at()
                 if frame is not None and is_planning(frame) and not vetoed:
                     chosen.append((row, frame_path, frame))
                     kept += 1

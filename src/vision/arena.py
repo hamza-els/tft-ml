@@ -393,6 +393,12 @@ def landing_rows(rows: list[dict], planning: list[bool], cfg: dict | None = None
     return out
 
 
+def veto_at(cfg: dict | None = None) -> float:
+    """The set's fight-model threshold (arena.combat_veto: one number, or one per set); above 1, no veto, when it has none."""
+    at = (cfg or vision_cfg["arena"]).get("combat_veto", 1.1)
+    return float(at.get(vision_cfg["game_data"]["set"], 1.1) if isinstance(at, dict) else at)
+
+
 def combat_vetoed(combat_p: float | None, counter: list | None, cfg: dict | None = None) -> bool:
     """
     A frame that passed the planning rules is a fight after all: the frame classifier
@@ -405,7 +411,7 @@ def combat_vetoed(combat_p: float | None, counter: list | None, cfg: dict | None
     """
     cfg = cfg or vision_cfg["arena"]
     team_size = counter[1] if isinstance(counter, (list, tuple)) and len(counter) > 1 else None
-    return (combat_p or 0.0) >= float(cfg.get("combat_veto", 1.1)) and not team_size
+    return (combat_p or 0.0) >= veto_at(cfg) and not team_size
 
 
 _COMBAT_WORD: np.ndarray | None = None
