@@ -27,15 +27,25 @@ Times are the night of 2026-12-24. Nothing pushed.
   ~0.1 before the fight's timer) and a fight forgotten when the stage went unread for one frame. 24 games: 676 frames to
   fight, 210 back to planning (one misread timer had cost the round). Known loss: the last ~2 s of planning in two rounds.
 - **Shop cards checked:** 221,770 of 221,783 cards named, name = printed price on 215,621 of 215,651.
+- **Speed (separate agent, 00:10-02:18; 299abd7, 73f3788, fda9c8b, fa9e92b, c4a4f3c):** extraction 1.9x, state reading 2.2x, unit
+  reading ~2.2x, cleaning 2.1x, same output on every sample but one frame (now right). Scripts and copies in
+  `~/tft_data/experiments/speed` (2 GB). Not yet timed: a whole VOD with graphics-card decoding while readers run.
+- **Downloads:** nkFgoUAcU-w (8 games) in. 11q1c-qgT18 and icCsY5NYmgk were stopped by YouTube's bot check, then by the 70 GB
+  rule: the Windows page file grew to 30 GB overnight (72.7 GB free at 02:51).
+- **Fight model for Set 19 (c480191, 4d4a14c):** learns from the timer, with shifted colours and the last seconds of planning. On
+  the new VOD, held out: 99.7% of planning kept, 98.6% of fights caught at 0.8 (`arena.combat_veto` per set). His 8 wrong frames all
+  caught. It found a whole fight at 2-2 (nkFgoUAcU-w/game_01) the timer rules missed: a player's bar covered the refill.
+- **Trait panel (4d4a14c):** Country and Producer added; no count of 8+ exists in 32 games.
+- **Item choices (0e1e064):** `src/vision/item_offers.py` reads the cards of anvils and chests; `src/state/picks.py` makes `pick_item`
+  and `pick_augment` actions with the options. Extraction keeps a frame of every item choice from now on.
 
 ## To do (Hamza asked for the list, 2026-12-24)
 
-1. Fight model for Set 19 (Set 18's says "fight" on 431 of 1,044 and 451 of 782 frames showing the counter; the weights are
-   per set now, without the set's file there is no veto).
-2. Reread the 24 games + the new VODs (units, items, traits, counter, offers), clean, encode.
+1. ~~Fight model for Set 19~~ done.
+2. Reread the 24 games + the new VOD (`~/tft_data/set19/reread.sh`): running since 02:40.
 3. Bench-slot model for Set 19, then the slots.
-4. Trait panel: Country, Freestyle, Hype Man, One Monster Band, Producer, counts of 8+.
-5. Augments still without a rule: Level Up!, Solo Leveling (1 XP a kill), Investment Strategy, Hustler's pay.
-6. Anvil and carousel choices: what was offered.
-7. Text bank with Set 19's shop names (speed only).
+4. ~~Trait panel: Country, Producer~~ done; Freestyle, Hype Man, One Monster Band never seen yet.
+5. Augments still without a rule: Level Up!, Solo Leveling (1 XP a kill), Investment Strategy, Hustler's pay (none taken so far).
+6. ~~Anvil choices~~ done; carousel: what was on it.
+7. ~~Text bank with Set 19's shop names~~ done (speed agent).
 8. Labels: Akali, Evelynn, Pyke, Taliyah, Teemo, Zac, most instruments (Hamza).
