@@ -12,6 +12,7 @@ hud:
   template_dir: "assets/templates/hud"   # stage_icon.png, gold_icon.png
   match_threshold: 0.80
   stage_icon_search: [600, 0, 500, 40]   # the stage bar shifts right during stage 1
+  stage_icon_places: [[740, 6], [795, 6]]     # where it is from stage 2 on, and in stage 1: looked at first
   # The bottom bar (level, XP, gold, streak, shop) is not always in the same
   # place: in later VODs (patch 18.6) it sits ~105 px further left. The gold
   # coin is searched along the bar, and every bottom-bar region below is

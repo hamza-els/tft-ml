@@ -24,6 +24,7 @@ import numpy as np
 from src.utils.config import vision_cfg
 
 _ROOT = Path(__file__).resolve().parents[2]
+NEAR, SURE = 3, 0.9        # px around an icon's usual place looked at first, and the score that settles it there
 
 
 @dataclass
@@ -48,6 +49,8 @@ class HudDetector:
         self.stage_one_min_x = int(cfg["stage_one_min_x"])
         self.gold_icon_x = int(cfg["gold_icon_x"])
         self.bottom_offsets = [int(v) for v in cfg.get("bottom_bar_offsets", [0])]
+        self.stage_places = [tuple(p) for p in cfg.get("stage_icon_places", [])]
+        self._gold_last: list[tuple[int, int]] = []        # where the coin was found last
 
     @staticmethod
     def _load(path: Path) -> np.ndarray:
@@ -64,9 +67,27 @@ class HudDetector:
         _, score, _, loc = cv2.minMaxLoc(res)
         return float(score), x + loc[0], y + loc[1]
 
+    def _find(self, frame: np.ndarray, template: np.ndarray, window: tuple[int, int, int, int],
+              places: list[tuple[int, int]]) -> tuple[float, int, int]:
+        """
+        _match, looking first at the places where the icon usually is: a sure match there is it (the whole search
+        takes ~3 ms). The timeline of stage 1 holds a second, all but equal icon: the whole search took that one on
+        1 of 1,350 sample frames, whose stage then went unread.
+        """
+        (h, w), (wx, wy, ww, wh) = template.shape[:2], window
+        for x, y in places:
+            x0, y0 = max(wx, x - NEAR), max(wy, y - NEAR)
+            x1, y1 = min(wx + ww, x + w + NEAR), min(wy + wh, y + h + NEAR)
+            near = self._match(frame, template, (x0, y0, x1 - x0, y1 - y0))
+            if near[0] >= SURE:
+                return near
+        return self._match(frame, template, window)
+
     def detect(self, frame: np.ndarray) -> HudState:
-        s_score, sx, sy = self._match(frame, self.stage_icon, self.stage_search)
-        g_score, gx, _ = self._match(frame, self.gold_icon, self.gold_search)
+        s_score, sx, sy = self._find(frame, self.stage_icon, self.stage_search, self.stage_places)
+        g_score, gx, gy = self._find(frame, self.gold_icon, self.gold_search, self._gold_last)
+        if g_score >= SURE:
+            self._gold_last = [(gx, gy)]
         stage_visible = s_score >= self.threshold
         shop_visible = g_score >= self.threshold
         return HudState(

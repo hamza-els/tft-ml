@@ -23,7 +23,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import argparse
 import json
 import time
-from concurrent.futures import ProcessPoolExecutor
+from collections import deque
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import cv2
 from tqdm import tqdm
@@ -50,6 +51,8 @@ def replace_with_retry(src: Path, dst: Path, tries: int = 30, wait: float = 2.0)
             time.sleep(wait)
 
 
+THREADS = 4            # frames decoded and looked at ahead of the one being read
+AHEAD = 8              # ...at most this many (6 MB each)
 _EXTRACTOR = None
 
 
@@ -66,6 +69,25 @@ def _extractor():
     return _EXTRACTOR
 
 
+def looked_ahead(paths: list[Path], look):
+    """
+    (path, image, look(image)) per frame, in order (image None: unreadable). Decoding and what a frame says by
+    itself are done in threads, AHEAD of the reader: OpenCV leaves Python's lock.
+    """
+    def one(path):
+        frame = cv2.imread(str(path))
+        return path, frame, None if frame is None else look(frame)
+
+    with ThreadPoolExecutor(max_workers=THREADS) as pool:
+        waiting, todo = deque(), iter(paths)
+        for path in todo:
+            waiting.append(pool.submit(one, path))
+            if len(waiting) >= AHEAD:
+                yield waiting.popleft().result()
+        while waiting:
+            yield waiting.popleft().result()
+
+
 def process_game(folder_path: str, out_path: str, fps: float, limit, progress: bool = True) -> str:
     """Read every frame of one game, in order (the OCR change-check compares consecutive frames)."""
     folder, out = Path(folder_path), Path(out_path)
@@ -75,13 +97,12 @@ def process_game(folder_path: str, out_path: str, fps: float, limit, progress: b
     tmp = out.with_suffix(".jsonl.part")
     extractor.start_sequence()
     with open(tmp, "w", encoding="utf-8") as f:
-        for path in tqdm(frame_paths, desc=folder.name, unit="frame", dynamic_ncols=True,
-                         smoothing=0, mininterval=1.0, disable=not progress):
-            frame = cv2.imread(str(path))
+        for path, frame, looked in tqdm(looked_ahead(frame_paths, extractor.look), total=len(frame_paths), desc=folder.name,
+                                        unit="frame", dynamic_ncols=True, smoothing=0, mininterval=1.0, disable=not progress):
             if frame is None:
                 continue
             n = frame_number(path)
-            row = {"frame": n, "time_sec": n / fps, **extractor.extract(frame).to_dict()}
+            row = {"frame": n, "time_sec": n / fps, **extractor.extract(frame, looked).to_dict()}
             f.write(json.dumps(row) + "\n")
     replace_with_retry(tmp, out)
     c = extractor.ocr_cache

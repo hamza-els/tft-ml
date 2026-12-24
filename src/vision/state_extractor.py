@@ -150,16 +150,31 @@ class StateExtractor:
                                         det_cfg["bench_max_ratio"])
         return cls(detector)
 
-    def extract(self, frame: np.ndarray) -> StateVector:
-        sv = StateVector()
+    def look(self, frame: np.ndarray) -> tuple:
+        """
+        The part of extract() that needs only this frame, not the ones before it: (HUD, state fields).
+        extract_states.py runs it for several frames at once, in threads, and passes it to extract().
+        """
         hud = self.hud.detect(frame)
+        if not hud.stage_visible:
+            return hud, {}
+        # Unequipped items; look-alike templates of one item ("Name~2") share its name
+        fields = {"arena_sig": arena_signature(frame), "planning": is_planning(frame), "timer_fill": timer_fill(frame),
+                  "bench_items": [n.split("~")[0] if n else None for n in self.items.read(frame)]}
+        if hud.shop_visible:
+            fields.update(shop_bar(frame, hud.bottom_dx))
+        return hud, fields
+
+    def extract(self, frame: np.ndarray, looked: tuple | None = None) -> StateVector:
+        """One frame's state. looked: look(frame), when done already."""
+        sv = StateVector()
+        hud, fields = looked or self.look(frame)
         sv.in_game = hud.stage_visible
         sv.shop_visible = hud.shop_visible
         if not hud.stage_visible:
             return sv
-        sv.arena_sig = arena_signature(frame)
-        sv.planning = is_planning(frame)
-        sv.timer_fill = timer_fill(frame)
+        for name, value in fields.items():
+            setattr(sv, name, value)
 
         # 1. OCR for scalar UI values
         ui, sv.other_hp = extract_ui_and_lobby(frame, hud, self.ocr_cache)
@@ -184,16 +199,11 @@ class StateExtractor:
 
         # 3. Shop via OCR of card names
         if hud.shop_visible:
-            for name, value in shop_bar(frame, hud.bottom_dx).items():
-                setattr(sv, name, value)
             sv.shop_slots = read_shop(frame, hud, self.ocr_cache)
             sv.shop = [UnitState(name=name, star=1, items=[], region="shop")
                        for name in sv.shop_slots if name is not None]
 
-        # 4. Unequipped items; look-alike templates of one item ("Name~2") share its name
-        sv.bench_items = [n.split("~")[0] if n else None for n in self.items.read(frame)]
-
-        # 5. Augment bar
+        # 4. Augment bar
         augs, sv.away_augments = self._read_augments(frame, sv.stage, sv.round_num)
         for aug in augs:
             sv.augments.append(aug.name)

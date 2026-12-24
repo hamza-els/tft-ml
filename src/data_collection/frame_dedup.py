@@ -51,9 +51,8 @@ CHANGE_THRESHOLD = 8.0
 
 def _region_diff(a: np.ndarray, b: np.ndarray, region: tuple[int, int, int, int]) -> float:
     x, y, w, h = region
-    crop_a = a[y:y + h, x:x + w].astype(float)
-    crop_b = b[y:y + h, x:x + w].astype(float)
-    return float(np.mean(np.abs(crop_a - crop_b)))
+    crop_a = a[y:y + h, x:x + w]
+    return cv2.norm(crop_a, b[y:y + h, x:x + w], cv2.NORM_L1) / crop_a.size      # the mean absolute difference, exactly
 
 
 # Regions on the bottom bar, which can sit further left in some VODs (see hud.py).
@@ -106,12 +105,14 @@ def board_signature(frame: np.ndarray, board=None) -> tuple[bool, ...]:
     a unit does. ~18 ms per frame.
     """
     from src.vision.board import BoardHexes
-    from src.vision.unit_bar import board_bar
+    from src.vision.unit_bar import board_bar, prefetch_star_scores
     board = board or _BOARD.setdefault("b", BoardHexes())
+    prefetch_star_scores(frame, BOARD_ZONE)          # every bar's badge in one go (the same scores, only sooner)
     return tuple(board_bar(frame, board, r, c) is not None for r, c in board.hexes())
 
 
 _BOARD: dict = {}
+BOARD_ZONE = (300, 200, 1320, 560)       # takes in every place board_bar looks at
 
 
 def deduplicate_frames(

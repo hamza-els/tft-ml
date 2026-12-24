@@ -15,6 +15,7 @@ import pytest
 
 from src.vision import unit_bar
 from src.vision.board import health_bar_pixels
+from src.vision.hud import HudDetector
 from src.vision.unit_bar import Bar
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
@@ -84,3 +85,44 @@ def test_badge_scores_are_kept_per_thread(frame):
     with ThreadPoolExecutor(4) as pool:
         got = list(pool.map(lambda k: unit_bar.green_bars_at(black if k % 2 else frame, (0, 0, 1920, 1080)), range(80)))
     assert all(g == ([] if k % 2 else alone) for k, g in enumerate(got))
+
+
+def test_hud_icons_found_where_they_were_last_as_by_the_whole_search():
+    """Also when the coin moved, or went and came back."""
+    a, b = (cv2.imread(str(FIXTURES / f)) for f in FRAMES)
+    moved, black = np.roll(a, -72, axis=1), np.zeros_like(a)
+    detector = HudDetector()
+    for f in (a, a, b, moved, moved, black, a, b, b):
+        assert detector.detect(f) == HudDetector().detect(f)
+
+
+def test_looking_ahead_gives_the_same_state():
+    from src.vision.state_extractor import StateExtractor
+    ex = StateExtractor.from_config()
+    for name in FRAMES:
+        f = cv2.imread(str(FIXTURES / name))
+        ex.start_sequence()
+        plain = ex.extract(f).to_dict()
+        ex.start_sequence()
+        assert ex.extract(f, ex.look(f)).to_dict() == plain
+
+
+def test_frames_looked_at_ahead_come_in_order(tmp_path):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+    import extract_states
+    paths = []
+    for k in range(25):
+        paths.append(tmp_path / f"frame_{k:06d}.png")
+        cv2.imwrite(str(paths[-1]), np.full((8, 8, 3), k, np.uint8))
+    paths[7].write_bytes(b"not a picture")
+    got = list(extract_states.looked_ahead(paths, lambda f: int(f[0, 0, 0])))
+    assert [p for p, _, _ in got] == paths
+    assert [v for _, _, v in got] == [None if k == 7 else k for k in range(25)]
+    assert got[7][1] is None
+
+
+def test_the_stage_icon_is_not_taken_for_its_double_in_the_timeline():
+    """y9MEXIgsZhw/game_01 5759.5: the timeline's icon at x 892 scored 0.930, the stage's own, under the cursor, less."""
+    f = np.zeros((1080, 1920, 3), np.uint8)
+    f[0:45, 560:1200] = cv2.imread(str(FIXTURES / "stage_bar_two_icons.png"))
+    assert HudDetector().detect(f).stage_icon_xy == (795, 6)
