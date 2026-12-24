@@ -39,11 +39,20 @@ Times are the night of 2026-12-24. Nothing pushed.
 - **Item choices (0e1e064):** `src/vision/item_offers.py` reads the cards of anvils and chests; `src/state/picks.py` makes `pick_item`
   and `pick_augment` actions with the options. Extraction keeps a frame of every item choice from now on.
 
+- **Reread of all 32 games:** first pass 02:21-04:03, bench slots 04:28-05:11, units with the new model 05:32-07:15.
+- **Bench slots (011ea4a, 7494430):** slot model held out, 4 games: sells 205/242 -> 245/257 proven, all actions 1531/1582 -> 1661/1684.
+- **Hidden names, clones, grown Mundo, machine labels (a6069c4, ee0cc51, 4674f62, 31113f2).**
+- **Morning check of the reread:** the new unit model called the Infernal Idol "Dr. Mundo" (never labelled, so no test showed it). 413 pictures
+  of it cut by its shirt under its own bar, 90 of 90 looked at right; retrained, the 5 Rock games read again.
+- **Board fixes (428ab87, 6e56ea7, 51d2df9):** misread counter, units carried forever, the clones' emblem. Boards equal to the panel: 90.2%
+  after the first pass, 93.0% with the new model, 97.0% now; worst game nkFgoUAcU-w/game_00 60 -> 89%.
+- **Full tests 08:10:** 846 passed, 2 skipped.
+
 ## To do (Hamza asked for the list, 2026-12-24)
 
 1. ~~Fight model for Set 19~~ done.
-2. Reread the 24 games + the new VOD (`~/tft_data/set19/reread.sh`): running since 02:40.
-3. Bench-slot model for Set 19, then the slots.
+2. ~~Reread the 24 games + the new VOD~~ done.
+3. ~~Bench-slot model for Set 19, then the slots~~ done.
 4. ~~Trait panel: Country, Producer~~ done; Freestyle, Hype Man, One Monster Band never seen yet.
 5. Augments still without a rule: Level Up!, Solo Leveling (1 XP a kill), Investment Strategy, Hustler's pay (none taken so far).
 6. ~~Anvil choices~~ done; carousel: what was on it.
