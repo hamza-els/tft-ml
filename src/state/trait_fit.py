@@ -53,23 +53,36 @@ class TraitFit:
         self.variants = [n for n, sets in game.trait_sets.items() if len(sets) > 1]
         self.code = np.random.default_rng(0).integers(1, 1 << 40, len(self.index))
         self._seen: dict[str, Fit] = {}      # boards already fitted (cleaning goes over a game twice, for its report)
+        self._vectors: dict[tuple, np.ndarray] = {}      # (champion, variant) and held items -> counts; never changed in place
+        self._emblems: dict[tuple, np.ndarray] = {}
 
     # ── counting ─────────────────────────────────────────────────────────────
 
     def _vector(self, name: str | None, variant: int = 0) -> np.ndarray:
+        known = self._vectors.get((name, variant))
+        if known is not None:
+            return known
         v = np.zeros(len(self.index), np.int16)
         sets = self.game.trait_sets.get(name) or [()]
         for t in sets[min(variant, len(sets) - 1)]:
             if SAME.get(t, t) in self.index:
                 v[self.index[SAME.get(t, t)]] = 1
+        v.flags.writeable = False
+        self._vectors[name, variant] = v
         return v
 
     def _emblem(self, unit: dict) -> np.ndarray:
+        held = tuple(unit.get("items") or ())
+        known = self._emblems.get(held)
+        if known is not None:
+            return known
         v = np.zeros(len(self.index), np.int16)
-        for item in set(unit.get("items") or []):
+        for item in set(held):
             t = self.game.emblems.get(item)
             if t in self.index:
                 v[self.index[t]] = 1
+        v.flags.writeable = False
+        self._emblems[held] = v
         return v
 
     def counts(self, units: list[dict], variant: int = 0) -> dict[str, int]:
@@ -171,10 +184,13 @@ class TraitFit:
             less = self._without(target, extra)          # some of them, the others in the hand: the units as read only
             if less is not None and any(self._fits(self._total(own, units, v)[0][None], less)[0] for v in variants):
                 found[tuple(own), ()] = EMBLEM, extra
+        plans: dict[int, tuple] = {}                    # what doesn't depend on the emblems tried
         for extra in [(), *emblems]:
             less = self._without(target, extra)
             for v in variants if less is not None else ():
-                for names, cost in self._search(units, less, v):
+                if v not in plans:
+                    plans[v] = self._plan(units, v)
+                for names, cost in self._search(less, plans[v]):
                     cost += self._stars_off(names, units, panel, v) + (EMBLEM if extra else 0)
                     key = (tuple(names[:len(own)]), tuple(sorted(n for n in names[len(own):] if n)))
                     if cost < found.get(key, (1e9,))[0]:
@@ -214,23 +230,17 @@ class TraitFit:
         emblem[0] = 0
         return np.array(cost), np.array([n in alt for n in names]), vectors, emblem
 
-    def _search(self, units: list[dict], target, variant: int):
-        """(names, cost) of every way to change at most two readings that fits; two more names at the end: added units."""
-        slots = [*units, None, None]
+    def _plan(self, units: list[dict], variant: int) -> tuple:
+        """What _search needs of the readings, whatever the counts: (names as read, their total, the choices per reading or two)."""
+        slots = [*units, None, None]                            # two more at the end: units not read
         rows = [*units, {}, {}]
         own = [u["name"] if u else None for u in slots]
         names = [None, *dict.fromkeys([*(a[0] for u in units for a in u.get("alt") or [] if a[0][0] != "_"), *self.sold])]
         place = {n: k for k, n in enumerate(names)}
         vectors = np.stack([self._vector(n, variant) for n in names])
-        if self._fits(self._total(own, rows, variant)[0][None], target)[0]:
-            yield own, 0.0
-        shown = target[0]
-        cap = np.where(shown >= 0, shown, 99)
-        code = np.where(shown >= 0, self.code, 0)               # K/DA counts stars, traits not shown aren't known
-        if self.kda is not None:
-            code[self.kda] = 0
         choices = [self._options(u, names, vectors) for u in slots]
         last = len(units) + 1                                   # the second added unit: only together with the first
+        picks = []
         for picked in [c for k in (1, 2) for c in combinations(range(len(slots)), k)]:
             if last in picked and len(units) not in picked:
                 continue
@@ -241,18 +251,37 @@ class TraitFit:
             lists = []
             for i in picked:
                 cost, thought, add, emblem = choices[i]
-                add = np.where(others[:, None], 0, add) + emblem
                 # a second copy of a champion on the board changes no count: only when the model thought of it
-                keep = np.flatnonzero((cost <= MAX_COST) & (thought | ~others) & (base + add <= cap).all(1))
-                lists.append(([(cost[k], names[k]) for k in keep], add[keep]))
-            if not all(len(o) for o, _ in lists):
+                can = np.flatnonzero((cost <= MAX_COST) & (thought | ~others))
+                lists.append((can, cost, np.where(others[can, None], 0, add[can]) + emblem[can]))
+            picks.append((picked, base, lists))
+        return own, self._total(own, rows, variant)[0], names, picks
+
+    def _search(self, target, plan: tuple):
+        """(names, cost) of every way to change at most two readings that fits; two more names at the end: added units."""
+        own, total, names, picks = plan
+        if self._fits(total[None], target)[0]:
+            yield own, 0.0
+        shown = target[0]
+        cap = np.where(shown >= 0, shown, 99)
+        code = np.where(shown >= 0, self.code, 0)               # K/DA counts stars, traits not shown aren't known
+        if self.kda is not None:
+            code[self.kda] = 0
+        for picked, base, lists in picks:
+            room, kept = cap - base, []
+            for can, cost, add in lists:
+                keep = (add <= room).all(1)
+                if not keep.any():
+                    break
+                kept.append((can[keep], cost, add[keep]))
+            if len(kept) < len(picked):
                 continue
             if len(picked) == 1:
-                options, add = lists[0]
+                can, cost, add = kept[0]
                 for k in np.flatnonzero(self._fits(base + add, target)):
-                    yield self._with(own, picked, [options[k][1]]), options[k][0]
+                    yield self._with(own, picked, [names[can[k]]]), cost[can[k]]
                 continue
-            (o1, a1), (o2, a2) = lists
+            (o1, cost1, a1), (o2, cost2, a2) = kept
             # the pairs whose counts can be right, by a number standing for the counts of the traits shown
             k1, k2 = a1 @ code, a2 @ code
             order = np.argsort(k2, kind="stable")
@@ -263,7 +292,7 @@ class TraitFit:
                 continue
             i, j = np.array(pairs).T
             for q in np.flatnonzero(self._fits(base + a1[i] + a2[j], target)):
-                (c1, n1), (c2, n2) = o1[i[q]], o2[j[q]]
+                c1, c2, n1, n2 = cost1[o1[i[q]]], cost2[o2[j[q]]], names[o1[i[q]]], names[o2[j[q]]]
                 if c1 + c2 <= MAX_COST and (n1 is None or n1 != n2):
                     yield self._with(own, picked, [n1, n2]), c1 + c2
 

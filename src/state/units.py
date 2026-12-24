@@ -854,9 +854,8 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
             names2[k] = smoothed[j]
         for k in range(len(seen)):
             if hidden[k]:
-                prev = [j for j in known if j < k]
-                nxt = [j for j in known if j > k]
-                src = prev[-1] if prev else (nxt[0] if nxt else None)
+                q = bisect_left(known, k)            # known is in order and k not in it
+                src = known[q - 1] if q else (known[0] if known else None)
                 if src is not None:
                     names2[k], source[k] = names2[src], src
                 stats["covered_filled"] += names2[k] is not EMPTY
