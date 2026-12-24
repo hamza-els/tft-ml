@@ -39,6 +39,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from src.state.events import bought_by_row
+from src.state.in_hand import in_hand
 from src.state.game_data import load_game_data
 from src.state.units import clean_units
 from src.vision.arena import home_board_rows, landing_rows, planning_rows
@@ -521,6 +522,7 @@ def clean_game(rows: list[dict], augment_label: dict | None = None) -> list[dict
     aug_picked = floor_picks(aug_picked, rounds, icons)
     held_augments = [[a for a, p in zip(aug_names, aug_picked) if i >= p] for i in range(len(rows))]
     bought = bought_by_row(rows, load_game_data())              # src/state/events.py
+    hands = in_hand(rows)                                       # src/state/in_hand.py
     units, _ = clean_units(rows, final["level"], load_game_data(), rounds, checked["gold"], held_augments, bought)
 
     cleaned = []
@@ -534,6 +536,9 @@ def clean_game(rows: list[dict], augment_label: dict | None = None) -> list[dict
         new.pop("bench_raw", None)
         new.pop("bench_away", None)
         new.pop("bench_slots", None)
+        new.pop("grab_slot", None)
+        if i in hands:
+            new["in_hand"] = hands[i]
         new["bench_objects"], new["bench_read"] = units[i]["bench_objects"], units[i]["bench_read"]   # anvils; slots read
         new.pop("board_counter", None)
         new["board"], new["bench"] = units[i]["board"], units[i]["bench"]

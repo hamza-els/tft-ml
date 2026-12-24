@@ -182,3 +182,32 @@ def test_the_reader_loads_the_slot_model_only_when_there_is_one(tmp_path, monkey
     (tmp_path / "slots.pt").write_bytes(b"")
     monkeypatch.setattr(unit_reader, "SLOT_WEIGHTS", tmp_path / "slots.pt")
     assert UnitReader().slot_classifier is not None and made[-1] == (tmp_path / "slots.pt",)
+
+
+class Tolerant(ColourModel):
+    """The white frame crosses some shifted crops: those read as _unknown."""
+    def probabilities(self, crops):
+        return super().probabilities([np.full_like(c, 120) if c[c.shape[0] // 2, c.shape[1] // 2, 0] > 130 else c for c in crops])
+
+
+def test_framed_slot_stored_while_the_sell_panel_is_up():
+    import cv2
+    from scripts.read_units import read_slots_pass
+    from src.vision.grab import BOTTOM, LEFT, PITCH, WIDTH
+
+    def framed(slot, dx=0):
+        f = _frame(SLOTS, dx)
+        x = LEFT + dx + PITCH * slot
+        cv2.rectangle(f, (x, 730), (x + WIDTH, BOTTOM[0] + 10), (255, 255, 255), 5)
+        return f
+    bar = {"name": "Ashe", "p": 0.95, "star": 1, "items": []}
+    plan = [dict(bar, at="s0"), dict(bar, at="s2", name="Vi"), dict(bar, at="s8", name="Vi")]
+    shown = {1: framed(4), 2: framed(4), 3: _frame(SLOTS), 4: _frame(SLOTS, 70), 5: framed(6, 70)}
+    rows = [{"frame": 1, "units_raw": plan}, {"frame": 2, "bench_raw": [], "sell_price": 3},
+            {"frame": 3, "bench_raw": [], "sell_price": 3},
+            {"frame": 4, "bench_raw": [], "bench_away": True}, {"frame": 5, "bench_raw": [], "bench_away": True, "sell_price": 1}]
+    reader = _reader()
+    reader.slot_classifier = Tolerant()
+    read_slots_pass(rows, shown.get, reader)
+    # only with the panel up; nothing framed = not stored; on another arena where its bench is
+    assert {r["frame"]: r["grab_slot"] for r in rows if "grab_slot" in r} == {2: 4, 5: 6}

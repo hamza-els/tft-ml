@@ -22,7 +22,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import argparse
 import json
-import time
 from collections import deque
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
@@ -32,23 +31,9 @@ from tqdm import tqdm
 from src.data_collection.frame_dedup import frame_folders
 from src.data_collection.frame_game_splitter import frame_number
 from src.utils import paths
+from src.utils.files import replace_file
 
 OUT_DIR = paths.STATES     # local disk; only finished states are copied to the repo
-
-
-def replace_with_retry(src: Path, dst: Path, tries: int = 30, wait: float = 2.0):
-    """
-    Rename src over dst. Google Drive's sync briefly locks files it is
-    uploading (WinError 32), which once failed a whole VOD; wait it out.
-    """
-    for i in range(tries):
-        try:
-            src.replace(dst)
-            return
-        except PermissionError:
-            if i == tries - 1:
-                raise
-            time.sleep(wait)
 
 
 THREADS = 4            # frames decoded and looked at ahead of the one being read
@@ -104,7 +89,7 @@ def process_game(folder_path: str, out_path: str, fps: float, limit, progress: b
             n = frame_number(path)
             row = {"frame": n, "time_sec": n / fps, **extractor.extract(frame, looked).to_dict()}
             f.write(json.dumps(row) + "\n")
-    replace_with_retry(tmp, out)
+    replace_file(tmp, out, wait=2.0)
     c = extractor.ocr_cache
     return f"  {len(frame_paths)} frames -> {out}  (OCR reads {c.reads}, skipped as unchanged {c.skips})"
 

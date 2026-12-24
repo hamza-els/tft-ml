@@ -32,6 +32,7 @@ import json
 from collections import defaultdict
 
 from scripts.label_common import MAX_RESULTS, search_champions
+from src.utils.files import replace_file
 from src.utils import paths
 
 NONE, UNKNOWN, WRONG_FRAME = "_none", "_unknown", "_wrong_frame"
@@ -90,7 +91,7 @@ class Session:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps({k: v for k, v in data.items() if v is not None}, indent=0, sort_keys=True), encoding="utf-8")
-        tmp.replace(path)
+        replace_file(tmp, path)
         if path == self.labels_path:
             self.labels = {k: v for k, v in data.items() if v is not None}
 

@@ -269,3 +269,11 @@ def test_a_typed_level_stands_when_the_icons_disagree_among_themselves():
     for i, row in enumerate(rows):
         row["augments"], row["augment_tiers"] = [["Jeweled Lotus", "Jeweled Lotus II"][i % 5 > 2]], ["gold"]
     assert _col(clean_game(rows, {"augments": ["Jeweled Lotus II"], "typed": True}), "augments")[-1] == ["Jeweled Lotus II"]
+
+
+def test_unit_in_the_hand_survives_cleaning():
+    rows = _rows(stage=[2] * 4, round_num=[1] * 4, sell_price=[None, None, 3, 3], grab_slot=[None, None, 4, None])
+    rows[1]["bench_slots"] = [["_none", 0.9]] * 4 + [["Azir", 0.95]] + [["_none", 0.9]] * 4
+    cleaned = clean_game(rows)
+    assert _col(cleaned[2:], "in_hand") == [{"slot": 4, "name": "Azir", "p": 0.95}] * 2
+    assert not any("in_hand" in r for r in cleaned[:2]) and not any("grab_slot" in r for r in cleaned)

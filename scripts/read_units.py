@@ -118,12 +118,20 @@ def read_slots_pass(rows: list[dict], load, reader) -> int:
     sit sideways off: each run of away frames is lined up with his last known bench (unit_reader.align_slots)
     on the frame that shows it best, and read on the frames of that arena; left out when none matches it (a
     fight he only watches).
+    Rows with the sell panel up also get `grab_slot`, the slot framed under the cursor, when one is.
     Returns the number of rows read.
     """
     from src.vision.bench import BENCH_OBJECTS
     from src.vision.unit_reader import SAME_ARENA, align_slots, scenery, scenery_change
+    from src.vision.grab import grab_slot
     for r in rows:
-        r.pop("bench_slots", None)
+        r.pop("bench_slots", None), r.pop("grab_slot", None)
+
+    def held(row: dict, frame, dx: int = 0) -> None:
+        """While the sell panel is up: the slot framed under the cursor (src/vision/grab.py)."""
+        slot = grab_slot(frame, reader.bench.offset + dx) if row.get("sell_price") is not None else None
+        if slot is not None:
+            row["grab_slot"] = slot
     todo = [r for r in rows if r.get("units_raw") is not None or r.get("bench_raw") is not None]
     known, n, k = {}, 0, 0
     while k < len(todo):
@@ -135,6 +143,7 @@ def read_slots_pass(rows: list[dict], load, reader) -> int:
             frame = load(r["frame"])
             if frame is not None:
                 r["bench_slots"] = reader.read_slots(frame)
+                held(r, frame)
                 n += 1
             k += 1
             continue
@@ -165,6 +174,7 @@ def read_slots_pass(rows: list[dict], load, reader) -> int:
                     if here is None or scenery_change(arena, here) >= SAME_ARENA:
                         continue
                     x["bench_slots"], arena = reader.read_slots(frame, dx), here
+                    held(x, frame, dx)
                     n += 1
         last = next((x["bench_slots"] for x in reversed(run) if x.get("bench_slots")), [])
         known = {i: s[0] for i, s in enumerate(last) if s and s[0] not in ("_none", "_unknown", *BENCH_OBJECTS)} or known

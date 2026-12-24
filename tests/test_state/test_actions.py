@@ -997,6 +997,45 @@ def test_sale_of_a_unit_never_read_is_logged_without_a_name():
     assert not proven(actions[0])                        # which unit is not known
 
 
+def _hand(row, name, slot, **k):
+    return dict(row, in_hand={"slot": slot, "name": name, "p": 0.95, **k})
+
+
+def test_sale_of_a_unit_no_cleaned_row_shows_is_named_by_the_slot_it_was_taken_from():
+    # Set 19: loot sold within a second of landing, its slot framed as the panel opened (src/state/in_hand.py)
+    keep = [("Varus", 1, 0)]
+    rows = [_fight_row(10, 28, keep), _fight_row(11, 28, keep),
+            _hand(_held(13, 28, 3, keep, planning=False), "Azir", 5),
+            _fight_row(14, 31, keep), _fight_row(15, 31, keep), _fight_row(16, 31, keep)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a.get("name"), a.get("star"), a.get("value"), a.get("from")) for a in actions] == [
+        ("sell", "Azir", 1, 3, ["s", 5])]
+    assert proven(actions[0])
+
+
+def test_the_unit_in_the_hand_must_be_worth_the_printed_price():
+    # a 3-cost can't sell for 4: the slot was misread, or something else is in the hand
+    keep = [("Varus", 1, 0)]
+    rows = [_fight_row(10, 28, keep), _fight_row(11, 28, keep),
+            _hand(_held(13, 28, 4, keep, planning=False), "Azir", 5),
+            _fight_row(14, 32, keep), _fight_row(15, 32, keep), _fight_row(16, 32, keep)]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a["kind"], a.get("name"), a.get("value")) for a in actions] == [("sell", None, 4)]
+
+
+def test_the_hand_tells_which_of_two_units_of_one_price_was_sold():
+    # the case of test_panel_sale_that_could_be_either_of_two_units, with the slot seen
+    two = [("Azir", 1, 0), ("Diana", 1, 1), ("Varus", 1, 2)]
+    rows = [_row(10, 5, SHOP_A, bench=two), _row(11, 5, SHOP_A, bench=two)] + [
+        dict(r, home_board=False, bench=[]) for r in (
+            _row(20, 5, SHOP_A, planning=False), _hand(_held(22, 5, 3, planning=False), "Diana", 1),
+            _row(23, 8, SHOP_A, planning=False), _row(24, 8, SHOP_A, planning=False))] + [
+        _row(60, 8, SHOP_A, bench=two[2:]), _row(61, 8, SHOP_A, bench=two[2:])]
+    actions, _ = derive_actions(rows, GAME)
+    assert [(a.get("name"), a["value"], proven(a)) for a in actions if a["frame"] == 23] == [("Diana", 3, True)]
+    assert "Diana" not in [a["name"] for a in actions if a["frame"] == 60]
+
+
 def test_unit_dragged_and_put_down_is_no_sale():
     keep = [("Varus", 1, 0)]
     rows = [_fight_row(10, 28, keep), _fight_row(11, 28, keep), _held(13, 28, 1, keep, planning=False),

@@ -1609,6 +1609,13 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
         g = {"state_frame": rows[max(0, i - 1)]["frame"], "_row": q}
         may = [e for e in may if e["from"] is None or e["from"][0] != "s" or left_bench(e["name"], g) != []]
         seen = [e for e in may if e["from"] is not None and e["from"][0] == "s" and left_bench(e["name"], g)]
+        hand = rows[i].get("in_hand")                   # the slot he took it from (src/state/in_hand.py)
+        if hand and hand["name"] in game.champions:
+            star = next((s for s in ([hand["star"]] if hand.get("star") else (1, 2, 3))
+                         if sell_value(game.cost(hand["name"]), s) == price), None)
+            if star:
+                return (next((e for e in may if e["name"] == hand["name"]), None)
+                        or {"name": hand["name"], "star": star, "from": ["s", hand["slot"]]})
         if len({e["name"] for e in seen}) == 1:
             return seen[0]
         after, last = Counter(u["name"] for u in rows[q].get("bench") or []), {}
