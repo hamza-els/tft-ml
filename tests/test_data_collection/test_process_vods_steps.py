@@ -17,3 +17,31 @@ def test_games_read_while_streaming_are_not_read_again():
     assert not {"read states", "augment overlay", "read units"} & set(left)
     assert left[:2] == ["clean states", "encode dataset"]
     assert {"read states", "augment overlay", "read units"} <= set(_names())
+
+
+def test_the_next_video_downloads_while_this_one_is_read(monkeypatch, tmp_path):
+    did = []
+    monkeypatch.setattr(process_vods, "FRAMES", tmp_path / "frames")
+    monkeypatch.setattr(process_vods, "STATES", tmp_path / "states")
+
+    def run(step, args):
+        did.append((step, "--download-only" in args))
+        if step == "split + dedup + read":
+            (tmp_path / "frames" / "one" / "game_00").mkdir(parents=True)
+            (tmp_path / "states" / "one").mkdir(parents=True)
+        return True
+    monkeypatch.setattr(process_vods, "run", run)
+    monkeypatch.setattr(process_vods, "start_prefetch", lambda url: did.append(("next", url)))
+    assert process_vods.process("https://x/watch?v=one", "https://x/watch?v=two")
+    assert did[:3] == [("download", True), ("next", "https://x/watch?v=two"), ("split + dedup + read", False)]
+
+
+def test_a_failed_download_goes_no_further(monkeypatch, tmp_path):
+    did = []
+    monkeypatch.setattr(process_vods, "FRAMES", tmp_path / "frames")
+    monkeypatch.setattr(process_vods, "STATES", tmp_path / "states")
+    monkeypatch.setattr(process_vods, "run", lambda step, args: did.append(step) and False)
+    monkeypatch.setattr(process_vods, "_log_tail", lambda: "")
+    monkeypatch.setattr(process_vods, "start_prefetch", lambda url: did.append("next"))
+    assert process_vods.process("https://x/watch?v=one", "https://x/watch?v=two") is False
+    assert did == ["download"]

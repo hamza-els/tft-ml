@@ -196,18 +196,20 @@ def process(url: str, next_url: str | None = None) -> bool:
         if OPTS["stream"] and OPTS["stream_read"]:
             # read each game in the same pass, while the rest of the video decodes
             first += ["--stream-read", str(JOBS[0])]
-        if not run("download + split + dedup", ["scripts/run_pipeline.py", "--urls", single, *first, *COOKIES]):
+        if not run("download", ["scripts/run_pipeline.py", "--urls", single, "--download-only", *COOKIES]):
             if "not a bot" in _log_tail():
                 raise BotCheck()
+            return False
+        # This VOD's own download is over: fetch the next one while this one is taken apart and read.
+        start_prefetch(next_url)
+        if not run("split + dedup" + " + read" * ("--stream-read" in first),
+                   ["scripts/run_pipeline.py", "--urls", single, *first, *COOKIES]):
             return False
     finally:
         os.unlink(single)
     if not any(frames.glob("game_*")):
         print(f"    no games found in {vid} - skipping the rest", flush=True)
         return False
-    # This VOD's own download is over: fetch the next one while this one is read.
-    start_prefetch(next_url)
-
     read = (states / ".stream_read").exists()
     if read:
         # every game was already read in the streaming pass (src/data_collection/stream_extract.py)
