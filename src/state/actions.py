@@ -1,6 +1,6 @@
 """
 The player's actions, step by step, from the cleaned states (Hamza, 2026-11-30):
-(state frame, action) pairs for the gameplay model. Augments and carousel picks
+(state frame, action) pairs for the gameplay model. Carousel picks
 are out of scope for now.
 
   buy        a champion from the shop (slot when the shop showed it)
@@ -9,6 +9,7 @@ are out of scope for now.
   buy_xp     4 XP for 4 gold (level reached)
   to_board / to_bench / move_board / move_bench   a unit moved (from, to; swaps marked)
   equip / unequip / use_item   items onto and off units, consumables used (src/state/equips.py)
+  pick_item / pick_augment   an item off an anvil, an augment, with everything that was offered (src/state/picks.py)
   gain       a unit that came for free (loot, augment, trait); not his choice
   star_up    copies combined into a higher star; follows a buy, not an action itself. A bought
              copy that merged has "into" (the star-up's spot) instead of "to" (Hamza 2026-12-04:
@@ -63,6 +64,7 @@ from scipy.optimize import linear_sum_assignment
 
 from src.state.economy import STUDY, WIN_GOLD, is_fight, is_next, is_pve, round_income, round_xp, win_rows, xp_cost
 from src.state.equips import equip_actions
+from src.state.picks import pick_actions
 from src.state.events import purchases, read_shops
 from src.state.trait_fit import fitter
 from src.state.units import sell_panel
@@ -816,10 +818,11 @@ def trait_witness(actions: list[dict], rows: list[dict], game) -> Counter:
     return stats
 
 
-def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[list[dict], dict]:
+def derive_actions(rows: list[dict], game, debug: list | None = None, seen: dict | None = None) -> tuple[list[dict], dict]:
     """
     One game's cleaned rows (frame order) -> (actions, stats). Each action:
     {"kind", "state_frame", "frame", ... kind's fields ..., "confirmed": bool, "stretch": id}.
+    seen: the game's entry in augment_overlay.json (what was offered at each augment and item choice), for the picks.
 
     A unit that went without gold and came back without a card may only have been out of view (tooltips,
     effects, dragged units: kLX5YxRApcc/game_02 12273-12291). Each such pair is tried with the unit put back
@@ -845,6 +848,9 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
         a["stretch"] = None
         stats[a["kind"]] += 1
         stats[a["kind"] + "_confirmed"] += a["confirmed"]
+    picks, pick_stats = pick_actions(rows, seen or {}, game)
+    stats.update(pick_stats)
+    items += [dict(a, stretch=None) for a in picks]
     actions = sorted(actions + items, key=lambda a: a["frame"])      # each list is in order already: ties keep theirs
     return actions, stats
 

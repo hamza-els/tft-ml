@@ -36,9 +36,11 @@ def main():
     game = load_game_data()
     total = Counter()
     for vod in args.vods or reread_vods():
+        overlay = paths.LOCAL / "state_vectors" / vod / "augment_overlay.json"
+        seen = json.loads(overlay.read_text(encoding="utf-8")) if overlay.exists() else {}
         for cp in sorted((paths.LOCAL / "state_vectors" / vod).glob("game_??.clean.jsonl")):
             rows = [json.loads(l) for l in cp.read_text(encoding="utf-8").splitlines() if l.strip()]
-            actions, stats = derive_actions(rows, game)
+            actions, stats = derive_actions(rows, game, seen=seen.get(cp.name[:7]))
             out = cp.with_name(cp.name.replace(".clean.jsonl", ".actions.jsonl"))
             out.write_text("".join(json.dumps(a) + "\n" for a in actions), encoding="utf-8")
             total.update(stats)
@@ -51,7 +53,7 @@ def main():
     st = {k[8:]: v for k, v in total.items() if k.startswith("stretch_")}
     n = sum(st.values())
     print("gold-check stretches:", ", ".join(f"{k} {v} ({v / max(n, 1):.0%})" for k, v in sorted(st.items(), key=lambda kv: -kv[1])))
-    kinds = ["buy", "sell", "reroll", "buy_xp", "to_board", "to_bench", "move_board", "move_bench", "equip", "unequip", "use_item", "income",
+    kinds = ["buy", "sell", "reroll", "buy_xp", "to_board", "to_bench", "move_board", "move_bench", "equip", "unequip", "use_item", "pick_item", "pick_augment", "income",
              "star_up", "gain", "vanished", "reread"]
     for k in kinds:
         if total[k]:

@@ -21,7 +21,8 @@ takes its commonest name among those frames.
 
 Also "offers": the three augments of each pick, rerolled ones included, read from the choice cards
 (src/vision/augment_offers.py), and in games without the overlay "taken": the bar's icons named
-among the offered augments only (used by clean_states.py).
+among the offered augments only (used by clean_states.py); and "item_offers": the items on the cards of every anvil,
+chest and the like (src/vision/item_offers.py). src/state/picks.py makes actions of both.
 """
 
 import sys
@@ -31,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import argparse
 import json
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 
 import cv2
 import numpy as np
@@ -39,7 +41,7 @@ from tqdm import tqdm
 from src.state.game_data import GameData, load_game_data
 from src.state.sequence import augment_name, canonical_augment
 from src.utils import paths
-from src.vision import augment_offers
+from src.vision import augment_offers, item_offers
 from src.vision.augments import AugmentReader, expected_counts
 from src.vision.augment_overlay import AUG_BOX, PORTAL_BOX, SHOWN_MIN, read, shown
 from src.vision.ocr_pipeline import _get_reader
@@ -79,7 +81,8 @@ def read_game(states: Path, frames_dir: Path, reader, n_frames: int) -> dict:
     names = vote(readings)
     offers = read_offers(rows, frames_dir, reader)
     out = {"augments": names, "portal": portals.most_common(1)[0][0] if portals else None,
-           "frames": len(picks), "readable": sum(1 for r in readings if r), "shown": seen, "offers": offers}
+           "frames": len(picks), "readable": sum(1 for r in readings if r), "shown": seen, "offers": offers,
+           "item_offers": read_item_offers(rows, frames_dir, reader)}
     if offers and not names:
         out["taken"] = taken_from_icons(offers, late, frames_dir)
     return out
@@ -110,6 +113,33 @@ def read_offers(rows: list[dict], frames_dir: Path, reader) -> list[dict]:
         if cards:
             seen.append((rnd, cards))
     return augment_offers.picks(seen)
+
+
+def hidden_bar_rows(rows: list[dict]) -> list[tuple[tuple[int, int], float]]:
+    """(round, frame) of the in-game rows without a gold reading: an item choice hides the shop bar, in any round."""
+    out, rnd = [], None
+    for r in rows:
+        if r.get("stage") and r.get("round_num"):
+            rnd = (int(r["stage"]), int(r["round_num"]))
+        if rnd and r.get("in_game") and r.get("gold") is None:
+            out.append((rnd, r["frame"]))
+    return out
+
+
+def read_item_offers(rows: list[dict], frames_dir: Path, reader) -> list[dict]:
+    """The items offered at each anvil, chest, ... (src/vision/item_offers.py). Frames are decoded ahead in threads."""
+    items, seen = item_offers.one_spelling(load_game_data().items), []
+
+    def look(row):
+        img = cv2.imread(str(frames_dir / frame_name(row[1])))
+        return img if img is not None and item_offers.shown(img) else None
+
+    todo = hidden_bar_rows(rows)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for (rnd, frame), img in zip(todo, pool.map(look, todo)):
+            if img is not None:
+                seen.append((rnd, frame, item_offers.read_cards(img, reader, items) or []))
+    return item_offers.offers(seen)
 
 
 def taken_from_icons(offers: list[dict], late: list[dict], frames_dir: Path, n_frames: int = 12) -> dict[str, str]:
