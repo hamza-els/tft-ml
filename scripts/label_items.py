@@ -6,6 +6,9 @@ Usage:
     python scripts/label_items.py --unsure         # least certain matches first
     python scripts/label_items.py --review         # labelled ones again
     python scripts/label_items.py --relabel "Fae Emblem"
+    python scripts/label_items.py --check          # the random sample of scripts/sample_item_crops.py,
+                                                   # the reader's own answer as the first guess
+    python scripts/label_items.py --check-score    # how often it was right
 
 How it works:
   - The icon is shown large on the left; on the right, the unit's health bar
@@ -61,6 +64,36 @@ PAD = 4
 BG, FG, DIM, ACCENT = "#1e1f24", "#e8e8ea", "#8b8d98", "#f2c14e"
 
 
+def check_queue(index: dict, labels: dict) -> list[str]:
+    """The sample's crops still to be checked (only those carry the reader's answer, "read")."""
+    return [f for f, info in index.items() if "read" in info and f not in labels]
+
+
+def reading_first(guesses: list[tuple[str, float]], info: dict, n: int) -> list[tuple[str, float]]:
+    """The guesses with the reader's own answer in front, for a crop of the sample."""
+    if "read" not in info:
+        return guesses
+    return ([(info["read"], 1.0)] + [g for g in guesses if g[0] != info["read"]])[:n]
+
+
+def check_score(index: dict, labels: dict) -> dict:
+    """The sample's reader answers against Hamza's labels (covered and can't-tell crops left out)."""
+    out = {"items": 0, "right": 0, "missed": 0, "empty": 0, "made up": 0, "wrong": []}
+    for name, info in index.items():
+        label = labels.get(name)
+        if "read" not in info or label in (None, COVERED, UNKNOWN):
+            continue
+        read = info["read"]
+        out["empty" if label == NONE else "items"] += 1
+        if read != label:
+            out["wrong"].append((name, read, label))
+            out["made up"] += label == NONE
+            out["missed"] += read == NONE
+        elif label != NONE:
+            out["right"] += 1
+    return out
+
+
 class ItemLabeler:
     def __init__(self, mode: str, relabel: str | None, show_all: bool = False):
         game = load_game_data()
@@ -77,7 +110,9 @@ class ItemLabeler:
         self.changed: dict[str, str | None] = {}
 
         files = [n for n in self.index if (paths.ITEM_IMAGES / n).exists()]
-        if relabel is not None:
+        if mode == "check":
+            queue, self.show_all = [f for f in check_queue(self.index, self.labels) if f in set(files)], True
+        elif relabel is not None:
             queue = [f for f in files if self.labels.get(f) == relabel]
         elif mode == "review":
             queue = [f for f in files if f in self.labels]
@@ -85,7 +120,7 @@ class ItemLabeler:
             queue = [f for f in files if f not in self.labels]
         if mode == "unsure":
             queue.sort(key=lambda f: self.index[f].get("score", 0))
-        elif relabel is None and mode != "review":
+        elif relabel is None and mode not in ("review", "check"):
             # Runs of RUN crops with the same guess, cycling through every
             # guess: quick to confirm, and every item is covered early on.
             groups: dict[str, list[str]] = {}
@@ -248,7 +283,7 @@ class ItemLabeler:
             cv2.rectangle(ctx, (x0 - 1, y0 - 1), (x0 + 26, y0 + 26), (0, 255, 255), 1)
             self.context_photo = to_photo(cv2.resize(ctx, None, fx=3, fy=3, interpolation=cv2.INTER_NEAREST))
             self.context_view.config(image=self.context_photo)
-        g = self.guess(icon)
+        g = reading_first(self.guess(icon), self.index[name], MAX_GUESSES)
         self.guesses = [n for n, _ in g]
         self.guess_scores = dict(g)
         self._buttons(self.guess_row, self.guesses, "F", self.guess_scores)
@@ -315,10 +350,20 @@ def main():
     parser.add_argument("--relabel", metavar="LABEL", help="Every crop with this label again")
     parser.add_argument("--all", action="store_true",
                         help="Also show crops that can't hold an item (a slot to their left is empty)")
+    parser.add_argument("--check", action="store_true", help="The random sample, the reader's answer first")
+    parser.add_argument("--check-score", action="store_true", help="Print how often the reader was right on it")
     args = parser.parse_args()
     if not (paths.ITEM_DIR / "index.json").exists():
         sys.exit("No item crops yet - run scripts/collect_item_crops.py first")
-    mode = "review" if args.review else "unsure" if args.unsure else "new"
+    if args.check_score:
+        load = lambda f: json.loads((paths.ITEM_DIR / f).read_text(encoding="utf-8"))
+        s = check_score(load("index.json"), load("labels.json"))
+        print(f"{s['right']} of {s['items']} items right ({s['missed']} missed); "
+              f"{s['empty'] - s['made up']} of {s['empty']} empty slots read as empty")
+        for name, read, label in s["wrong"]:
+            print(f"  {name}: read {read}, is {label}")
+        return
+    mode = "check" if args.check else "review" if args.review else "unsure" if args.unsure else "new"
     app = ItemLabeler(mode, args.relabel, args.all)
     app.root.mainloop()
     print(f"{len(app.labels)} of {app.total} item crops labelled -> {app.labels_path}")

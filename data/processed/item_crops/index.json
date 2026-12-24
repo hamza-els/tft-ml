@@ -130030,5 +130030,1974 @@
 "guess": "Recurve Bow",
 "score": 0.06,
 "outline": 0.316
+},
+"y9MEXIgsZhw__game_00__f002056_5__h30__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_00\\frame_002056_5.jpg",
+"region": [
+523,
+580,
+25,
+25
+],
+"slot": 0,
+"read": "Spear of Shojin"
+},
+"y9MEXIgsZhw__game_00__f002056_5__h30__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_00\\frame_002056_5.jpg",
+"region": [
+549,
+580,
+25,
+25
+],
+"slot": 1,
+"read": "Deathblade"
+},
+"y9MEXIgsZhw__game_00__f002056_5__h30__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_00\\frame_002056_5.jpg",
+"region": [
+575,
+580,
+25,
+25
+],
+"slot": 2,
+"read": "_none"
+},
+"y9MEXIgsZhw__game_00__f004935__h31__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_00\\frame_004935.jpg",
+"region": [
+652,
+553,
+25,
+25
+],
+"slot": 0,
+"read": "Heartsteel Emblem"
+},
+"y9MEXIgsZhw__game_00__f004935__h31__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_00\\frame_004935.jpg",
+"region": [
+704,
+553,
+25,
+25
+],
+"slot": 2,
+"read": "Scroll of The Beast"
+},
+"y9MEXIgsZhw__game_00__f004929_5__h23__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_00\\frame_004929_5.jpg",
+"region": [
+860,
+491,
+25,
+25
+],
+"slot": 0,
+"read": "Bramble Vest"
+},
+"y9MEXIgsZhw__game_00__f004929_5__h23__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_00\\frame_004929_5.jpg",
+"region": [
+886,
+491,
+25,
+25
+],
+"slot": 1,
+"read": "Nashor's Tooth"
+},
+"y9MEXIgsZhw__game_00__f004929_5__h23__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_00\\frame_004929_5.jpg",
+"region": [
+912,
+491,
+25,
+25
+],
+"slot": 2,
+"read": "Thief's Gloves"
+},
+"y9MEXIgsZhw__game_01__f007763__h26__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_01\\frame_007763.jpg",
+"region": [
+1247,
+494,
+25,
+25
+],
+"slot": 0,
+"read": "True Damage Emblem"
+},
+"y9MEXIgsZhw__game_01__f007763__h26__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_01\\frame_007763.jpg",
+"region": [
+1273,
+494,
+25,
+25
+],
+"slot": 1,
+"read": "Jazz Emblem"
+},
+"y9MEXIgsZhw__game_01__f007763__h26__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_01\\frame_007763.jpg",
+"region": [
+1299,
+494,
+25,
+25
+],
+"slot": 2,
+"read": "Red Buff"
+},
+"y9MEXIgsZhw__game_01__f007687__h35__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_01\\frame_007687.jpg",
+"region": [
+1196,
+604,
+25,
+25
+],
+"slot": 0,
+"read": "_none"
+},
+"y9MEXIgsZhw__game_01__f008544_5__h02__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_01\\frame_008544_5.jpg",
+"region": [
+742,
+331,
+25,
+25
+],
+"slot": 0,
+"read": "Gargoyle Stoneplate"
+},
+"y9MEXIgsZhw__game_01__f008564_5__h12__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_01\\frame_008564_5.jpg",
+"region": [
+797,
+397,
+25,
+25
+],
+"slot": 0,
+"read": "IllBeats Emblem"
+},
+"y9MEXIgsZhw__game_01__f008096__h26__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_01\\frame_008096.jpg",
+"region": [
+1247,
+494,
+25,
+25
+],
+"slot": 0,
+"read": "Striker's Flail"
+},
+"y9MEXIgsZhw__game_01__f008096__h26__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_01\\frame_008096.jpg",
+"region": [
+1299,
+494,
+25,
+25
+],
+"slot": 2,
+"read": "Frontman Emblem"
+},
+"y9MEXIgsZhw__game_02__f010627__h36__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_02\\frame_010627.jpg",
+"region": [
+1326,
+563,
+25,
+25
+],
+"slot": 0,
+"read": "Recurve Bow"
+},
+"y9MEXIgsZhw__game_02__f010627__h36__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_02\\frame_010627.jpg",
+"region": [
+1352,
+563,
+25,
+25
+],
+"slot": 1,
+"read": "Radiant Spear of Shojin"
+},
+"y9MEXIgsZhw__game_02__f010627__h36__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_02\\frame_010627.jpg",
+"region": [
+1378,
+563,
+25,
+25
+],
+"slot": 2,
+"read": "_none"
+},
+"y9MEXIgsZhw__game_02__f012937__h02__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_02\\frame_012937.jpg",
+"region": [
+747,
+322,
+25,
+25
+],
+"slot": 0,
+"read": "Gargoyle Stoneplate"
+},
+"y9MEXIgsZhw__game_02__f012937__h02__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_02\\frame_012937.jpg",
+"region": [
+773,
+322,
+25,
+25
+],
+"slot": 1,
+"read": "Warmog's Armor"
+},
+"y9MEXIgsZhw__game_02__f012937__h02__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_02\\frame_012937.jpg",
+"region": [
+799,
+322,
+25,
+25
+],
+"slot": 2,
+"read": "Heartsteel Emblem"
+},
+"y9MEXIgsZhw__game_02__f011193__h36__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_02\\frame_011193.jpg",
+"region": [
+1323,
+580,
+25,
+25
+],
+"slot": 0,
+"read": "Jeweled Gauntlet"
+},
+"y9MEXIgsZhw__game_02__f011193__h36__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_02\\frame_011193.jpg",
+"region": [
+1375,
+580,
+25,
+25
+],
+"slot": 2,
+"read": "Red Buff"
+},
+"y9MEXIgsZhw__game_03__f016269__h30__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_03\\frame_016269.jpg",
+"region": [
+523,
+573,
+25,
+25
+],
+"slot": 0,
+"read": "Kraken's Fury"
+},
+"y9MEXIgsZhw__game_03__f016269__h30__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_03\\frame_016269.jpg",
+"region": [
+549,
+573,
+25,
+25
+],
+"slot": 1,
+"read": "Infinity Edge"
+},
+"y9MEXIgsZhw__game_03__f016269__h30__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_03\\frame_016269.jpg",
+"region": [
+575,
+573,
+25,
+25
+],
+"slot": 2,
+"read": "Guinsoo's Rageblade"
+},
+"y9MEXIgsZhw__game_03__f014488__h03__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_03\\frame_014488.jpg",
+"region": [
+867,
+385,
+25,
+25
+],
+"slot": 0,
+"read": "_none"
+},
+"y9MEXIgsZhw__game_03__f015318_5__h31__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_03\\frame_015318_5.jpg",
+"region": [
+659,
+575,
+25,
+25
+],
+"slot": 0,
+"read": "Bard's Horn of the Traveler"
+},
+"y9MEXIgsZhw__game_03__f017705_5__h14__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_03\\frame_017705_5.jpg",
+"region": [
+1047,
+421,
+25,
+25
+],
+"slot": 0,
+"read": "Adaptive Helm"
+},
+"y9MEXIgsZhw__game_03__f017705_5__h14__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_03\\frame_017705_5.jpg",
+"region": [
+1073,
+421,
+25,
+25
+],
+"slot": 1,
+"read": "Edge of Night"
+},
+"y9MEXIgsZhw__game_03__f017705_5__h14__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_03\\frame_017705_5.jpg",
+"region": [
+1099,
+421,
+25,
+25
+],
+"slot": 2,
+"read": "Ionic Spark Emblem"
+},
+"y9MEXIgsZhw__game_04__f021306__h03__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_04\\frame_021306.jpg",
+"region": [
+863,
+345,
+25,
+25
+],
+"slot": 0,
+"read": "Gargoyle Stoneplate"
+},
+"y9MEXIgsZhw__game_04__f021306__h03__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_04\\frame_021306.jpg",
+"region": [
+889,
+345,
+25,
+25
+],
+"slot": 1,
+"read": "Protector's Vow"
+},
+"y9MEXIgsZhw__game_04__f019916__h22__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_04\\frame_019916.jpg",
+"region": [
+734,
+527,
+25,
+25
+],
+"slot": 0,
+"read": "_none"
+},
+"y9MEXIgsZhw__game_04__f018909_5__h36__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_04\\frame_018909_5.jpg",
+"region": [
+1324,
+581,
+25,
+25
+],
+"slot": 0,
+"read": "Void Staff"
+},
+"y9MEXIgsZhw__game_04__f018909_5__h36__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_04\\frame_018909_5.jpg",
+"region": [
+1350,
+581,
+25,
+25
+],
+"slot": 1,
+"read": "Jeweled Gauntlet"
+},
+"y9MEXIgsZhw__game_04__f018909_5__h36__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_04\\frame_018909_5.jpg",
+"region": [
+1376,
+581,
+25,
+25
+],
+"slot": 2,
+"read": "Frontman Emblem"
+},
+"y9MEXIgsZhw__game_04__f021558__h35__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_04\\frame_021558.jpg",
+"region": [
+1191,
+578,
+25,
+25
+],
+"slot": 0,
+"read": "Red Buff"
+},
+"y9MEXIgsZhw__game_05__f025389_5__h04__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_05\\frame_025389_5.jpg",
+"region": [
+979,
+343,
+25,
+25
+],
+"slot": 0,
+"read": "Giant's Belt"
+},
+"y9MEXIgsZhw__game_05__f025389_5__h04__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_05\\frame_025389_5.jpg",
+"region": [
+1005,
+343,
+25,
+25
+],
+"slot": 1,
+"read": "Steadfast Heart"
+},
+"y9MEXIgsZhw__game_05__f025389_5__h04__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_05\\frame_025389_5.jpg",
+"region": [
+1031,
+343,
+25,
+25
+],
+"slot": 2,
+"read": "Sunfire Cape"
+},
+"y9MEXIgsZhw__game_05__f023983__h26__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_05\\frame_023983.jpg",
+"region": [
+1243,
+505,
+25,
+25
+],
+"slot": 0,
+"read": "_none"
+},
+"y9MEXIgsZhw__game_05__f026185__h02__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_05\\frame_026185.jpg",
+"region": [
+750,
+325,
+25,
+25
+],
+"slot": 0,
+"read": "Jeweled Gauntlet"
+},
+"y9MEXIgsZhw__game_05__f024111_5__h20__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_05\\frame_024111_5.jpg",
+"region": [
+477,
+501,
+25,
+25
+],
+"slot": 0,
+"read": "Recurve Bow"
+},
+"y9MEXIgsZhw__game_05__f024111_5__h20__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_05\\frame_024111_5.jpg",
+"region": [
+503,
+501,
+25,
+25
+],
+"slot": 1,
+"read": "Bloodthirster"
+},
+"y9MEXIgsZhw__game_06__f027137__h03__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_06\\frame_027137.jpg",
+"region": [
+869,
+379,
+25,
+25
+],
+"slot": 0,
+"read": "_none"
+},
+"y9MEXIgsZhw__game_06__f029342__h00__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_06\\frame_029342.jpg",
+"region": [
+506,
+346,
+25,
+25
+],
+"slot": 0,
+"read": "Spear of Shojin"
+},
+"y9MEXIgsZhw__game_06__f029342__h00__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_06\\frame_029342.jpg",
+"region": [
+532,
+346,
+25,
+25
+],
+"slot": 1,
+"read": "Bloodthirster"
+},
+"y9MEXIgsZhw__game_06__f029342__h00__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_06\\frame_029342.jpg",
+"region": [
+558,
+346,
+25,
+25
+],
+"slot": 2,
+"read": "Titan's Resolve"
+},
+"y9MEXIgsZhw__game_06__f029857__h04__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_06\\frame_029857.jpg",
+"region": [
+980,
+325,
+25,
+25
+],
+"slot": 0,
+"read": "Ionic Spark"
+},
+"y9MEXIgsZhw__game_06__f029530_5__h36__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_06\\frame_029530_5.jpg",
+"region": [
+1326,
+548,
+25,
+25
+],
+"slot": 0,
+"read": "Recurve Bow"
+},
+"y9MEXIgsZhw__game_06__f029530_5__h36__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_06\\frame_029530_5.jpg",
+"region": [
+1352,
+548,
+25,
+25
+],
+"slot": 1,
+"read": "Adaptive Helm"
+},
+"y9MEXIgsZhw__game_06__f029530_5__h36__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_06\\frame_029530_5.jpg",
+"region": [
+1378,
+548,
+25,
+25
+],
+"slot": 2,
+"read": "Jeweled Gauntlet"
+},
+"y9MEXIgsZhw__game_07__f033176_5__h36__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_07\\frame_033176_5.jpg",
+"region": [
+1312,
+604,
+25,
+25
+],
+"slot": 0,
+"read": "Guinsoo's Rageblade"
+},
+"y9MEXIgsZhw__game_07__f033176_5__h36__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_07\\frame_033176_5.jpg",
+"region": [
+1338,
+604,
+25,
+25
+],
+"slot": 1,
+"read": "_none"
+},
+"y9MEXIgsZhw__game_07__f033579__h02__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_07\\frame_033579.jpg",
+"region": [
+745,
+371,
+25,
+25
+],
+"slot": 0,
+"read": "Ionic Spark Emblem"
+},
+"y9MEXIgsZhw__game_07__f033579__h02__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_07\\frame_033579.jpg",
+"region": [
+771,
+371,
+25,
+25
+],
+"slot": 1,
+"read": "Spirit Visage"
+},
+"y9MEXIgsZhw__game_07__f033579__h02__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_07\\frame_033579.jpg",
+"region": [
+797,
+371,
+25,
+25
+],
+"slot": 2,
+"read": "Gargoyle Stoneplate"
+},
+"y9MEXIgsZhw__game_07__f033968_5__h21__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_07\\frame_033968_5.jpg",
+"region": [
+605,
+499,
+25,
+25
+],
+"slot": 0,
+"read": "Needlessly Large Rod"
+},
+"y9MEXIgsZhw__game_07__f034133_5__h36__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_07\\frame_034133_5.jpg",
+"region": [
+1326,
+587,
+25,
+25
+],
+"slot": 0,
+"read": "Infinity Edge"
+},
+"y9MEXIgsZhw__game_08__f036602__h14__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_08\\frame_036602.jpg",
+"region": [
+1051,
+446,
+25,
+25
+],
+"slot": 0,
+"read": "_none"
+},
+"y9MEXIgsZhw__game_08__f038456__h32__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_08\\frame_038456.jpg",
+"region": [
+806,
+565,
+25,
+25
+],
+"slot": 0,
+"read": "Blue Buff"
+},
+"y9MEXIgsZhw__game_08__f038456__h32__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_08\\frame_038456.jpg",
+"region": [
+832,
+565,
+25,
+25
+],
+"slot": 1,
+"read": "Archangel's Staff"
+},
+"y9MEXIgsZhw__game_08__f038456__h32__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_08\\frame_038456.jpg",
+"region": [
+858,
+565,
+25,
+25
+],
+"slot": 2,
+"read": "Thief's Gloves"
+},
+"y9MEXIgsZhw__game_08__f037908__h23__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_08\\frame_037908.jpg",
+"region": [
+859,
+481,
+25,
+25
+],
+"slot": 0,
+"read": "Morellonomicon"
+},
+"y9MEXIgsZhw__game_08__f036813__h36__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_08\\frame_036813.jpg",
+"region": [
+1321,
+597,
+25,
+25
+],
+"slot": 0,
+"read": "Red Buff"
+},
+"y9MEXIgsZhw__game_08__f036813__h36__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\y9MEXIgsZhw\\game_08\\frame_036813.jpg",
+"region": [
+1347,
+597,
+25,
+25
+],
+"slot": 1,
+"read": "Infinity Edge"
+},
+"K9afoFFDdHk__game_00__f002697_5__h04__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_00\\frame_002697_5.jpg",
+"region": [
+988,
+357,
+25,
+25
+],
+"slot": 0,
+"read": "Steadfast Heart"
+},
+"K9afoFFDdHk__game_00__f002697_5__h04__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_00\\frame_002697_5.jpg",
+"region": [
+1040,
+357,
+25,
+25
+],
+"slot": 2,
+"read": "_none"
+},
+"K9afoFFDdHk__game_00__f006419_5__h35__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_00\\frame_006419_5.jpg",
+"region": [
+1193,
+565,
+25,
+25
+],
+"slot": 0,
+"read": "Rabadon's Deathcap"
+},
+"K9afoFFDdHk__game_00__f006419_5__h35__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_00\\frame_006419_5.jpg",
+"region": [
+1219,
+565,
+25,
+25
+],
+"slot": 1,
+"read": "Morellonomicon"
+},
+"K9afoFFDdHk__game_00__f006419_5__h35__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_00\\frame_006419_5.jpg",
+"region": [
+1245,
+565,
+25,
+25
+],
+"slot": 2,
+"read": "Void Staff"
+},
+"K9afoFFDdHk__game_00__f005913__h36__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_00\\frame_005913.jpg",
+"region": [
+1331,
+570,
+25,
+25
+],
+"slot": 0,
+"read": "Last Whisper"
+},
+"K9afoFFDdHk__game_00__f005913__h36__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_00\\frame_005913.jpg",
+"region": [
+1383,
+570,
+25,
+25
+],
+"slot": 2,
+"read": "Gold Collector"
+},
+"K9afoFFDdHk__game_01__f009872_5__h02__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_01\\frame_009872_5.jpg",
+"region": [
+739,
+325,
+25,
+25
+],
+"slot": 0,
+"read": "Crownguard"
+},
+"K9afoFFDdHk__game_01__f009872_5__h02__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_01\\frame_009872_5.jpg",
+"region": [
+765,
+325,
+25,
+25
+],
+"slot": 1,
+"read": "Sunfire Cape"
+},
+"K9afoFFDdHk__game_01__f009872_5__h02__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_01\\frame_009872_5.jpg",
+"region": [
+791,
+325,
+25,
+25
+],
+"slot": 2,
+"read": "Steadfast Heart"
+},
+"K9afoFFDdHk__game_01__f007217__h00__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_01\\frame_007217.jpg",
+"region": [
+509,
+382,
+25,
+25
+],
+"slot": 0,
+"read": "_none"
+},
+"K9afoFFDdHk__game_01__f008543_5__h26__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_01\\frame_008543_5.jpg",
+"region": [
+1242,
+501,
+25,
+25
+],
+"slot": 0,
+"read": "Void Staff"
+},
+"K9afoFFDdHk__game_01__f008543_5__h26__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_01\\frame_008543_5.jpg",
+"region": [
+1268,
+501,
+25,
+25
+],
+"slot": 1,
+"read": "Spear of Shojin"
+},
+"K9afoFFDdHk__game_01__f010013__h06__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_01\\frame_010013.jpg",
+"region": [
+1226,
+357,
+25,
+25
+],
+"slot": 0,
+"read": "Recurve Bow"
+},
+"K9afoFFDdHk__game_02__f014396__h00__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_02\\frame_014396.jpg",
+"region": [
+502,
+342,
+25,
+25
+],
+"slot": 0,
+"read": "Giant's Belt"
+},
+"K9afoFFDdHk__game_02__f014396__h00__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_02\\frame_014396.jpg",
+"region": [
+528,
+342,
+25,
+25
+],
+"slot": 1,
+"read": "_none"
+},
+"K9afoFFDdHk__game_02__f013693__h04__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_02\\frame_013693.jpg",
+"region": [
+980,
+339,
+25,
+25
+],
+"slot": 0,
+"read": "Gargoyle Stoneplate"
+},
+"K9afoFFDdHk__game_02__f013693__h04__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_02\\frame_013693.jpg",
+"region": [
+1006,
+339,
+25,
+25
+],
+"slot": 1,
+"read": "Sterak's Gage"
+},
+"K9afoFFDdHk__game_02__f013168_5__h02__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_02\\frame_013168_5.jpg",
+"region": [
+742,
+351,
+25,
+25
+],
+"slot": 0,
+"read": "Spirit Visage"
+},
+"K9afoFFDdHk__game_02__f014032__h36__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_02\\frame_014032.jpg",
+"region": [
+1325,
+578,
+25,
+25
+],
+"slot": 0,
+"read": "Rabadon's Deathcap"
+},
+"K9afoFFDdHk__game_02__f014032__h36__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_02\\frame_014032.jpg",
+"region": [
+1351,
+578,
+25,
+25
+],
+"slot": 1,
+"read": "Spear of Shojin"
+},
+"K9afoFFDdHk__game_02__f014032__h36__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_02\\frame_014032.jpg",
+"region": [
+1377,
+578,
+25,
+25
+],
+"slot": 2,
+"read": "Jeweled Gauntlet"
+},
+"K9afoFFDdHk__game_03__f015770__h03__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_03\\frame_015770.jpg",
+"region": [
+860,
+366,
+25,
+25
+],
+"slot": 0,
+"read": "_none"
+},
+"K9afoFFDdHk__game_03__f017478__h30__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_03\\frame_017478.jpg",
+"region": [
+521,
+548,
+25,
+25
+],
+"slot": 0,
+"read": "Morellonomicon"
+},
+"K9afoFFDdHk__game_03__f017478__h30__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_03\\frame_017478.jpg",
+"region": [
+547,
+548,
+25,
+25
+],
+"slot": 1,
+"read": "Void Staff"
+},
+"K9afoFFDdHk__game_03__f017478__h30__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_03\\frame_017478.jpg",
+"region": [
+573,
+548,
+25,
+25
+],
+"slot": 2,
+"read": "Bodyguard Emblem"
+},
+"K9afoFFDdHk__game_03__f018308__h34__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_03\\frame_018308.jpg",
+"region": [
+1068,
+568,
+25,
+25
+],
+"slot": 0,
+"read": "Swiftstriker Emblem"
+},
+"K9afoFFDdHk__game_03__f019105_5__h36__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_03\\frame_019105_5.jpg",
+"region": [
+1321,
+576,
+25,
+25
+],
+"slot": 0,
+"read": "Titan's Resolve"
+},
+"K9afoFFDdHk__game_03__f019105_5__h36__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_03\\frame_019105_5.jpg",
+"region": [
+1347,
+576,
+25,
+25
+],
+"slot": 1,
+"read": "Bloodthirster"
+},
+"K9afoFFDdHk__game_03__f019105_5__h36__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_03\\frame_019105_5.jpg",
+"region": [
+1373,
+576,
+25,
+25
+],
+"slot": 2,
+"read": "Spear of Shojin"
+},
+"K9afoFFDdHk__game_04__f020199_5__h11__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_04\\frame_020199_5.jpg",
+"region": [
+678,
+454,
+25,
+25
+],
+"slot": 0,
+"read": "_none"
+},
+"K9afoFFDdHk__game_04__f022156__h30__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_04\\frame_022156.jpg",
+"region": [
+522,
+576,
+25,
+25
+],
+"slot": 0,
+"read": "Last Whisper"
+},
+"K9afoFFDdHk__game_04__f021269_5__h31__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_04\\frame_021269_5.jpg",
+"region": [
+663,
+587,
+25,
+25
+],
+"slot": 0,
+"read": "Tear Of The Goddess"
+},
+"K9afoFFDdHk__game_04__f021269_5__h31__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_04\\frame_021269_5.jpg",
+"region": [
+689,
+587,
+25,
+25
+],
+"slot": 1,
+"read": "Blue Buff"
+},
+"K9afoFFDdHk__game_04__f021728_5__h03__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_04\\frame_021728_5.jpg",
+"region": [
+864,
+352,
+25,
+25
+],
+"slot": 0,
+"read": "Crownguard"
+},
+"K9afoFFDdHk__game_04__f021728_5__h03__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_04\\frame_021728_5.jpg",
+"region": [
+890,
+352,
+25,
+25
+],
+"slot": 1,
+"read": "Spirit Visage"
+},
+"K9afoFFDdHk__game_04__f020201_5__h30__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_04\\frame_020201_5.jpg",
+"region": [
+535,
+604,
+25,
+25
+],
+"slot": 0,
+"read": "Recurve Bow"
+},
+"K9afoFFDdHk__game_05__f025115_5__h35__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_05\\frame_025115_5.jpg",
+"region": [
+1190,
+600,
+25,
+25
+],
+"slot": 0,
+"read": "_none"
+},
+"K9afoFFDdHk__game_05__f025176__h06__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_05\\frame_025176.jpg",
+"region": [
+1222,
+355,
+25,
+25
+],
+"slot": 0,
+"read": "Archangel's Staff"
+},
+"K9afoFFDdHk__game_05__f025813__h04__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_05\\frame_025813.jpg",
+"region": [
+986,
+340,
+25,
+25
+],
+"slot": 0,
+"read": "Giant's Belt"
+},
+"K9afoFFDdHk__game_05__f025813__h04__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_05\\frame_025813.jpg",
+"region": [
+1012,
+340,
+25,
+25
+],
+"slot": 1,
+"read": "Sunfire Cape"
+},
+"K9afoFFDdHk__game_05__f025813__h04__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_05\\frame_025813.jpg",
+"region": [
+1038,
+340,
+25,
+25
+],
+"slot": 2,
+"read": "Ionic Spark"
+},
+"K9afoFFDdHk__game_05__f026197__h04__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_05\\frame_026197.jpg",
+"region": [
+986,
+340,
+25,
+25
+],
+"slot": 0,
+"read": "Spirit Visage"
+},
+"K9afoFFDdHk__game_05__f027271__h35__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_05\\frame_027271.jpg",
+"region": [
+1209,
+556,
+25,
+25
+],
+"slot": 0,
+"read": "Warmog's Armor"
+},
+"K9afoFFDdHk__game_06__f031597__h36__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_06\\frame_031597.jpg",
+"region": [
+1327,
+577,
+25,
+25
+],
+"slot": 0,
+"read": "Kraken's Fury"
+},
+"K9afoFFDdHk__game_06__f031597__h36__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_06\\frame_031597.jpg",
+"region": [
+1353,
+577,
+25,
+25
+],
+"slot": 1,
+"read": "Guinsoo's Rageblade"
+},
+"K9afoFFDdHk__game_06__f031597__h36__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_06\\frame_031597.jpg",
+"region": [
+1379,
+577,
+25,
+25
+],
+"slot": 2,
+"read": "Last Whisper"
+},
+"K9afoFFDdHk__game_06__f028127__h04__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_06\\frame_028127.jpg",
+"region": [
+984,
+363,
+25,
+25
+],
+"slot": 0,
+"read": "_none"
+},
+"K9afoFFDdHk__game_06__f029865_5__h04__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_06\\frame_029865_5.jpg",
+"region": [
+982,
+352,
+25,
+25
+],
+"slot": 0,
+"read": "Warmog's Armor"
+},
+"K9afoFFDdHk__game_06__f029865_5__h04__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_06\\frame_029865_5.jpg",
+"region": [
+1008,
+352,
+25,
+25
+],
+"slot": 1,
+"read": "Spirit Visage"
+},
+"K9afoFFDdHk__game_06__f029865_5__h04__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\K9afoFFDdHk\\game_06\\frame_029865_5.jpg",
+"region": [
+1034,
+352,
+25,
+25
+],
+"slot": 2,
+"read": "Bramble Vest"
+},
+"LTMieHzCBSw__game_00__f003586_5__h36__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_00\\frame_003586_5.jpg",
+"region": [
+1322,
+567,
+25,
+25
+],
+"slot": 0,
+"read": "Void Staff"
+},
+"LTMieHzCBSw__game_00__f003586_5__h36__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_00\\frame_003586_5.jpg",
+"region": [
+1348,
+567,
+25,
+25
+],
+"slot": 1,
+"read": "Guinsoo's Rageblade"
+},
+"LTMieHzCBSw__game_00__f003586_5__h36__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_00\\frame_003586_5.jpg",
+"region": [
+1374,
+567,
+25,
+25
+],
+"slot": 2,
+"read": "_none"
+},
+"LTMieHzCBSw__game_00__f004101__h03__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_00\\frame_004101.jpg",
+"region": [
+864,
+341,
+25,
+25
+],
+"slot": 0,
+"read": "Protector's Vow"
+},
+"LTMieHzCBSw__game_00__f004101__h03__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_00\\frame_004101.jpg",
+"region": [
+890,
+341,
+25,
+25
+],
+"slot": 1,
+"read": "Spirit Visage"
+},
+"LTMieHzCBSw__game_00__f004101__h03__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_00\\frame_004101.jpg",
+"region": [
+916,
+341,
+25,
+25
+],
+"slot": 2,
+"read": "Crownguard"
+},
+"LTMieHzCBSw__game_00__f004804__h14__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_00\\frame_004804.jpg",
+"region": [
+1048,
+414,
+25,
+25
+],
+"slot": 0,
+"read": "Gargoyle Stoneplate"
+},
+"LTMieHzCBSw__game_00__f004804__h14__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_00\\frame_004804.jpg",
+"region": [
+1074,
+414,
+25,
+25
+],
+"slot": 1,
+"read": "Rock Emblem"
+},
+"LTMieHzCBSw__game_01__f008595_5__h30__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_01\\frame_008595_5.jpg",
+"region": [
+523,
+559,
+25,
+25
+],
+"slot": 0,
+"read": "Void Staff"
+},
+"LTMieHzCBSw__game_01__f008595_5__h30__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_01\\frame_008595_5.jpg",
+"region": [
+549,
+559,
+25,
+25
+],
+"slot": 1,
+"read": "Guinsoo's Rageblade"
+},
+"LTMieHzCBSw__game_01__f008595_5__h30__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_01\\frame_008595_5.jpg",
+"region": [
+575,
+559,
+25,
+25
+],
+"slot": 2,
+"read": "Jeweled Gauntlet"
+},
+"LTMieHzCBSw__game_01__f008085_5__h21__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_01\\frame_008085_5.jpg",
+"region": [
+600,
+509,
+25,
+25
+],
+"slot": 0,
+"read": "_none"
+},
+"LTMieHzCBSw__game_01__f006438_5__h35__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_01\\frame_006438_5.jpg",
+"region": [
+1188,
+578,
+25,
+25
+],
+"slot": 0,
+"read": "Pentakill Emblem"
+},
+"LTMieHzCBSw__game_01__f007537_5__h04__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_01\\frame_007537_5.jpg",
+"region": [
+982,
+345,
+25,
+25
+],
+"slot": 0,
+"read": "Spirit Visage"
+},
+"LTMieHzCBSw__game_01__f007537_5__h04__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_01\\frame_007537_5.jpg",
+"region": [
+1008,
+345,
+25,
+25
+],
+"slot": 1,
+"read": "Heartsteel Emblem"
+},
+"LTMieHzCBSw__game_01__f007537_5__h04__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_01\\frame_007537_5.jpg",
+"region": [
+1034,
+345,
+25,
+25
+],
+"slot": 2,
+"read": "Bodyguard Emblem"
+},
+"LTMieHzCBSw__game_02__f015720__h04__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_02\\frame_015720.jpg",
+"region": [
+980,
+357,
+25,
+25
+],
+"slot": 0,
+"read": "_none"
+},
+"LTMieHzCBSw__game_02__f016703_5__h03__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_02\\frame_016703_5.jpg",
+"region": [
+862,
+338,
+25,
+25
+],
+"slot": 0,
+"read": "Sterak's Gage"
+},
+"LTMieHzCBSw__game_02__f016703_5__h03__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_02\\frame_016703_5.jpg",
+"region": [
+888,
+338,
+25,
+25
+],
+"slot": 1,
+"read": "Sunfire Cape"
+},
+"LTMieHzCBSw__game_02__f016798_5__h04__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_02\\frame_016798_5.jpg",
+"region": [
+980,
+325,
+25,
+25
+],
+"slot": 0,
+"read": "Crownguard"
+},
+"LTMieHzCBSw__game_02__f017172_5__h25__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_02\\frame_017172_5.jpg",
+"region": [
+1115,
+494,
+25,
+25
+],
+"slot": 0,
+"read": "Bloodthirster"
+},
+"LTMieHzCBSw__game_02__f017172_5__h25__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_02\\frame_017172_5.jpg",
+"region": [
+1141,
+494,
+25,
+25
+],
+"slot": 1,
+"read": "Titan's Resolve"
+},
+"LTMieHzCBSw__game_02__f017172_5__h25__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_02\\frame_017172_5.jpg",
+"region": [
+1167,
+494,
+25,
+25
+],
+"slot": 2,
+"read": "Dawncore"
+},
+"LTMieHzCBSw__game_03__f020817__h22__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_03\\frame_020817.jpg",
+"region": [
+731,
+494,
+25,
+25
+],
+"slot": 0,
+"read": "_unknown"
+},
+"LTMieHzCBSw__game_03__f020817__h22__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_03\\frame_020817.jpg",
+"region": [
+757,
+494,
+25,
+25
+],
+"slot": 1,
+"read": "Titan's Resolve"
+},
+"LTMieHzCBSw__game_03__f020817__h22__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_03\\frame_020817.jpg",
+"region": [
+783,
+494,
+25,
+25
+],
+"slot": 2,
+"read": "_none"
+},
+"LTMieHzCBSw__game_03__f020465__h04__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_03\\frame_020465.jpg",
+"region": [
+983,
+340,
+25,
+25
+],
+"slot": 0,
+"read": "Protector's Vow"
+},
+"LTMieHzCBSw__game_03__f020465__h04__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_03\\frame_020465.jpg",
+"region": [
+1009,
+340,
+25,
+25
+],
+"slot": 1,
+"read": "Warmog's Armor"
+},
+"LTMieHzCBSw__game_03__f020137__h36__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_03\\frame_020137.jpg",
+"region": [
+1324,
+556,
+25,
+25
+],
+"slot": 0,
+"read": "Void Staff"
+},
+"LTMieHzCBSw__game_03__f020137__h36__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_03\\frame_020137.jpg",
+"region": [
+1350,
+556,
+25,
+25
+],
+"slot": 1,
+"read": "Morellonomicon"
+},
+"LTMieHzCBSw__game_04__f024886__h13__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_04\\frame_024886.jpg",
+"region": [
+923,
+442,
+25,
+25
+],
+"slot": 0,
+"read": "_none"
+},
+"LTMieHzCBSw__game_04__f026189_5__h34__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_04\\frame_026189_5.jpg",
+"region": [
+1058,
+545,
+25,
+25
+],
+"slot": 0,
+"read": "Morellonomicon"
+},
+"LTMieHzCBSw__game_04__f026189_5__h34__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_04\\frame_026189_5.jpg",
+"region": [
+1084,
+545,
+25,
+25
+],
+"slot": 1,
+"read": "Spear of Shojin"
+},
+"LTMieHzCBSw__game_04__f026189_5__h34__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_04\\frame_026189_5.jpg",
+"region": [
+1110,
+545,
+25,
+25
+],
+"slot": 2,
+"read": "Jeweled Gauntlet"
+},
+"LTMieHzCBSw__game_04__f023086__h36__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_04\\frame_023086.jpg",
+"region": [
+1324,
+574,
+25,
+25
+],
+"slot": 0,
+"read": "Nashor's Tooth"
+},
+"LTMieHzCBSw__game_04__f023086__h36__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_04\\frame_023086.jpg",
+"region": [
+1376,
+574,
+25,
+25
+],
+"slot": 2,
+"read": "Protector's Vow"
+},
+"LTMieHzCBSw__game_04__f025977_5__h03__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_04\\frame_025977_5.jpg",
+"region": [
+870,
+322,
+25,
+25
+],
+"slot": 0,
+"read": "Crownguard"
+},
+"LTMieHzCBSw__game_05__f028321__h32__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_05\\frame_028321.jpg",
+"region": [
+789,
+619,
+25,
+25
+],
+"slot": 0,
+"read": "_none"
+},
+"LTMieHzCBSw__game_05__f030309__h25__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_05\\frame_030309.jpg",
+"region": [
+1116,
+507,
+25,
+25
+],
+"slot": 0,
+"read": "Sterak's Gage"
+},
+"LTMieHzCBSw__game_05__f030309__h25__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_05\\frame_030309.jpg",
+"region": [
+1142,
+507,
+25,
+25
+],
+"slot": 1,
+"read": "Last Whisper"
+},
+"LTMieHzCBSw__game_05__f030309__h25__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_05\\frame_030309.jpg",
+"region": [
+1168,
+507,
+25,
+25
+],
+"slot": 2,
+"read": "Red Buff"
+},
+"LTMieHzCBSw__game_05__f029502__h03__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_05\\frame_029502.jpg",
+"region": [
+864,
+358,
+25,
+25
+],
+"slot": 0,
+"read": "Gargoyle Stoneplate"
+},
+"LTMieHzCBSw__game_05__f029502__h03__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_05\\frame_029502.jpg",
+"region": [
+890,
+358,
+25,
+25
+],
+"slot": 1,
+"read": "Crownguard"
+},
+"LTMieHzCBSw__game_05__f028492_5__h20__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_05\\frame_028492_5.jpg",
+"region": [
+478,
+498,
+25,
+25
+],
+"slot": 0,
+"read": "B.F. Sword"
+},
+"LTMieHzCBSw__game_05__f028492_5__h20__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_05\\frame_028492_5.jpg",
+"region": [
+530,
+498,
+25,
+25
+],
+"slot": 2,
+"read": "Edge of Night"
+},
+"LTMieHzCBSw__game_06__f034817__h20__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_06\\frame_034817.jpg",
+"region": [
+485,
+534,
+25,
+25
+],
+"slot": 0,
+"read": "_none"
+},
+"LTMieHzCBSw__game_06__f034243__h03__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_06\\frame_034243.jpg",
+"region": [
+859,
+325,
+25,
+25
+],
+"slot": 0,
+"read": "Warmog's Armor"
+},
+"LTMieHzCBSw__game_06__f034243__h03__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_06\\frame_034243.jpg",
+"region": [
+885,
+325,
+25,
+25
+],
+"slot": 1,
+"read": "Gargoyle Stoneplate"
+},
+"LTMieHzCBSw__game_06__f034243__h03__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_06\\frame_034243.jpg",
+"region": [
+911,
+325,
+25,
+25
+],
+"slot": 2,
+"read": "Spirit Visage"
+},
+"LTMieHzCBSw__game_06__f032995__h06__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_06\\frame_032995.jpg",
+"region": [
+1219,
+353,
+25,
+25
+],
+"slot": 0,
+"read": "Dawncore"
+},
+"LTMieHzCBSw__game_06__f032995__h06__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_06\\frame_032995.jpg",
+"region": [
+1245,
+353,
+25,
+25
+],
+"slot": 1,
+"read": "Red Buff"
+},
+"LTMieHzCBSw__game_06__f032995__h06__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_06\\frame_032995.jpg",
+"region": [
+1271,
+353,
+25,
+25
+],
+"slot": 2,
+"read": "Bloodthirster"
+},
+"LTMieHzCBSw__game_07__f039026__h32__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_07\\frame_039026.jpg",
+"region": [
+790,
+604,
+25,
+25
+],
+"slot": 0,
+"read": "_none"
+},
+"LTMieHzCBSw__game_07__f040584__h02__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_07\\frame_040584.jpg",
+"region": [
+747,
+322,
+25,
+25
+],
+"slot": 0,
+"read": "Chain Vest"
+},
+"LTMieHzCBSw__game_07__f041340__h04__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_07\\frame_041340.jpg",
+"region": [
+983,
+315,
+25,
+25
+],
+"slot": 0,
+"read": "Titan's Resolve"
+},
+"LTMieHzCBSw__game_07__f041340__h04__i1.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_07\\frame_041340.jpg",
+"region": [
+1009,
+315,
+25,
+25
+],
+"slot": 1,
+"read": "Bloodthirster"
+},
+"LTMieHzCBSw__game_07__f041340__h04__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_07\\frame_041340.jpg",
+"region": [
+1035,
+315,
+25,
+25
+],
+"slot": 2,
+"read": "Juggernaut Emblem"
+},
+"LTMieHzCBSw__game_07__f039180_5__h02__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_07\\frame_039180_5.jpg",
+"region": [
+744,
+357,
+25,
+25
+],
+"slot": 0,
+"read": "Steadfast Heart"
+},
+"LTMieHzCBSw__game_07__f040224_5__h04__i0.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_07\\frame_040224_5.jpg",
+"region": [
+993,
+322,
+25,
+25
+],
+"slot": 0,
+"read": "Spirit Visage"
+},
+"LTMieHzCBSw__game_07__f040224_5__h04__i2.png": {
+"frame_path": "C:\\Users\\hamza\\tft_frames_temp\\LTMieHzCBSw\\game_07\\frame_040224_5.jpg",
+"region": [
+1045,
+322,
+25,
+25
+],
+"slot": 2,
+"read": "Gargoyle Stoneplate"
 }
 }

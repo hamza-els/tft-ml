@@ -302,6 +302,9 @@ unit_bar:
   item_min_outline: 0.5
   item_sure_score: 0.80                # a match this strong is an item even without a visible outline (shape x colour score)
   item_min_score: 0.60                 # match needed to name an outlined item (outlined items: median 0.92, 95% above 0.68)
+  emblem_min_score: 0.82               # shape match with an emblem's official art (real ones 0.86+, other icons up to 0.75)
+  gold_frame_min: 0.30                 # a normal item with this much gold frame is its Radiant version...
+  gold_frame_over: 0.20                # ...and this much more than its normal picture has (Sunfire Cape is golden)
   item_maybe_outline: 0.30             # some sign of an icon: counts only right before a clear item (items fill from the left)
   item_maybe_score: 0.40
   # Item classifier (src/vision/item_classifier.py): its answer is taken when this sure, else the

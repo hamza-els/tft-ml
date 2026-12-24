@@ -101,6 +101,7 @@ class ItemColumnReader:
         from src.state.game_data import load_game_data
         game = load_game_data()                       # templates of other sets' items are not used
         self.aliases = game.item_aliases
+        self.icon_name = game.icon_name
         self.seen = _TemplateSet(self.icon_size, int(cfg["match_margin"]))
         self.seen.load(self.seen_dir, keep=game.has_icon)
         self.official = _TemplateSet(self.icon_size, int(cfg["match_margin"]))
@@ -236,6 +237,7 @@ class ItemColumnReader:
             if score < self.official_threshold:
                 return None
         base, tag = (name.split("~", 1) + [""])[:2]
+        base = self.icon_name(base)                    # "K-DA Emblem", a file name, is K/DA Emblem
         if base in self.aliases:                       # a template still named after a bundle
             base = self.aliases[base]
             if base is None:

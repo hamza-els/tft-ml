@@ -66,6 +66,7 @@ class GameData:
         self.set_name: str = raw["set"]
         # Bundles ("2 Reforgers") fold into their item; loot rewards ("10 gold") are no items.
         self.items, self.item_aliases = fold_item_bundles(items or {})
+        self._unslashed = {n.replace("/", "-"): n for n in self.items if "/" in n}
         self.augments: dict = augments or {}         # name -> {api_names, tiers} (fetch_augment_icons.py)
 
         # Form variants ("Lux (Coven)") share one shop card and one unit slot;
@@ -177,10 +178,16 @@ class GameData:
             return self.item_aliases[name]
         return name
 
+    def icon_name(self, stem: str) -> str:
+        """The item an icon file shows: "Bloodthirster__2" -> "Bloodthirster", "K-DA Emblem" -> "K/DA Emblem"
+        (file names can't hold a slash)."""
+        name = re.split(r"__|~", stem)[0]
+        return name if name in self.items else self._unslashed.get(name, name)
+
     def has_icon(self, stem: str) -> bool:
         """Whether an icon template ("Bloodthirster__2") can appear in this set: one of its items, or an
         icon still without a name ("item_031"). Templates of all sets share their folders."""
-        name = re.split(r"__|~", stem)[0]
+        name = self.icon_name(stem)
         return name in self.items or re.fullmatch(r"u?item_\d+", name) is not None
 
     def item_base(self, name: str | None) -> tuple[str | None, bool]:

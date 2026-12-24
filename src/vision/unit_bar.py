@@ -287,6 +287,32 @@ def item_similarity(a: np.ndarray, b: np.ndarray) -> float:
     return float(item_vec(a) @ item_vec(b)) * float(item_hue(a) @ item_hue(b))
 
 
+def emblem_icon(art: np.ndarray) -> np.ndarray:
+    """An emblem's official art at the size and sharpness the game draws it under a health bar."""
+    size = _CFG["item_size"]
+    return cv2.GaussianBlur(cv2.resize(art, (size, size), interpolation=cv2.INTER_AREA), (0, 0), 0.5)
+
+
+def gold_frame(patch: np.ndarray, pad: int, size: int) -> float:
+    """
+    How much an icon has a Radiant item's gold frame, 0-1: the least gold of its four sides, a
+    pixel or three in from the edge, best over small shifts. patch: the icon with pad px around it.
+    Below the icon only the ends count (stack counters cover the middle).
+    """
+    hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
+    gold = (hsv[..., 0] >= 14) & (hsv[..., 0] <= 34) & (hsv[..., 1] >= 70) & (hsv[..., 2] >= 110)
+    best = 0.0
+    for dx in range(-_CFG["item_slack_x"], _CFG["item_slack_x"] + 1):
+        for dy in (-1, 0, 1):
+            for m in (1, 2, 3):
+                x0, x1 = pad + dx + m, pad + dx + size - 1 - m
+                y0, y1 = pad + dy + m, pad + dy + size - 1 - m
+                below = np.r_[gold[y1, x0 + 1:x0 + 5], gold[y1, x1 - 4:x1]]
+                best = max(best, min(gold[y0, x0 + 1:x1].mean(), gold[y0 + 1:y1, x0].mean(),
+                                     gold[y0 + 1:y1, x1].mean(), below.mean()))
+    return float(best)
+
+
 class UnitItemReader:
     """
     Items held by a unit: the icons under its health bar, matched against the
@@ -297,25 +323,61 @@ class UnitItemReader:
 
     Radiant items share their art with the normal item (only the frame
     differs), so at this size the two can be confused.
+
+    Emblems (one tile design, a big plain symbol) are found by the shape of their
+    official art instead, so a new set's need no footage: on Set 19, 35 of 35 real
+    icons of 14 emblems right at 0.86+, the best of 445 other icons 0.75
+    (2026-12-23). Colour doesn't help there: the art's tints aren't the game's.
     """
 
-    def __init__(self, folder: Path | None = None, use_model: bool = True):
+    def __init__(self, folder: Path | None = None, use_model: bool = True, game=None):
         from src.vision.item_classifier import ItemClassifier
         from src.vision.items import _ROOT
         from src.state.game_data import load_game_data
-        self.game = load_game_data()                  # icons of other sets' items are not used
+        self.game = game or load_game_data()          # icons of other sets' items are not used
         self.model = ItemClassifier() if use_model and ItemClassifier.available() else None
-        folder = folder or _ROOT / _CFG["item_templates"]
+        base = _ROOT / _CFG["item_templates"]         # every set's, then this set's own (unit_items_set19)
+        folders = [Path(folder)] if folder else [base, base.with_name(
+            f"{base.name}_{self.game.set_name.removeprefix('TFT').lower()}")]
         self.names: list[str] = []
         shapes, hues = [], []
-        for path in sorted(p for p in Path(folder).glob("*.png") if self.game.has_icon(p.stem)):
+        for path in (p for f in folders for p in sorted(f.glob("*.png")) if self.game.has_icon(p.stem)):
             img = cv2.imread(str(path))
             if img is not None and img.shape[:2] == (_CFG["item_size"], _CFG["item_size"]):
-                self.names.append(path.stem.split("__")[0])   # Name__2.png = another picture of Name
+                self.names.append(self.game.icon_name(path.stem))   # Name__2.png = another picture of Name
                 shapes.append(item_vec(img))
                 hues.append(item_hue(img))
         self.matrix = np.stack(shapes) if shapes else None
         self.hue_matrix = np.stack(hues) if hues else None
+        self.gold: dict[str, float] = {}                # gold already in the normal item's picture (Sunfire Cape)
+        for f in folders:
+            for path in f.glob("*.png"):
+                name, img = self.game.icon_name(path.stem), cv2.imread(str(path))
+                if img is not None and f"Radiant {name}" in self.game.items:
+                    padded = cv2.copyMakeBorder(img, _MODEL_PAD, _MODEL_PAD, _MODEL_PAD, _MODEL_PAD, cv2.BORDER_CONSTANT)
+                    self.gold[name] = max(self.gold.get(name, 0.0), gold_frame(padded, _MODEL_PAD, _CFG["item_size"]))
+        self.emblems: list[str] = []
+        art = []
+        for name in sorted(self.game.emblems):
+            img = cv2.imread(str(_ROOT / vision_cfg["template_matching"]["item_dir"] / f"{name.replace('/', '-')}.png"))
+            if img is not None:
+                self.emblems.append(name)
+                art.append(item_vec(emblem_icon(img)))
+        self.emblem_matrix = np.stack(art) if art else None
+
+    def emblem(self, frame: np.ndarray, region: tuple[int, int, int, int]) -> str | None:
+        """The emblem in a slot, by the shape of its official art; None if it is none."""
+        if self.emblem_matrix is None:
+            return None
+        x, y, w, h = region
+        sx = _CFG["item_slack_x"]
+        icons = [crop(frame, (x + dx, y + dy, w, h)) for dx in range(-sx, sx + 1) for dy in (-1, 0, 1)]
+        vecs = [item_vec(i) for i in icons if i.shape[:2] == (h, w)]
+        if not vecs:
+            return None
+        scores = (np.stack(vecs) @ self.emblem_matrix.T).max(axis=0)
+        i = int(np.argmax(scores))
+        return self.emblems[i] if scores[i] >= _CFG["emblem_min_score"] else None
 
     def scores(self, icon: np.ndarray) -> np.ndarray:
         """item_similarity of an icon against every template."""
@@ -381,10 +443,35 @@ class UnitItemReader:
         """read() for several units of one frame, with one batched model call."""
         return [[s["name"] for s in sl[:held_count(sl)]] for sl in self.slots_many(frame, bars)]
 
+    def radiant(self, frame: np.ndarray, region: tuple[int, int, int, int], name: str | None) -> str | None:
+        """The name, or its Radiant version when the icon has the gold frame. Neither the model nor the
+        templates know every Radiant item. On Hamza's labels: 54 of 67 Radiant ones, 0 of 2,163 others."""
+        if name not in self.gold:
+            return name
+        x, y, w, h = region
+        p = _MODEL_PAD
+        patch = crop(frame, (x - p, y - p, w + 2 * p, h + 2 * p))
+        if patch.shape[:2] != (h + 2 * p, w + 2 * p):
+            return name
+        needed = max(_CFG["gold_frame_min"], self.gold[name] + _CFG["gold_frame_over"])
+        return f"Radiant {name}" if gold_frame(patch, p, w) >= needed else name
+
     def _slots(self, frame: np.ndarray, bar: Bar, model_says: list[str | None]) -> list[dict]:
+        out = self._matched(frame, bar, model_says)
+        for region, slot in zip(bar.item_regions(), out):
+            slot["name"] = self.radiant(frame, region, slot["name"])
+        return out
+
+    def _matched(self, frame: np.ndarray, bar: Bar, model_says: list[str | None]) -> list[dict]:
         regions = bar.item_regions()
         out = []
         for region, said in zip(regions, model_says):
+            # Before the model: it doesn't know the set's emblems (K/DA's was a sure Red Buff).
+            emblem = None if (said or "").startswith("_") else self.emblem(frame, region)
+            if emblem is not None:
+                out.append({"outline": None, "name": emblem, "score": None, "item": True, "maybe": True,
+                            "by": "emblem"})
+                continue
             if said is not None:
                 is_item = not said.startswith("_")
                 out.append({"outline": None, "name": said if is_item else None, "score": None,
