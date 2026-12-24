@@ -268,51 +268,30 @@ class _Run:
         return keep
 
 
-# The graphics card's video decoder (NVDEC) gives the same pixels as the CPU (H.264 says exactly what a decoded
-# frame is; the colour conversion is ffmpeg's either way) at about the same speed, and leaves the CPU to the rest.
-_GPU_IN = ["-hwaccel", "cuda", "-hwaccel_output_format", "cuda"]
-_GPU_FILTER = ",hwdownload,format=nv12,format=yuv420p"
-CHECK_FRAMES = 4             # frames of a stretch decoded both ways before the card is trusted with it
+# Only the pictures other pictures are built from get decoded (about half of a stream's): twice as fast, and each
+# frame is then from up to ~1/60 s before or after. 2026-12-24, 1,992 kept frames: read as well as with every picture
+# (board = counter 552 of 645 against 548 of 643). The graphics card decodes to the
+# same files, but the CPU does 31x real time and leaves the card to the unit reading.
+_DECODE = ["-skip_frame", "noref"]
 
 
-def _ffmpeg_cmd(video: str, start: float, seconds: float, gpu: bool) -> list[str]:
-    return [imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", *(_GPU_IN if gpu else []), "-ss", f"{start:.3f}", "-i", video,
-            "-t", f"{seconds:.3f}", "-vf", f"fps={EXTRACT_FPS}" + (_GPU_FILTER if gpu else ""),
-            "-f", "rawvideo", "-pix_fmt", "bgr24", "pipe:1"]
+def _ffmpeg_cmd(video: str, start: float, seconds: float) -> list[str]:
+    return [imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", *_DECODE, "-ss", f"{start:.3f}", "-i", video,
+            "-t", f"{seconds:.3f}", "-vf", f"fps={EXTRACT_FPS}", "-f", "rawvideo", "-pix_fmt", "bgr24", "pipe:1"]
 
 
-def gpu_decodes(video: str, start: float) -> bool:
-    """Does the graphics card decode this video, to the very same pixels as the CPU?"""
-    try:
-        cpu, gpu = (subprocess.run(_ffmpeg_cmd(video, start, CHECK_FRAMES / EXTRACT_FPS, g), stdout=subprocess.PIPE,
-                                   stderr=subprocess.DEVNULL, timeout=120) for g in (False, True))
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return gpu.returncode == 0 and len(gpu.stdout) > 0 and gpu.stdout == cpu.stdout
-
-
-def _ffmpeg_frames(video: str, start: float, end: float, gpu: bool = False):
-    """
-    Raw BGR frames at EXTRACT_FPS from start to end seconds, with their frame numbers. gpu: decoded by the
-    graphics card (see gpu_decodes); when that breaks off, the CPU decodes the rest.
-    """
-    proc = subprocess.Popen(_ffmpeg_cmd(video, start, end - start, gpu), stdout=subprocess.PIPE,
+def _ffmpeg_frames(video: str, start: float, end: float):
+    """Raw BGR frames at EXTRACT_FPS from start to end seconds, with their frame numbers."""
+    proc = subprocess.Popen(_ffmpeg_cmd(video, start, end - start), stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL, bufsize=0)
-    k, whole = 0, False
+    k = 0
     try:
-        while True:
-            frame = _read_frame(proc.stdout)
-            if frame is None:
-                whole = True
-                break
+        while (frame := _read_frame(proc.stdout)) is not None:
             yield frame_no(start + k / EXTRACT_FPS), frame
             k += 1
     finally:
         proc.stdout.close()
         proc.wait()
-    if gpu and whole and proc.returncode != 0:
-        logging.warning("the graphics card stopped decoding %s after %d frames: the CPU goes on", video, k)
-        yield from _ffmpeg_frames(video, start + k / EXTRACT_FPS, end)
 
 
 LOOKERS, AHEAD = 2, 6        # threads looking at frames ahead of the dedup, and frames waiting at most (6 MB each)
@@ -414,7 +393,7 @@ def stream_range(video: str, start: float, end: float, out_dir: str, tag: str, d
         hud, planning = detector.detect(frame), is_planning(frame)
         return hud, planning, board_signature(frame) if planning and hud.shop_visible is not False else None
 
-    frames = _ffmpeg_frames(video, start, end, gpu_decodes(video, start))
+    frames = _ffmpeg_frames(video, start, end)
     for number, frame, (hud, planning, board) in _ahead(frames, look):
         sampled = (number - 1) % STEP == 0
         if sampled and hud.stage_visible:

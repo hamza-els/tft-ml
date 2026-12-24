@@ -67,43 +67,25 @@ def test_every_frame_is_written_once_finished(tmp_path):
     writer.pool.shutdown()
 
 
-class _Ffmpeg:
-    """Stands in for ffmpeg: `frames` whole frames, then the end, with an exit code."""
-    calls: list = []
-
-    def __init__(self, cmd, **_):
-        import io
-        gpu = "-hwaccel" in cmd
-        start = float(cmd[cmd.index("-ss") + 1])
-        type(self).calls.append((gpu, start))
-        first = round(start * se.EXTRACT_FPS)
-        n = 2 if gpu else 5 - first
-        self.stdout = io.BytesIO(b"".join(bytes([first + k]) * SIZE for k in range(n)))
-        self.returncode = None
-        self._code = 1 if gpu else 0
-
-    def wait(self):
-        self.returncode = self._code
+def _clip(path, seconds=3):
+    """A small H.264 video whose brightness rises by the frame, with pictures no other picture needs (B-frames)."""
+    subprocess.run([se.imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-y", "-f", "lavfi", "-i",
+                    f"color=black:s=1920x1080:r=60:d={seconds},format=yuv420p,geq=lum='16+N':cb=128:cr=128",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-bf", "3", "-g", "60", str(path)], check=True)
+    return str(path)
 
 
-def test_the_cpu_goes_on_where_the_graphics_card_stops(monkeypatch):
-    _Ffmpeg.calls = []
-    monkeypatch.setattr(se.imageio_ffmpeg, "get_ffmpeg_exe", lambda: "ffmpeg")
-    monkeypatch.setattr(se.subprocess, "Popen", _Ffmpeg)
-    got = [(n, int(f[0, 0, 0])) for n, f in se._ffmpeg_frames("v.mp4", 0.0, 1.25, gpu=True)]
-    assert got == [(1, 0), (1.5, 1), (2, 2), (2.5, 3), (3, 4)]
-    assert _Ffmpeg.calls == [(True, 0.0), (False, 0.5)]
+def test_only_the_pictures_other_pictures_need_are_decoded(tmp_path):
+    cmd = se._ffmpeg_cmd("v.mp4", 10.0, 5.0)
+    assert cmd[cmd.index("-skip_frame") + 1] == "noref"
+    assert cmd.index("-skip_frame") < cmd.index("-i")            # a decoder option: before the input
 
 
-@pytest.mark.parametrize("cpu, gpu, code, trusted", [(b"abc", b"abc", 0, True), (b"abc", b"abd", 0, False),
-                                                    (b"abc", b"", 1, False), (b"", b"", 0, False)])
-def test_the_graphics_card_is_used_only_for_the_same_pixels(monkeypatch, cpu, gpu, code, trusted):
-    def run(cmd, **_):
-        on_gpu = "-hwaccel" in cmd
-        return subprocess.CompletedProcess(cmd, code if on_gpu else 0, stdout=gpu if on_gpu else cpu)
-    monkeypatch.setattr(se.imageio_ffmpeg, "get_ffmpeg_exe", lambda: "ffmpeg")
-    monkeypatch.setattr(se.subprocess, "run", run)
-    assert se.gpu_decodes("v.mp4", 0.0) is trusted
+def test_no_frame_is_missing_and_each_is_from_its_own_moment(tmp_path):
+    got = [(n, int(f[540, 960, 0])) for n, f in se._ffmpeg_frames(_clip(tmp_path / "v.mp4"), 0.5, 2.5)]
+    assert [n for n, _ in got] == [2 + k / 2 for k in range(8)]
+    for k, (_, grey) in enumerate(got):
+        assert abs(grey * 219 / 255 - (37 + 15 * k)) <= 4        # ffmpeg takes a frame time's last picture, 1/8 s on
 
 
 def _hud(shop=True):
