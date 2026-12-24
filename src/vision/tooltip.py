@@ -21,13 +21,18 @@ from src.utils.config import vision_cfg
 CFG = vision_cfg["tooltip"]
 
 
+def _dark(img: np.ndarray) -> np.ndarray:
+    """255 where every channel is under dark_below (a panel's background), else 0."""
+    return cv2.inRange(img, (0, 0, 0), (CFG["dark_below"] - 1,) * 3)
+
+
 def tooltip_boxes(frame: np.ndarray) -> list[tuple[int, int, int, int]]:
     """(x, y, w, h) of every tooltip panel over the board area, in frame pixels."""
     ax, ay, aw, ah = CFG["area"]
     s = int(CFG["scale"])
     zone = frame[ay:ay + ah, ax:ax + aw]
     small = cv2.resize(zone, (aw // s, ah // s), interpolation=cv2.INTER_AREA)
-    dark = (small.max(axis=2) < CFG["dark_below"]).astype(np.uint8)
+    dark = _dark(small) & 1
     k = int(CFG["close_px"]) // s * 2 + 1
     dark = cv2.morphologyEx(dark, cv2.MORPH_CLOSE, np.ones((k, k), np.uint8))
     n, _, stats, _ = cv2.connectedComponentsWithStats(dark)
@@ -52,8 +57,9 @@ def panel_in_crop(crop: np.ndarray) -> bool:
     """
     if crop is None or crop.size == 0:
         return False
-    low = crop[int(crop.shape[0] * 0.35):].max(axis=2) < CFG["dark_below"]
-    return float((low.mean(axis=1) > 0.6).mean()) >= float(CFG["crop_panel_rows"])
+    low = _dark(crop[int(crop.shape[0] * 0.35):])
+    count = cv2.reduce(low, 1, cv2.REDUCE_SUM, dtype=cv2.CV_32S)[:, 0] // 255
+    return float((count / low.shape[1] > 0.6).mean()) >= float(CFG["crop_panel_rows"])
 
 
 def covered_share(boxes: list[tuple[int, int, int, int]], region: tuple[int, int, int, int]) -> float:

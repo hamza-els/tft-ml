@@ -50,8 +50,11 @@ class TraitPanel:
     def __init__(self, folder: Path = FOLDER):
         z = np.load(folder / "templates.npz")
         self.names = [str(n) for n in z["names"]]
-        # names are of different lengths: grouped by width, each group one matrix product
-        self.by_width = {int(w): (idx := np.flatnonzero(z["width"] == w), _norm(z["name"][idx][:, :, :w])) for w in np.unique(z["width"])}
+        # names are of different lengths: each normalised over its own width, zeros right of it
+        self.width = z["width"].astype(int)
+        self.pictures = np.zeros((len(self.names), *z["name"].shape[1:]), np.float32)
+        for i, w in enumerate(self.width):
+            self.pictures[i, :, :w] = _norm(z["name"][i:i + 1, :, :w]).reshape(-1, w)
         self.count = {k: (z[f"{k}_n"], _norm(z[k])) for k in ("on", "off")}
         self.more_n, self.more, self.sign = z["more_n"], _norm(z["more"][:, 12:32, :17]), _norm(z["more"][:, :, 16:])
         self.ring, self.blank = _norm(z["ring"]), _norm(z["blank"][None])
@@ -105,15 +108,26 @@ class TraitPanel:
         c = FIRST + PITCH * row
         return t[c + a:c + b, x + dx:x + dx + w]
 
+    def name_scores(self, cuts: np.ndarray) -> np.ndarray:
+        """
+        Correlation of each cut (N, height, NAME_W) with each name, over the name's own width. The pictures'
+        mean is 0, so the cut's needn't be taken off before the product, only for its length.
+        """
+        h, W = self.pictures.shape[1:]
+        v = cuts[:, :, :W].astype(np.float32)
+        total = np.cumsum(v.sum(axis=1, dtype=np.float64), axis=1)[:, self.width - 1]             # cut, name
+        square = np.cumsum((v * v).sum(axis=1, dtype=np.float64), axis=1)[:, self.width - 1]
+        length = np.sqrt(np.maximum(square - total ** 2 / (h * self.width), 0))
+        return (v.reshape(len(v), -1) @ self.pictures.reshape(len(self.pictures), -1).T) / (length + 1e-6)
+
     def _rows(self, t: np.ndarray, dx: int) -> list[tuple[str, int | None, int] | None]:
         """(name, count or None, dx) per row, None where no name is read."""
         out: list = [None] * ROWS
         score = np.zeros(ROWS)
         for kind, x in NAME_X.items():
             cuts = np.stack([self._cut(t, i, (x, NAME_W, NAME_Y), dx) for i in range(ROWS)])
-            for w, (idx, templates) in self.by_width.items():
-                s = _norm(cuts[:, :, :w]) @ templates.T
-                for i in np.flatnonzero(s.max(1) > np.maximum(score, NAME_MIN)):
-                    score[i] = s[i].max()
-                    out[i] = (self.names[idx[s[i].argmax()]], self._count(self._cut(t, i, COUNT[kind], dx), kind), dx)
+            s = self.name_scores(cuts)
+            for i in np.flatnonzero(s.max(1) > np.maximum(score, NAME_MIN)):
+                score[i] = s[i].max()
+                out[i] = (self.names[s[i].argmax()], self._count(self._cut(t, i, COUNT[kind], dx), kind), dx)
         return out

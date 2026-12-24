@@ -20,6 +20,7 @@ where cx is the centre of the hex or bench slot. Everything here is in
 configs/vision_config.yaml under unit_bar.
 """
 
+import functools
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -129,7 +130,7 @@ def green_bars_at(frame: np.ndarray, region: tuple[int, int, int, int]) -> list[
     """
     x, y, w, h = region
     x, y = max(0, x), max(0, y)
-    cache = _frame_cache(frame)
+    cache = frame_cache(frame)
     if cache.get("mask") is None:
         cache["mask"] = cv2.inRange(frame, _GREEN_LO, _GREEN_HI)
     return [(l + x, r + x, t + y) for l, r, t in _bars_in_mask(cache["mask"][y:y + h, x:x + w])]
@@ -226,23 +227,30 @@ def outline_score(frame: np.ndarray, region: tuple[int, int, int, int]) -> float
     patch = crop(frame, (x - pad, y - pad, size + 2 * pad, size + 2 * pad))
     if patch.shape[:2] != (size + 2 * pad, size + 2 * pad):
         return 0.0
-    g = patch.astype(np.float32).max(axis=2)
-    dark = _CFG["outline_dark"]
-    best = 0.0
+    lines, outside = _outline_pixels(size, sx, pad)
+    g = patch.max(axis=2).reshape(-1)
+    pairs = g[lines]                                                    # shift, side, the outline's 2 px, along it
+    edge = pairs.min(axis=2)
+    share = (edge < _CFG["outline_dark"]).mean(axis=2).min(axis=1)
+    if not share.any():
+        return 0.0
+    contrast = np.percentile(g[outside], 75, axis=1) - np.median(edge.reshape(len(edge), -1), axis=1)
+    return float(max(share[contrast > _CFG["outline_contrast"]], default=0.0))
+
+
+@functools.lru_cache(maxsize=4)
+def _outline_pixels(size: int, sx: int, pad: int) -> tuple[np.ndarray, np.ndarray]:
+    """outline_score's pixels in the flattened patch, per shift: left, right and bottom outline; just outside it."""
+    at = np.arange((size + 2 * pad) ** 2).reshape(size + 2 * pad, -1)
+    lines, outside = [], []
     for dx in range(-sx, sx + 1):
         for dy in (-1, 0, 1):
             x0, y0 = pad + dx, pad + dy
             x1, y1 = x0 + size - 1, y0 + size - 1
             rows, cols = slice(y0 + 3, y1 - 2), slice(x0 + 3, x1 - 2)
-            edges = [np.minimum(g[rows, x0], g[rows, x0 + 1]),
-                     np.minimum(g[rows, x1], g[rows, x1 - 1]),
-                     np.minimum(g[y1, cols], g[y1 - 1, cols])]
-            share = min(float((e < dark).mean()) for e in edges)
-            outside = np.concatenate([g[rows, x0 - 2], g[y1 + 2, cols]])
-            line = np.concatenate(edges)
-            if np.percentile(outside, 75) - np.median(line) > _CFG["outline_contrast"]:
-                best = max(best, share)
-    return best
+            lines.append([[at[rows, x0], at[rows, x0 + 1]], [at[rows, x1], at[rows, x1 - 1]], [at[y1, cols], at[y1 - 1, cols]]])
+            outside.append(np.concatenate([at[rows, x0 - 2], at[y1 + 2, cols]]))
+    return np.array(lines), np.array(outside)
 
 
 def _item_patch(icon: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -277,6 +285,19 @@ def item_vec(icon: np.ndarray) -> np.ndarray:
     return _unit(np.concatenate([_unit(p[..., c][mask]) for c in range(3)]))
 
 
+def item_vecs(icons: np.ndarray) -> np.ndarray:
+    """item_vec of many icons (N, h, w, 3) at once, one per row."""
+    m = _CFG["item_margin"]
+    _, mask = _item_patch(icons[0])
+    p = icons[:, m:-m, m:-m][:, mask].transpose(0, 2, 1).astype(np.float32)      # icon, channel, pixel
+
+    def unit(v):
+        v = v - v.mean(axis=-1, keepdims=True)
+        n = np.sqrt(np.einsum("...i,...i->...", v, v))[..., None]
+        return v / np.where(n > 0, n, 1)
+    return unit(unit(p).reshape(len(p), -1))
+
+
 def item_hue(icon: np.ndarray) -> np.ndarray:
     """Colour of an item icon: hue x saturation histogram, as a unit vector."""
     patch, mask = _item_patch(icon)
@@ -309,16 +330,31 @@ def gold_frame(patch: np.ndarray, pad: int, size: int) -> float:
     """
     hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
     gold = (hsv[..., 0] >= 14) & (hsv[..., 0] <= 34) & (hsv[..., 1] >= 70) & (hsv[..., 2] >= 110)
-    best = 0.0
-    for dx in range(-_CFG["item_slack_x"], _CFG["item_slack_x"] + 1):
-        for dy in (-1, 0, 1):
-            for m in (1, 2, 3):
+    if not gold.any():
+        return 0.0
+    flat, best = gold.reshape(-1), None
+    for sides in _gold_pixels(patch.shape[1], patch.shape[0], pad, size):         # per m: the sides are of one length
+        least = np.minimum.reduce([flat[side].mean(axis=1) for side in sides])
+        best = least if best is None else np.maximum(best, least)
+    return float(best.max())
+
+
+@functools.lru_cache(maxsize=4)
+def _gold_pixels(width: int, height: int, pad: int, size: int) -> list[list[np.ndarray]]:
+    """gold_frame's pixels in the flattened patch: per distance m from the edge its four sides, a row per shift."""
+    at, sx, out = np.arange(width * height).reshape(height, width), _CFG["item_slack_x"], []
+    for m in (1, 2, 3):
+        sides = [[], [], [], []]
+        for dx in range(-sx, sx + 1):
+            for dy in (-1, 0, 1):
                 x0, x1 = pad + dx + m, pad + dx + size - 1 - m
                 y0, y1 = pad + dy + m, pad + dy + size - 1 - m
-                below = np.r_[gold[y1, x0 + 1:x0 + 5], gold[y1, x1 - 4:x1]]
-                best = max(best, min(gold[y0, x0 + 1:x1].mean(), gold[y0 + 1:y1, x0].mean(),
-                                     gold[y0 + 1:y1, x1].mean(), below.mean()))
-    return float(best)
+                for side, px in zip(sides, (at[y0, x0 + 1:x1], at[y0 + 1:y1, x0], at[y0 + 1:y1, x1],
+                                            np.r_[at[y1, x0 + 1:x0 + 5], at[y1, x1 - 4:x1]])):
+                    side.append(px)
+        out.append([np.array(side) for side in sides])
+    return out
+
 
 
 class UnitItemReader:
@@ -373,10 +409,31 @@ class UnitItemReader:
                 art.append(item_vec(emblem_icon(img)))
         self.emblem_matrix = np.stack(art) if art else None
 
-    def emblem(self, frame: np.ndarray, region: tuple[int, int, int, int]) -> str | None:
-        """The emblem in a slot, by the shape of its official art; None if it is none."""
+    def shifted_vecs(self, frame: np.ndarray, regions: list[tuple[int, int, int, int]]) -> list[np.ndarray | None]:
+        """
+        item_vec of each region's icon at every small shift identify() and emblem() look at, all made at
+        once: one array per region, None where a shift would leave the frame.
+        """
+        sx, size = _CFG["item_slack_x"], _CFG["item_size"]
+        shifts = [(dx, dy) for dx in range(-sx, sx + 1) for dy in (-1, 0, 1)]
+        H, W = frame.shape[:2]
+        fits = [w == h == size and x >= sx and y >= 1 and x + sx + size <= W and y + 1 + size <= H for x, y, w, h in regions]
+        icons = [frame[y + dy:y + dy + size, x + dx:x + dx + size]
+                 for (x, y, _, _), ok in zip(regions, fits) if ok for dx, dy in shifts]
+        if not icons:
+            return [None] * len(regions)
+        vecs = iter(item_vecs(np.stack(icons)).reshape(-1, len(shifts), self.matrix.shape[1] if self.matrix is not None
+                                                       else self.emblem_matrix.shape[1]))
+        return [next(vecs) if ok else None for ok in fits]
+
+    def emblem(self, frame: np.ndarray, region: tuple[int, int, int, int], shifted: np.ndarray | None = None) -> str | None:
+        """The emblem in a slot, by the shape of its official art; None if it is none. shifted: its shifted_vecs()."""
         if self.emblem_matrix is None:
             return None
+        if shifted is not None:
+            scores = (shifted @ self.emblem_matrix.T).max(axis=0)
+            i = int(np.argmax(scores))
+            return self.emblems[i] if scores[i] >= _CFG["emblem_min_score"] else None
         x, y, w, h = region
         sx = _CFG["item_slack_x"]
         icons = [crop(frame, (x + dx, y + dy, w, h)) for dx in range(-sx, sx + 1) for dy in (-1, 0, 1)]
@@ -391,12 +448,20 @@ class UnitItemReader:
         """item_similarity of an icon against every template."""
         return (self.matrix @ item_vec(icon)) * (self.hue_matrix @ item_hue(icon))
 
-    def identify(self, frame: np.ndarray, region: tuple[int, int, int, int]) -> tuple[str | None, float]:
-        """Best-matching template name and score, allowing the icon to sit a little off."""
+    def identify(self, frame: np.ndarray, region: tuple[int, int, int, int],
+                 shifted: np.ndarray | None = None) -> tuple[str | None, float]:
+        """Best-matching template name and score, allowing the icon to sit a little off. shifted: its shifted_vecs()."""
         if self.matrix is None:
             return None, 0.0
         x, y, w, h = region
         sx = _CFG["item_slack_x"]
+        if shifted is not None:
+            hues = np.stack([item_hue(frame[y + dy:y + dy + h, x + dx:x + dx + w])
+                             for dx in range(-sx, sx + 1) for dy in (-1, 0, 1)])
+            scores = (shifted @ self.matrix.T) * (hues @ self.hue_matrix.T)
+            i = int(np.argmax(scores.max(axis=0)))
+            top = float(scores[:, i].max())
+            return (self.names[i], top) if top > 0 else (None, 0.0)
         best: tuple[str | None, float] = (None, 0.0)
         for dx in range(-sx, sx + 1):
             for dy in (-1, 0, 1):
@@ -445,7 +510,11 @@ class UnitItemReader:
 
     def slots_many(self, frame: np.ndarray, bars: list[Bar]) -> list[list[dict]]:
         """slots() for several units of one frame, with one batched model call."""
-        return [self._slots(frame, bar, said) for bar, said in zip(bars, self.model_answers(frame, bars))]
+        answers = self.model_answers(frame, bars)
+        regions = [r for bar, says in zip(bars, answers) for r, said in zip(bar.item_regions(), says)
+                   if not (said or "").startswith("_")]                      # the others are empty for sure
+        shifted = dict(zip(regions, self.shifted_vecs(frame, regions)))
+        return [self._slots(frame, bar, said, shifted) for bar, said in zip(bars, answers)]
 
     def read_many(self, frame: np.ndarray, bars: list[Bar]) -> list[list[str | None]]:
         """read() for several units of one frame, with one batched model call."""
@@ -464,18 +533,18 @@ class UnitItemReader:
         needed = max(_CFG["gold_frame_min"], self.gold[name] + _CFG["gold_frame_over"])
         return f"Radiant {name}" if gold_frame(patch, p, w) >= needed else name
 
-    def _slots(self, frame: np.ndarray, bar: Bar, model_says: list[str | None]) -> list[dict]:
-        out = self._matched(frame, bar, model_says)
+    def _slots(self, frame: np.ndarray, bar: Bar, model_says: list[str | None], shifted: dict | None = None) -> list[dict]:
+        out = self._matched(frame, bar, model_says, shifted)
         for region, slot in zip(bar.item_regions(), out):
             slot["name"] = self.radiant(frame, region, slot["name"])
         return out
 
-    def _matched(self, frame: np.ndarray, bar: Bar, model_says: list[str | None]) -> list[dict]:
-        regions = bar.item_regions()
+    def _matched(self, frame: np.ndarray, bar: Bar, model_says: list[str | None], shifted: dict | None = None) -> list[dict]:
+        regions, shifted = bar.item_regions(), shifted or {}
         out = []
         for region, said in zip(regions, model_says):
             # Before the model: it doesn't know the set's emblems (K/DA's was a sure Red Buff).
-            emblem = None if (said or "").startswith("_") else self.emblem(frame, region)
+            emblem = None if (said or "").startswith("_") else self.emblem(frame, region, shifted.get(region))
             if emblem is not None:
                 out.append({"outline": None, "name": emblem, "score": None, "item": True, "maybe": True,
                             "by": "emblem"})
@@ -486,7 +555,7 @@ class UnitItemReader:
                             "item": is_item, "maybe": is_item, "by": "model"})
                 continue
             outline = outline_score(frame, region)
-            name, score = self.identify(frame, region)
+            name, score = self.identify(frame, region, shifted.get(region))
             named = score >= _CFG["item_sure_score"] or (outline >= _CFG["item_min_outline"]
                                                           and score >= _CFG["item_min_score"])
             # An item is a slot that matches an item template. A strong outline
@@ -539,7 +608,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 _SCORED = threading.local()
 
 
-def _frame_cache(frame: np.ndarray) -> dict:
+def frame_cache(frame: np.ndarray) -> dict:
     cache = getattr(_SCORED, "cache", None)
     if cache is None or cache["frame"] is not frame:
         cache = _SCORED.cache = {"frame": frame, "scores": {}}
@@ -593,7 +662,7 @@ def star_scores_many(frame: np.ndarray, bars: list[Bar]) -> list[dict[int, float
     correlation as cv2.TM_CCOEFF_NORMED, the same numbers to float precision):
     one cv2.matchTemplate per template and bar was ~40% of reading a frame's units.
     """
-    cache = _frame_cache(frame)["scores"]
+    cache = frame_cache(frame)["scores"]
     keys, T, (th, tw) = _star_matrix()
     _, _, w, h = _CFG["badge"]
     sx, sy = _CFG["badge_slack"]

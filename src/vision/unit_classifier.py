@@ -16,14 +16,13 @@ import torch.nn as nn
 import torchvision
 
 from src.utils.paths import SET_SUFFIX
+from src.vision.model_input import model_input
 from src.vision.bench import BENCH_OBJECTS  # noqa: F401  (kept importable from here; bench.py needs no torch)
 
 _ROOT = Path(__file__).resolve().parents[2]
 WEIGHTS = _ROOT / "assets" / f"unit_classifier{SET_SUFFIX}.pt"              # one model per set
 SLOT_WEIGHTS = _ROOT / "assets" / f"bench_slot_classifier{SET_SUFFIX}.pt"     # the bench by slot, health bar or not (UnitReader.read_slots)
 INPUT_HW = (160, 128)           # crops are about 164x124 (board) and 140x116 (bench)
-_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
-_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
 
 def build_model(num_classes: int, pretrained: bool = True) -> nn.Module:
@@ -35,10 +34,13 @@ def build_model(num_classes: int, pretrained: bool = True) -> nn.Module:
 
 def to_tensor(img_bgr: np.ndarray) -> torch.Tensor:
     """BGR crop -> normalised (3, H, W) float tensor at the model's input size."""
+    return to_batch([img_bgr])[0]
+
+
+def to_batch(imgs_bgr: list[np.ndarray]) -> torch.Tensor:
+    """to_tensor of every crop, stacked."""
     h, w = INPUT_HW
-    rgb = cv2.cvtColor(cv2.resize(img_bgr, (w, h), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2RGB)
-    x = (rgb.astype(np.float32) / 255.0 - _MEAN) / _STD
-    return torch.from_numpy(x.transpose(2, 0, 1))
+    return torch.from_numpy(model_input([cv2.resize(i, (w, h), interpolation=cv2.INTER_AREA) for i in imgs_bgr]))
 
 
 class UnitClassifier:
@@ -63,7 +65,7 @@ class UnitClassifier:
         """Class probabilities for many crops at once, shape (len(imgs), len(classes))."""
         out = []
         for i in range(0, len(imgs_bgr), batch):
-            x = torch.stack([to_tensor(img) for img in imgs_bgr[i:i + batch]]).to(self.device)
+            x = to_batch(imgs_bgr[i:i + batch]).to(self.device)
             out.append(torch.softmax(self.model(x), dim=1).cpu().numpy())
         return np.concatenate(out) if out else np.zeros((0, len(self.classes)), np.float32)
 

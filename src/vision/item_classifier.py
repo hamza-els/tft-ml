@@ -21,18 +21,21 @@ import cv2
 import numpy as np
 import torch
 
+from src.vision.model_input import model_input
 from src.vision.unit_classifier import build_model
 
 _ROOT = Path(__file__).resolve().parents[2]
 WEIGHTS = _ROOT / "assets" / "item_classifier.pt"
 PAD = 4
-_MEAN = np.array([0.485, 0.456, 0.406], np.float32)
-_STD = np.array([0.229, 0.224, 0.225], np.float32)
 
 
 def to_tensor(img: np.ndarray, size: int) -> torch.Tensor:
-    rgb = cv2.cvtColor(cv2.resize(img, (size, size), interpolation=cv2.INTER_CUBIC), cv2.COLOR_BGR2RGB)
-    return torch.from_numpy(((rgb.astype(np.float32) / 255 - _MEAN) / _STD).transpose(2, 0, 1))
+    return to_batch([img], size)[0]
+
+
+def to_batch(imgs: list[np.ndarray], size: int) -> torch.Tensor:
+    """to_tensor of every crop, stacked."""
+    return torch.from_numpy(model_input([cv2.resize(i, (size, size), interpolation=cv2.INTER_CUBIC) for i in imgs]))
 
 
 class ItemClassifier:
@@ -54,6 +57,6 @@ class ItemClassifier:
         """(class, probability) for each 33 px crop."""
         if not crops:
             return []
-        x = torch.stack([to_tensor(c, self.size) for c in crops]).to(self.device)
+        x = to_batch(crops, self.size).to(self.device)
         p = torch.softmax(self.model(x), 1).cpu().numpy()
         return [(self.classes[i], float(p[k, i])) for k, i in enumerate(p.argmax(1))]

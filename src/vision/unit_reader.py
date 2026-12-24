@@ -32,7 +32,7 @@ from src.vision.board_counter import BoardCounter
 from src.vision.tooltip import CFG as TOOLTIP_CFG, covered_share, panel_in_crop, tooltip_boxes
 from src.vision.board import BoardHexes
 from src.utils.config import vision_cfg
-from src.vision.unit_bar import (Bar, UnitItemReader, bench_bar, board_bar, expected_left, green_bars_at,
+from src.vision.unit_bar import (Bar, UnitItemReader, bench_bar, board_bar, expected_left, frame_cache, green_bars_at,
                                  is_unit_bar, prefetch_star_scores,
                                  star_levels, star_scores)
 from src.vision.unit_classifier import BENCH_OBJECTS, SLOT_WEIGHTS, UnitClassifier
@@ -76,7 +76,7 @@ class UnitReader:
 
     def covered(self, frame: np.ndarray) -> list[str]:
         """Positions whose window is largely under a tooltip panel (src/vision/tooltip.py)."""
-        boxes = tooltip_boxes(frame)
+        boxes = _boxes(frame)
         if not boxes:
             return []
         share = TOOLTIP_CFG["covered_share"]
@@ -92,7 +92,7 @@ class UnitReader:
         most bench bars mid-fight): [name, p] per slot, name a champion, a bench object (anvils),
         "_none" (empty) or "_unknown"; None under a tooltip or panel. dx: align_slots().
         """
-        boxes, share = tooltip_boxes(frame), TOOLTIP_CFG["covered_share"]
+        boxes, share = _boxes(frame), TOOLTIP_CFG["covered_share"]
         crops = slot_crops(frame, self.bench, dx)
         windows = [self.bench.window(i) for i in range(self.bench.slots)]
         hidden = [panel_in_crop(c) or bool(boxes) and covered_share(boxes, (x + dx, y, w, h)) >= share
@@ -182,6 +182,14 @@ class UnitReader:
                 **({"loose": True} if id(bar) in loose_ids else {}),
             })
         return units
+
+
+def _boxes(frame: np.ndarray) -> list:
+    """tooltip_boxes, looked for once per frame."""
+    cache = frame_cache(frame)
+    if "tooltips" not in cache:
+        cache["tooltips"] = tooltip_boxes(frame)
+    return cache["tooltips"]
 
 
 def slot_crops(frame: np.ndarray, bench: BenchSlots, dx: int = 0) -> list[np.ndarray]:

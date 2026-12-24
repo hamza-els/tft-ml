@@ -111,7 +111,18 @@ SLOT_AGREE = 0.6          # share of his known bench units an away fight's bench
                           # (half is not enough: with two units a neighbour's slot fits one by chance)
 
 
-def read_slots_pass(rows: list[dict], load, reader) -> int:
+def read_row_slots(row: dict, frame, reader, dx: int = 0) -> None:
+    """The bench by slot off one frame, into the row; while the sell panel is up also the slot framed under
+    the cursor (src/vision/grab.py)."""
+    from src.vision.grab import grab_slot
+    row.pop("grab_slot", None)
+    row["bench_slots"] = reader.read_slots(frame, dx) if dx else reader.read_slots(frame)
+    slot = grab_slot(frame, reader.bench.offset + dx) if row.get("sell_price") is not None else None
+    if slot is not None:
+        row["grab_slot"] = slot
+
+
+def read_slots_pass(rows: list[dict], load, reader, fresh: set = frozenset()) -> int:
     """
     `bench_slots` for every row with a unit reading (UnitReader.read_slots: the bench by slot, no
     health bar needed). load(frame number) -> image or None. On another player's arena the bench can
@@ -119,19 +130,14 @@ def read_slots_pass(rows: list[dict], load, reader) -> int:
     on the frame that shows it best, and read on the frames of that arena; left out when none matches it (a
     fight he only watches).
     Rows with the sell panel up also get `grab_slot`, the slot framed under the cursor, when one is.
-    Returns the number of rows read.
+    fresh: own-board frames whose bench was read just before (process_game), not opened again.
+    Returns the number of rows read, those included.
     """
     from src.vision.bench import BENCH_OBJECTS
     from src.vision.unit_reader import SAME_ARENA, align_slots, scenery, scenery_change
-    from src.vision.grab import grab_slot
     for r in rows:
-        r.pop("bench_slots", None), r.pop("grab_slot", None)
-
-    def held(row: dict, frame, dx: int = 0) -> None:
-        """While the sell panel is up: the slot framed under the cursor (src/vision/grab.py)."""
-        slot = grab_slot(frame, reader.bench.offset + dx) if row.get("sell_price") is not None else None
-        if slot is not None:
-            row["grab_slot"] = slot
+        if r["frame"] not in fresh:
+            r.pop("bench_slots", None), r.pop("grab_slot", None)
     todo = [r for r in rows if r.get("units_raw") is not None or r.get("bench_raw") is not None]
     known, n, k = {}, 0, 0
     while k < len(todo):
@@ -140,11 +146,10 @@ def read_slots_pass(rows: list[dict], load, reader) -> int:
             if r.get("units_raw") is not None:
                 known = {int(u["at"][1:]): u["name"] for u in r["units_raw"]
                          if u["at"][0] == "s" and u.get("name") and u["name"] != "_unknown"}
-            frame = load(r["frame"])
+            frame = None if r["frame"] in fresh else load(r["frame"])
             if frame is not None:
-                r["bench_slots"] = reader.read_slots(frame)
-                held(r, frame)
-                n += 1
+                read_row_slots(r, frame, reader)
+            n += frame is not None or r["frame"] in fresh
             k += 1
             continue
         end = k
@@ -173,8 +178,8 @@ def read_slots_pass(rows: list[dict], load, reader) -> int:
                     here = None if frame is None else scenery(frame)
                     if here is None or scenery_change(arena, here) >= SAME_ARENA:
                         continue
-                    x["bench_slots"], arena = reader.read_slots(frame, dx), here
-                    held(x, frame, dx)
+                    read_row_slots(x, frame, reader, dx)
+                    arena = here
                     n += 1
         last = next((x["bench_slots"] for x in reversed(run) if x.get("bench_slots")), [])
         known = {i: s[0] for i, s in enumerate(last) if s and s[0] not in ("_none", "_unknown", *BENCH_OBJECTS)} or known
@@ -280,6 +285,15 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
         frame = load(f)
         if frame is None:
             return "missing"
+        came_to = look_at(row, frame)
+        if reader.slot_classifier is not None and not row.get("bench_away"):
+            read_row_slots(row, frame, reader)               # here, while the frame is open
+            fresh.add(f)
+        return came_to
+
+    def look_at(row, frame) -> str:
+        """The units and what goes with them, off an opened frame: "read" or "bench"."""
+        f = row["frame"]
         if f not in wanted:
             row["bench_raw"] = reader.read(frame, bench_only=True)
             if f in away_wanted:
@@ -330,6 +344,7 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
         return True
 
     # Frames don't depend on each other: THREADS are read at once (decoding, OpenCV and the GPU leave Python's lock)
+    fresh: set = set()                                                  # frames whose bench was read by slot too
     _traits(np.zeros((1080, 1920, 3), np.uint8)), _frame_clf()          # loaded before the threads share them
     with ThreadPoolExecutor(max_workers=THREADS) as pool:
         done: Counter = Counter()
@@ -345,7 +360,7 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
     bar.close()
     benched, missing = done["bench"], done["missing"]
     # the whole game, also after --missing: an away fight is lined up with the bench read before it
-    slots = read_slots_pass(rows, load, reader) if reader.slot_classifier is not None else 0
+    slots = read_slots_pass(rows, load, reader, fresh) if reader.slot_classifier is not None else 0
     states.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     return (f"  {states.name}: {len(rows)} rows, units read on {read}, bench only on {benched}, "
             f"bench by slot on {slots}, {missing} frames missing")

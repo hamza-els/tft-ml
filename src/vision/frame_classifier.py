@@ -24,13 +24,12 @@ import torch.nn as nn
 import torchvision
 
 from src.utils.paths import SET_SUFFIX
+from src.vision.model_input import model_input
 
 _ROOT = Path(__file__).resolve().parents[2]
 WEIGHTS = _ROOT / "assets" / f"frame_classifier{SET_SUFFIX}.pt"    # per set: Set 18's called half of Set 19's planning a fight
 FRAME_BOX = (280, 60, 1380, 820)      # x, y, w, h of the arena in a 1920x1080 frame (HUD columns left out)
 INPUT_HW = (128, 216)                  # model input height, width
-_MEAN = np.array([0.485, 0.456, 0.406], np.float32)
-_STD = np.array([0.229, 0.224, 0.225], np.float32)
 
 
 def shrink(frame: np.ndarray) -> np.ndarray:
@@ -40,8 +39,7 @@ def shrink(frame: np.ndarray) -> np.ndarray:
 
 
 def to_tensor(small_bgr: np.ndarray) -> torch.Tensor:
-    rgb = cv2.cvtColor(small_bgr, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
-    return torch.from_numpy(((rgb - _MEAN) / _STD).transpose(2, 0, 1))
+    return torch.from_numpy(model_input([small_bgr])[0])
 
 
 def build_model(pretrained: bool = True) -> nn.Module:
@@ -68,6 +66,6 @@ class FrameClassifier:
         """Probability that each full frame shows a fight."""
         out = []
         for i in range(0, len(frames), batch):
-            x = torch.stack([to_tensor(shrink(f)) for f in frames[i:i + batch]]).to(self.device)
+            x = torch.from_numpy(model_input([shrink(f) for f in frames[i:i + batch]])).to(self.device)
             out += torch.softmax(self.model(x), dim=1)[:, 1].cpu().tolist()
         return out

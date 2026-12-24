@@ -163,6 +163,20 @@ def test_reading_the_missing_frames_leaves_no_row_without_its_slots(tmp_path, mo
     assert rows[0]["units_raw"] == [] and all(r["bench_slots"] for r in rows)
 
 
+def test_each_own_frame_is_opened_once(tmp_path, monkeypatch):
+    # opening a picture takes 12 ms: the units and the bench by slot are read off the same one (2026-12-24)
+    from collections import Counter
+    from scripts import read_units
+    rows = [dict(ROWS[0]), dict(ROWS[1], sell_price=2)]
+    run, opened, real = _game(tmp_path, monkeypatch, _reader(), rows), Counter(), read_units.cv2.imread
+    monkeypatch.setattr(read_units.cv2, "imread", lambda p, *a: opened.update([p[-10:]]) or real(p, *a))
+    monkeypatch.setattr("src.vision.grab.grab_slot", lambda frame, offset: 4)
+    msg, got = run()
+    assert set(opened.values()) == {1} and len(opened) == 2
+    assert [[s[0] for s in r["bench_slots"]] for r in got] == [SLOTS, SLOTS] and "bench by slot on 2" in msg
+    assert [r.get("grab_slot") for r in got] == [None, 4]
+
+
 def test_without_a_slot_model_the_units_are_read_as_before(tmp_path, monkeypatch):
     reader = _reader()
     reader.slot_classifier = None
