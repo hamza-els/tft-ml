@@ -1,5 +1,8 @@
 """The pages of scripts/confirm_units.py (no window involved)."""
 import json
+import re
+
+import pytest
 
 from scripts.confirm_units import NONE, Session
 
@@ -93,3 +96,149 @@ def test_confirmed_pictures_name_their_unit():
     assert confirmed_name(["Jax", "Jax", None]) == "Jax"
     assert confirmed_name([None, "_none", "_unknown"]) is None
     assert confirmed_name(["Jax", "Lulu"]) is None          # two champions in one unit: the following slipped
+
+
+# the marked pictures, one by one
+
+def marked(tmp_path, units, index=None):
+    """A session whose pages are done and whose pictures p0, p1, ... (of these units) are all marked wrong."""
+    q = {f"p{i}.jpg": {"name": "Lulu", "how": "learned", "p": 0.9, "alt": ["Jax", "Vi", "Ahri"], "unit": u} for i, u in enumerate(units)}
+    s = Session(q, tmp_path / "labels.json", index=index)
+    for f in s.page():
+        s.mark(f)
+    s.confirm()
+    return s
+
+
+def saved(tmp_path):
+    return json.loads((tmp_path / "labels.json").read_text())
+
+
+def test_pictures_of_one_unit_follow_each_other(tmp_path):
+    marked(tmp_path, [1, 2, 1, 3, 2])
+    s = Session(_reload(tmp_path, [1, 2, 1, 3, 2]), tmp_path / "labels.json")
+    assert s.fixes == ["p0.jpg", "p2.jpg", "p1.jpg", "p4.jpg", "p3.jpg"]
+
+
+def _reload(tmp_path, units):
+    return {f"p{i}.jpg": {"name": "Lulu", "how": "learned", "p": 0.9, "alt": ["Jax", "Vi", "Ahri"], "unit": u} for i, u in enumerate(units)}
+
+
+def test_the_name_given_to_a_unit_is_suggested_first_for_its_other_pictures(tmp_path):
+    s = marked(tmp_path, [1, 1, 2])
+    assert s.suggestions("p1.jpg") == ["Jax", "Vi", "Ahri"]
+    s.fix("p0.jpg", "Zoe")
+    assert s.suggestions("p1.jpg") == ["Zoe", "Jax", "Vi", "Ahri"]
+    assert s.suggestions("p2.jpg") == ["Jax", "Vi", "Ahri"]
+    s.unfix()
+    s.fix("p0.jpg", "Vi")
+    assert s.suggestions("p1.jpg") == ["Vi", "Jax", "Ahri"]
+
+
+def test_not_a_unit_is_not_suggested(tmp_path):
+    s = marked(tmp_path, [1, 1])
+    s.fix("p0.jpg", NONE)
+    assert s.suggestions("p1.jpg") == ["Jax", "Vi", "Ahri"]
+
+
+def test_a_skipped_picture_comes_last(tmp_path):
+    s = marked(tmp_path, [1, 2, 3])
+    s.skip_fix()
+    assert s.fixes == ["p1.jpg", "p2.jpg", "p0.jpg"]
+
+
+def test_wrong_frame_marks_every_unlabelled_picture_of_the_frame_and_is_one_undo(tmp_path):
+    index = {"p0.jpg": {"frame_path": "a"}, "p1.jpg": {"frame_path": "b"}, "p2.jpg": {"frame_path": "a"},
+             "other.jpg": {"frame_path": "a"}, "named.jpg": {"frame_path": "a"}}
+    (tmp_path / "labels.json").write_text(json.dumps({"named.jpg": "Vi"}))
+    s = marked(tmp_path, [1, 2, 3], index)
+    s.wrong_frame()
+    assert saved(tmp_path) == {"named.jpg": "Vi", "p0.jpg": "_wrong_frame", "p2.jpg": "_wrong_frame", "other.jpg": "_wrong_frame"}
+    assert s.fixes == ["p1.jpg"]
+    s.unfix()
+    assert saved(tmp_path) == {"named.jpg": "Vi"} and s.fixes == ["p0.jpg", "p1.jpg", "p2.jpg"]
+
+
+@pytest.fixture
+def window(tmp_path):
+    import tkinter as tk
+    from scripts.confirm_units import Window
+    s = marked(tmp_path, [1, 1, 2])
+    for left in (2, 1, 0):          # Windows now and then fails to open a second Tk in one process
+        try:
+            w = Window(s, hidden=True)
+            break
+        except tk.TclError:
+            if not left:
+                raise
+    yield w
+    w.root.destroy()
+
+
+def test_typing_lists_the_closest_names_and_enter_takes_the_first(window, tmp_path):
+    window.query.set("nidale")
+    assert window.results[0] == "Nidalee"
+    window.enter()
+    assert saved(tmp_path) == {"p0.jpg": "Nidalee"} and window.query.get() == ""
+
+
+def test_a_number_takes_that_result_or_that_guess_when_nothing_is_typed(window, tmp_path):
+    window.query.set("lu")
+    second = window.results[1]
+    window.pick(2)
+    window.pick(3)                          # nothing typed: Lulu's unit is `second`, then Jax, Vi
+    assert saved(tmp_path) == {"p0.jpg": second, "p1.jpg": "Vi"}
+
+
+def test_enter_on_an_empty_box_takes_the_first_guess(window, tmp_path):
+    window.enter()
+    assert saved(tmp_path) == {"p0.jpg": "Jax"}
+
+
+def test_enter_on_nonsense_names_nothing(window, tmp_path):
+    window.query.set("qqqqqqxx")
+    window.enter()
+    assert saved(tmp_path) == {}
+
+
+def _press(window, key):
+    """
+    What Tk does for a key pressed in the search box: the box's own binding, then Entry's, the window's and
+    everybody's, until one says break. A hidden window gets no real key events, and a shown one would take
+    the keyboard from whoever is at the computer.
+    """
+    tk, box = window.root.tk, window.entry
+    char = key if len(key) == 1 else "\b" if key == "<BackSpace>" else "{}"
+    for tag in box.bindtags():
+        for seq in (key, f"<Key-{key}>", "<Key>") if len(key) == 1 else (key,):
+            script = str(tk.call("bind", tag, seq))
+            if script:
+                script = re.sub("%(.)", lambda m: {"W": str(box), "A": char, "K": key.strip("<>")}.get(m[1], "0"), script)
+                if tk.eval("catch {%s}" % script) == "3":      # break
+                    return
+                break
+    window.root.update_idletasks()
+
+
+def test_the_keys(window, tmp_path):
+    def press(*keys):
+        for k in keys:
+            _press(window, k)
+    press("l", "u")
+    assert window.query.get() == "lu"
+    second = window.results[1]
+    press("2")                         # takes the second name, isn't typed
+    assert saved(tmp_path) == {"p0.jpg": second} and window.query.get() == ""
+    press("s", "<BackSpace>")          # deletes the letter only
+    assert saved(tmp_path) == {"p0.jpg": second} and window.query.get() == ""
+    press("<BackSpace>")
+    assert saved(tmp_path) == {}
+    press("<F2>")
+    assert saved(tmp_path) == {"p0.jpg": "Vi"}
+    press("<Control-z>")
+    press("<Escape>")
+    assert saved(tmp_path) == {} and window.s.fixes == ["p1.jpg", "p2.jpg", "p0.jpg"]
+    press("<Tab>")
+    press("<Shift-Tab>")
+    press("<Return>")
+    assert saved(tmp_path) == {"p1.jpg": "_none", "p2.jpg": "_unknown", "p0.jpg": "Jax"}
