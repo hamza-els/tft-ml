@@ -62,7 +62,8 @@ class Champion:
 
 class GameData:
     def __init__(self, raw: dict, items: dict | None = None, extra_units: list[str] | None = None,
-                 augments: dict | None = None, unit_aliases: dict[str, str] | None = None, max_level: int = 10):
+                 augments: dict | None = None, unit_aliases: dict[str, str] | None = None, max_level: int = 10, cloned=()):
+        self.cloned: set[str] = set(cloned)          # champions whose trait puts clones of them on the board
         self.set_name: str = raw["set"]
         # Bundles ("2 Reforgers") fold into their item; loot rewards ("10 gold") are no items.
         self.items, self.item_aliases = fold_item_bundles(items or {})
@@ -233,9 +234,12 @@ class GameData:
         names = {self.item_base(n)[0] for n in self.items} | set(self.emblems)
         return ["<pad>"] + sorted(names) + ["_unknown"]
 
-    def slots(self, name: str) -> int:
-        """Team slots a unit takes on the board: 0 for trait/augment units, 2 for Elder Dragon, else 1."""
-        if name in self.extra_units:
+    def slots(self, name: str, have: int = 0) -> int:
+        """
+        Team slots a unit takes on the board: 0 for trait/augment units, 2 for Elder Dragon, else 1. have: copies of
+        it counted already (a champion's own clones take none: `cloned`).
+        """
+        if name in self.extra_units or have and name in self.cloned:
             return 0
         return self.team_slots.get(name, 1)
 
@@ -313,6 +317,6 @@ def load_game_data(set_name: str | None = None) -> GameData:
     augments = json.loads(aug_path.read_text(encoding="utf-8")) if aug_path.exists() else {}
     aliases = own.get("unit_aliases") or {}
     game = GameData(json.loads(path.read_text(encoding="utf-8")), items, extra, augments, aliases,
-                    own.get("max_level", 10))
+                    own.get("max_level", 10), own.get("cloned") or ())
     game.item_aliases.update(second_names)
     return game

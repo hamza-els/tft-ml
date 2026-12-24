@@ -235,7 +235,7 @@ class StateEncoder:
         # Team size (level, traits, augments, team-size items anywhere: GameData.team_size) minus slots used.
         elsewhere = [i for u in bench_units for i in u.get("items") or []] + [i for i in row.get("bench_items") or [] if i]
         team_size = g.team_size(level, lasting, elsewhere, row.get("augments") or []) if level else 0
-        slots_used = sum(g.slots(n) for n in lasting_names)
+        slots_used = sum(g.slots(n, lasting_names[:k].count(n)) for k, n in enumerate(lasting_names))
 
         parts = [
             self._scalars(row, game_start_sec),

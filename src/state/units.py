@@ -526,7 +526,7 @@ TEMP_MIN_FRAMES = 3       # temporary_units: frames of evidence needed (over the
 
 
 def temporary_units(rows: list[dict], read: list[int], rounds: list, counts: dict,
-                    extra=()) -> set[tuple]:
+                    extra=(), cloned=()) -> set[tuple]:
     """
     (round, champion) of temporary units: Set 18's Hireling / Late Bloomer ("a temporary
     3-star 1-cost with recommended items joins your team"), bought for a few gold, on the
@@ -556,7 +556,8 @@ def temporary_units(rows: list[dict], read: list[int], rounds: list, counts: dic
             board = [u for u in units if u["at"][0] == "h" and not u.get("loose")
                      and u.get("p", 0) >= SKEPTIC_SURE]
             sure[j].update((u["name"], u.get("star")) for u in board)
-            n = sum(1 for u in board if u["name"] not in extra)
+            names = [u["name"] for u in board if u["name"] not in extra]
+            n = len(names) - sum(max(0, names.count(c) - 1) for c in cloned)
             over[j] += counts.get(k) is not None and n > counts[k]
     out, before = set(), set()
     for j, key in enumerate(keys):
@@ -658,6 +659,15 @@ def board_stretches(cleaned: list[dict], read: list[int], rounds: list, gold: li
     return out
 
 
+def _slots_used(names: list[str], slots) -> int:
+    """Team slots these units take together (a champion's clones none)."""
+    have, used = Counter(), 0
+    for name in names:
+        used += slots(name, have[name])
+        have[name] += 1
+    return used
+
+
 def _stretch_board(cleaned: list[dict], ks: list[int], w: list[float], counts: dict, slots) -> Counter:
     """The champions (with copies) on the board throughout one stretch of read frames ks."""
     per = {k: defaultdict(list) for k in ks}          # frame -> champion -> confidences, best first
@@ -681,7 +691,7 @@ def _stretch_board(cleaned: list[dict], ks: list[int], w: list[float], counts: d
         target = value if n >= 2 else None
     chosen, used = Counter(), 0
     for score, c in cand:
-        need = slots(c)
+        need = slots(c, chosen[c])
         if target is None or need == 0:
             ok = score > 0
         else:                       # up to the counter's count, seen copies only
@@ -918,13 +928,13 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
                               "loose": bool(u and u.get("loose") and not hidden[k]),
                               "doubted": bool(u and u.get("doubted") and u["name"] == n)}
 
-    slots = base_slots = game.slots if game is not None else (lambda name: 1)
-    temps = temporary_units(rows, read, rounds, counts, always - {"_unknown"}) if rounds[0] is not None else set()
+    slots = base_slots = game.slots if game is not None else (lambda name, have=0: 1)
+    temps = temporary_units(rows, read, rounds, counts, always - {"_unknown"}, game.cloned if game is not None else ()) if rounds[0] is not None else set()
     stats["temporary_rounds"] = len({r for r, _ in temps})
 
     def slots_for(k):
         here = {name for r, name in temps if r == rounds[read[k]]}
-        return (lambda name: 0 if name in here else base_slots(name)) if here else base_slots
+        return (lambda name, have=0: 0 if name in here else base_slots(name, have)) if here else base_slots
 
     for k, i in enumerate(read):
         for u in cleaned[k].values():
@@ -981,18 +991,20 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
         if counts.get(k) is not None and (cap is None or counts[k] <= cap):
             cap = counts[k]                          # the game's own unit count is tighter
             stats["units_from_counter"] += 1
-            used_now = sum(slots(units[at]["name"]) for at in board)
+            used_now = _slots_used([units[at]["name"] for at in board], slots)
             stats["counter_more_than_read"] += used_now < cap
-        if cap is not None and sum(slots(units[at]["name"]) for at in board) > cap:
+        if cap is not None and _slots_used([units[at]["name"] for at in board], slots) > cap:
             stats["over_level_frames"] += 1
-            used = 0
+            used, have = 0, Counter()
             for at in board:                         # best supported first
-                need = slots(units[at]["name"])
+                name = units[at]["name"]
+                need = slots(name, have[name])
                 if used + need > cap:
                     del units[at]
                     stats["units_dropped_level"] += 1
                 else:
                     used += need
+                    have[name] += 1
 
         # The counter shows more units than were read: carry forward units seen
         # on the board in the last few read frames that have since vanished
@@ -1003,7 +1015,7 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
         bench_now = Counter(u["name"] for at, u in units.items() if at[0] == "s")
         if target is not None:
             board_now = [at for at in units if at[0] == "h"]
-            used = sum(slots(units[at]["name"]) for at in board_now)
+            used = _slots_used([units[at]["name"] for at in board_now], slots)
             if used < target:
                 window = {at: (u, k0) for at, (u, k0) in last_seen.items() if k - k0 <= CARRY_LOOKBACK}
                 # Most copies of each champion on the board in any one recent
@@ -1017,7 +1029,7 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
                 now = Counter(units[at]["name"] for at in board_now)
                 gone = [(at, u, k0) for at, (u, k0) in window.items() if at not in units]
                 for at, u, k0 in sorted(gone, key=lambda t: (-t[2], -t[1]["support"])):
-                    need = slots(u["name"])
+                    need = slots(u["name"], now[u["name"]])
                     if need == 0 or used + need > target or now[u["name"]] >= before[u["name"]]:
                         continue
                     if counts.get(k) is None and bench_now[u["name"]] > bench_before[u["name"]]:

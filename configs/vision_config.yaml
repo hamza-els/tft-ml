@@ -105,9 +105,11 @@ game_data:
   #   extra_items   trait-granted items missing from the set's item list, so they can be named
   #   unit_aliases  names folded into another unit because they look the same
   #   max_level     10 unless the set says otherwise
+  #   cloned        champions whose trait puts clones of them on the board: only one of them takes a team slot
   sets:
     TFTSet19:
       max_level: 11                    # Gu Feng: four scrolls open level 11
+      cloned: [Rakan]                  # Boy Band: two clones of him beside him
       extra_units:
         - Infernal Idol                # Rock 3
         - Training Dummy               # Dummify and other augments
