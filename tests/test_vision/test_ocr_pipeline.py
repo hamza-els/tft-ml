@@ -238,3 +238,53 @@ def test_eleven_xp_is_read_as_eleven_on_a_frame(mid_game):
     hud = HudDetector().detect(mid_game)
     values = extract_ui_values(_with_xp_strip("11of36", mid_game, hud.bottom_dx))
     assert (values["xp_current"], values["xp_needed"]) == (11, 36)
+
+
+# --- HP: a panel over the player list (2026-12-23, y9MEXIgsZhw/game_04 at 3-7: the team planner
+# covered it on the round's first reads, 9 was taken for his HP and the 41 seen later never read) ---
+
+LIST = [100.0, 73.0, 71.0, 66.0, 57.0, 44.0, 37.0]
+
+
+def _hp_reads(monkeypatch, readings):
+    """A cache whose frame i reads as readings[i] (the last one from then on); returns read(i)."""
+    from src.vision import ocr_pipeline
+    monkeypatch.setattr(ocr_pipeline, "read_hp", lambda i: readings[min(i, len(readings) - 1)])
+    cache = ocr_pipeline.OcrCache()
+    return cache, lambda i, rnd=(3, 7): cache.read_hp(i, rnd)
+
+
+def test_hp_reads_of_a_covered_list_do_not_settle_the_round(monkeypatch):
+    cache, read = _hp_reads(monkeypatch, [(9.0, [44.0, 37.0])] * 17 + [(41.0, LIST)])
+    out = [read(i) for i in range(40)]
+    assert out[-1] == (41.0, LIST)
+    assert 9.0 not in [own for own, _ in out]           # unread until the list shows, not a guess
+
+
+def test_a_long_covered_list_is_not_read_on_every_frame(monkeypatch):
+    cache, read = _hp_reads(monkeypatch, [(None, [])])
+    for i in range(100):
+        read(i)
+    assert cache.reads <= 4 + 100 / 4 + 1
+
+
+def test_hp_still_settles_after_two_whole_reads(monkeypatch):
+    cache, read = _hp_reads(monkeypatch, [(41.0, LIST)])
+    for i in range(10):
+        read(i)
+    assert cache.reads == 2
+
+
+def test_a_thin_list_late_in_the_game_counts_when_his_hp_follows_the_round_before(monkeypatch):
+    # K9afoFFDdHk/game_03 at 6-5: two players left, the grey 0s of the others unread
+    cache, read = _hp_reads(monkeypatch, [(12.0, LIST)] * 2 + [(2.0, [14.0, 0.0])])
+    read(0), read(1)
+    assert [read(i, (6, 5)) for i in range(2, 8)][-1] == (2.0, [14.0, 0.0])
+
+
+@pytest.mark.parametrize("before, misread", [(50.0, 9.0), (100.0, 10.0), (19.0, 73.0)])
+def test_a_thin_list_with_an_unlikely_hp_does_not_count(monkeypatch, before, misread):
+    # the three wrong rounds of the first 24 Set 19 games: a panel's numbers taken for his HP
+    cache, read = _hp_reads(monkeypatch, [(before, LIST)] * 2 + [(misread, [44.0, 37.0])])
+    read(0), read(1)
+    assert [read(i, (4, 1)) for i in range(2, 12)][-1] == (None, [])

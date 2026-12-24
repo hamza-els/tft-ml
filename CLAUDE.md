@@ -2,7 +2,9 @@
 
 ## Current priority (Hamza, 2026-12-23): Set 19
 
-Only the new set counts now. The full-frame Set 18 VODs were deleted on 2026-12-23 (their states, labels, crops and models are kept); the full pass over them is off. Steps: ~20 Set 19 games at 4 fps, unit names inferred from purchases, Hamza confirms them, train the Set 19 unit model, read units, clean. What changed in the set and what is still to do: `docs/superpowers/specs/2026-12-23-set19-review.md`.
+Only the new set counts now. The full-frame Set 18 VODs were deleted on 2026-12-23 (their states, labels, crops and models are kept); the full pass over them is off. Steps: ~20 Set 19 games at 4 fps, unit names inferred from purchases, Hamza confirms them, train the Set 19 unit model, read units, clean. What changed in the set: `docs/superpowers/specs/2026-12-23-set19-review.md`; what to do, in order: `docs/superpowers/plans/2026-12-23-set19.md`.
+
+**State (2026-12-23):** 24 games of 3 VODs (y9MEXIgsZhw, K9afoFFDdHk, LTMieHzCBSw) read at 4 fps and cleaned, without units: those wait for Hamza's confirmed labels (6,129 pictures queued). `assets/unit_classifier_set19.pt` is a trial model trained on unconfirmed names (`train_unit_classifier.py --unconfirmed 0.9`): don't read all games with it. 65-80 min per VOD without the download.
 
 - **VODs:** channel `https://www.youtube.com/@BoxBoxVoD/videos`, list `data/raw/urls_set19.txt`. Full frames stay until the Set 19 unit model is good.
 - **Set data** comes from MetaTFT (Community Dragon stopped at Set 18): `scripts/fetch_metatft_set.py`, then `scripts/switch_set_templates.py` for the augment templates. The set in use is `game_data.set` in the config, with one entry per set under `game_data.sets` (extra units, aliases, max level). Tests are pinned to Set 18 (`tests/conftest.py`).
@@ -10,6 +12,10 @@ Only the new set counts now. The full-frame Set 18 VODs were deleted on 2026-12-
 - **4 fps is the default** (`stream_extract.EXTRACT_FPS`). Frame numbers still count half seconds: frame n is at (n-1)/2 s, the frames in between are n.5, file `frame_041556_5.jpg` (`src/utils/frames.py`). `extract_states.py --fps 2.0` is that numbering unit and stays 2.0. The old path without `--stream` is still 2 fps: don't use it.
 - **Unit labels from purchases:** `scripts/infer_unit_labels.py --scan VOD...` (crops and looks), then `--name` (a card leaves the shop, a unit lands on the bench, it is followed by place and look; writes the queue); `scripts/confirm_units.py` is the window where Hamza confirms them, page per champion.
 - **Bottom bar** sits 72 px left in Set 19 (`bottom_bar_offsets`).
+- **The arena can change mid-game** (street, then concert stage from 3-1): `arena._home_by_colour` compares with nearby surely-own frames, not one look per game.
+- **HP reads of a covered player list don't count** (team planner, unit panel; `OcrCache.read_hp`): fewer than 3 other players read, unless his number follows from the round before. HP is None until the list shows; cleaning carries the last one.
+- **Augments change gold and XP rules** (Patient Study, Late Game Scaling, Pyramid Scheme, ...): not in the action reader yet (plan step 5). Otherwise Set 18's income rules hold (420 of 426 round changes).
+- 11 item icons are unnamed (`name_column_items.py`).
 - No Wisps in Set 19; their rules only react to the brown special card and stay silent.
 
 ## Action reader work, Set 18 (2026-12-04 to 2026-12-23, over)

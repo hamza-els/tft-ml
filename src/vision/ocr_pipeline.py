@@ -144,6 +144,10 @@ class OcrCache:
     HP_AGREE = 2               # own-HP readings that must agree before HP stops being read this round
     HP_MAX_READS = 4           # ...or give up after this many and take the most common
     HP_ROWS = 7                # ...and all seven other players were read (else the fullest list)
+    HP_SEEN = 3                # fewer others read than this: a panel covers the list, the read doesn't count...
+    HP_FALL, HP_HEAL = 30, 10  # ...unless his HP is at most this far from the round before (late in the
+                               # game the knocked-out players' grey 0s often go unread)
+    HP_RETRY = 4               # a list covered for HP_MAX_READS reads is tried again on every 4th frame
 
     def reset(self):
         self.seen: dict[str, tuple[np.ndarray, object, bool]] = {}   # key -> (text pixels, value, confirmed)
@@ -151,6 +155,8 @@ class OcrCache:
         self.hp: tuple[float | None, list[float]] = (None, [])
         self.hp_votes: list[float] = []
         self.hp_reads = 0
+        self.hp_covered = 0
+        self.hp_before: float | None = None      # his HP in the last round it was read
         self.reads = self.skips = 0
 
     def get(self, key: str, frame: np.ndarray, region: tuple[int, int, int, int], read):
@@ -182,20 +188,36 @@ class OcrCache:
     def read_hp(self, frame: np.ndarray, stage_round: tuple) -> tuple[float | None, list[float]]:
         """
         HP for this round, read on its first frames until two own-HP readings
-        agree and all seven other players' HP were read (a panel can hide the list on the
-        first frames), at most HP_MAX_READS times.
+        agree and all seven other players' HP were read, at most HP_MAX_READS times.
+
+        A read of a covered list (the team planner, a unit's info panel) doesn't count and its
+        numbers are not used: HP stays unread (None) until the list shows. Before 2026-12-23 such
+        reads used up the round's tries (y9MEXIgsZhw/game_04 at 3-7: 9 for 41, and the rest of
+        the game was then cut as another player's).
         """
         if None in stage_round:
             return self.hp
         if stage_round != self.hp_round:
-            self.hp_round, self.hp, self.hp_votes, self.hp_reads = stage_round, (None, []), [], 0
+            if self.hp[0] is not None:
+                self.hp_before = self.hp[0]
+            self.hp_round, self.hp, self.hp_votes = stage_round, (None, []), []
+            self.hp_reads = self.hp_covered = 0
         own, others = self.hp
         settled = own is not None and self.hp_votes.count(own) >= self.HP_AGREE and len(others) >= self.HP_ROWS
         if settled or self.hp_reads >= self.HP_MAX_READS:
             self.skips += 1
             return self.hp
+        if self.hp_covered >= self.HP_MAX_READS and (self.hp_covered - self.HP_MAX_READS) % self.HP_RETRY:
+            self.hp_covered += 1
+            self.skips += 1
+            return self.hp
         new_own, new_others = read_hp(frame)
         self.reads += 1
+        follows = (new_own is not None and self.hp_before is not None
+                   and -self.HP_FALL <= new_own - self.hp_before <= self.HP_HEAL)
+        if len(new_others) < self.HP_SEEN and not follows:
+            self.hp_covered += 1
+            return self.hp
         self.hp_reads += 1
         if new_own is not None:
             self.hp_votes.append(new_own)
