@@ -36,10 +36,8 @@ augment overlay and the units, by the same per-game functions the step
 scripts use (extract_states.process_game, read_augment_overlay.read_game,
 read_units.process_game), on the JPEGs just written, so the readings are
 those of the step scripts and the models see the input they were trained on.
-Decoding leaves the GPU idle and ~40% of the CPU free; a reading worker holds
-~2.5 GB (EasyOCR + classifiers), so while decoding only as many run as free
-RAM and commit allow (readers_while_decoding: 1, or 2 with ~9.5 GB free), read_jobs
-after. Checked 2026-11-22 on a 90-min clip of OGLPl4JkAmQ (scripts/test_stream_read.py):
+A reading worker holds ~1.5 GB of RAM and ~3 GB of commit (EasyOCR + classifiers), so
+while decoding only as many run as fit (readers_while_decoding), read_jobs after. Checked 2026-11-22 on a 90-min clip of OGLPl4JkAmQ (scripts/test_stream_read.py):
 kept frames, all 5,280 state rows and the overlay identical to the step scripts';
 18.2 -> 16.6 min there (its long last game is read after decoding either way),
 ~25-45% estimated for a whole VOD (1 or 2 readers while decoding), unmeasured.
@@ -496,13 +494,22 @@ def read_run(folder: str, states_dir: str, overlay_frames: int = 25) -> dict:
 # ── whole video ─────────────────────────────────────────────────────────────
 
 STREAM_READ_MARK = ".stream_read"
-DECODE_GB, READER_GB, SPARE_GB = 3.5, 2.5, 1.0     # 3 decode workers + their ffmpegs; one reading worker
+# (RAM, commit) in GB, measured 2026-12-24: 3 decode workers with their ffmpegs, one reading worker, and what stays free
+DECODING_GB, READER_GB, SPARE_GB = (1.6, 3.6), (1.5, 3.0), (0.7, 2.0)
+
+
+def readers_that_fit(ram: float, commit: float | None, jobs: int) -> int:
+    """Reading workers (1 to jobs) with room beside the decoders, in RAM and in commit (page file; None: unknown)."""
+    fit = [int((free - used - spare + 1e-9) // each) for free, used, spare, each
+           in zip((ram, commit), DECODING_GB, SPARE_GB, READER_GB) if free is not None]
+    return max(1, min(jobs, *fit))
+
 
 
 def readers_while_decoding(read_jobs: int) -> tuple[int, str]:
     """
     Reading workers that fit next to the decoders, from free RAM and free commit (page file)
-    before decoding starts: 2 only with room for both, else 1. RAM is 15.6 GB and VS Code,
+    before decoding starts (readers_that_fit). RAM is 15.6 GB and VS Code,
     browsers and Claude sessions take ~10 GB; the page file is on C:, and running out of
     commit is what killed a run on 2026-11-19 ("paging file is too small").
     """
@@ -524,8 +531,7 @@ def readers_while_decoding(read_jobs: int) -> tuple[int, str]:
             commit = ms.ullAvailPageFile / 1e9
     except (AttributeError, OSError):
         pass
-    room = phys if commit is None else min(phys, commit)
-    n = max(1, min(read_jobs, int((room - DECODE_GB - SPARE_GB) // READER_GB)))
+    n = readers_that_fit(phys, commit, read_jobs)
     why = f"{phys:.1f} GB RAM free" + (f", {commit:.1f} GB commit free" if commit is not None else "")
     return n, why
 

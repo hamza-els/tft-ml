@@ -178,3 +178,14 @@ def test_a_frame_is_put_together_from_the_pipes_pieces():
     first, second = se._read_frame(pipe, (10, 20, 3)), se._read_frame(pipe, (10, 20, 3))
     assert first.shape == (10, 20, 3) and first.tobytes() == data
     assert second is None                                      # the video ended inside a frame
+
+
+@pytest.mark.parametrize("ram, commit, jobs, readers", [
+    (5.6, 29.0, 3, 2),          # this PC on 2026-12-24, VS Code and a browser open
+    (12.0, 40.0, 3, 3),         # never more than asked for
+    (5.6, 9.0, 3, 1),           # the page file is what runs out (2026-11-19, 2026-11-24)
+    (1.0, 2.0, 3, 1),           # one always
+    (7.5, None, 3, 3),
+])
+def test_readers_beside_the_decoders_fit_in_ram_and_in_the_page_file(ram, commit, jobs, readers):
+    assert se.readers_that_fit(ram, commit, jobs) == readers
