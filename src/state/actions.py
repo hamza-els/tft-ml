@@ -8,6 +8,7 @@ are out of scope for now.
   reroll     the shop
   buy_xp     4 XP for 4 gold (level reached)
   to_board / to_bench / move_board / move_bench   a unit moved (from, to; swaps marked)
+  equip / unequip / use_item   items onto and off units, consumables used (src/state/equips.py)
   gain       a unit that came for free (loot, augment, trait); not his choice
   star_up    copies combined into a higher star; follows a buy, not an action itself. A bought
              copy that merged has "into" (the star-up's spot) instead of "to" (Hamza 2026-12-04:
@@ -61,6 +62,7 @@ import numpy as np
 from scipy.optimize import linear_sum_assignment
 
 from src.state.economy import ROUND_XP, WIN_GOLD, is_next, is_pve, round_income, win_rows
+from src.state.equips import equip_actions
 from src.state.events import purchases, read_shops
 from src.state.trait_fit import fitter
 from src.state.units import sell_panel
@@ -837,6 +839,13 @@ def derive_actions(rows: list[dict], game, debug: list | None = None) -> tuple[l
     stats.update(trait_witness(actions, rows, game))
     for a in actions:
         a.pop("unit_state_frame", None)
+    items, item_stats = equip_actions(rows, game)
+    stats.update(item_stats)
+    for a in items:
+        a["stretch"] = None
+        stats[a["kind"]] += 1
+        stats[a["kind"] + "_confirmed"] += a["confirmed"]
+    actions = sorted(actions + items, key=lambda a: a["frame"])      # each list is in order already: ties keep theirs
     return actions, stats
 
 

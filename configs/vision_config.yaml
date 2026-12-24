@@ -121,6 +121,9 @@ game_data:
         - Rainstick
         - Steel Drums
         - Ukelele
+      item_aliases:                    # listed with the emblem's own picture; what he holds is the emblem
+        Heartsteel Prismatic Quest: Heartsteel Emblem
+        KDA Prismatic Quest: K/DA Emblem
     TFTSet18:
       extra_units:
         - Stonebark Tree               # Elderwood (also the Potted Stonebark augment)
@@ -172,6 +175,7 @@ item_column:
   empty_below: 25                      # mean brightness of an empty (black) slot
   min_contrast: 30                     # below this the slot shows flat scenery, not an icon
   match_margin: 4                      # px trimmed from each edge before matching
+  laurel_min: 0.6                      # a Radiant item's corner laurel: 0.73+ with it, 0.43 or less without
   seen_dir: "assets/templates/items_seen"   # icons cut from footage (harvest_item_icons.py)
   seen_threshold: 0.85                 # match against icons cut from footage
   official_threshold: 0.75             # match against official art (weaker likeness)

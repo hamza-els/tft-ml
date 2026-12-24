@@ -1437,3 +1437,15 @@ def test_the_panel_may_be_ahead_of_the_cleaned_board():
     game, rows = _with_panel([_row(10 + k, 10, SHOP_19, **(off if k < 3 else on)) for k in range(7)])
     rows[2]["traits_raw"] = rows[3]["traits_raw"]
     assert [a["traits"] for a in derive_actions(rows, game)[0]] == ["agree"]
+
+
+def test_an_item_put_on_is_an_action_too():
+    rows = [_row(k, 10, SHOP_A, board=[("Yorick", 1, (0, 0))]) for k in range(10, 17)]
+    for r in rows:
+        on = r["frame"] >= 13
+        r["bench_items"] = [] if on else ["Recurve Bow"]
+        r["board"][0]["items"] = ["Recurve Bow"] if on else []
+    actions, stats = derive_actions(rows, load_game_data())
+    assert [(a["kind"], a["item"], a["name"], a["state_frame"], a["frame"]) for a in actions] == [
+        ("equip", "Recurve Bow", "Yorick", 12, 13)]
+    assert proven(actions[0]) and stats["equip"] == stats["equip_confirmed"] == 1

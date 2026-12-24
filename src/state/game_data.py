@@ -304,9 +304,15 @@ def load_game_data(set_name: str | None = None) -> GameData:
     own = (vision_cfg["game_data"].get("sets") or {}).get(set_name) or {}      # what the set's files leave out
     for name in own.get("extra_items") or []:
         items.setdefault(name, {"api_name": None, "kind": "trait", "recipe": []})
+    # entries that are another item under a second name (same picture): folded like bundles
+    second_names = {a: b for a, b in (own.get("item_aliases") or {}).items() if a in items}
+    for name in second_names:
+        items.pop(name)
     extra = own.get("extra_units") or []
     aug_path = path.with_name(f"{set_name}_augments.json")
     augments = json.loads(aug_path.read_text(encoding="utf-8")) if aug_path.exists() else {}
     aliases = own.get("unit_aliases") or {}
-    return GameData(json.loads(path.read_text(encoding="utf-8")), items, extra, augments, aliases,
+    game = GameData(json.loads(path.read_text(encoding="utf-8")), items, extra, augments, aliases,
                     own.get("max_level", 10))
+    game.item_aliases.update(second_names)
+    return game

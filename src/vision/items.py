@@ -72,7 +72,7 @@ class _TemplateSet:
 
 
 class ItemColumnReader:
-    def __init__(self, cfg: dict | None = None):
+    def __init__(self, cfg: dict | None = None, game=None):
         cfg = cfg or vision_cfg["item_column"]
         self.x, self.y = int(cfg["x"]), int(cfg["y"])
         self.size = int(cfg["slot_size"])
@@ -95,11 +95,16 @@ class ItemColumnReader:
         tip = cv2.imread(str(_ROOT / "assets" / "templates" / "hud" / "cursor_tip.png"), cv2.IMREAD_GRAYSCALE)
         self.cursor_tip = None if tip is None else (tip > 127).astype(np.float32)
         self.cursor_threshold = float(cfg.get("cursor_threshold", 0.75))
+        # The gold laurel in the bottom-right corner of a Radiant item, the only thing (with a brighter
+        # frame, which hovering also gives) that tells it from the normal one.
+        self.laurel = cv2.imread(str(_ROOT / "assets" / "templates" / "hud" / "radiant_laurel.png"))
+        self.laurel_min = float(cfg.get("laurel_min", 0.6))
 
         # Bundles ("2 Reforgers": same icon as "Reforger") and loot rewards ("10 gold") are no
         # column items: official art of those is not loaded, and names are folded on the way out.
         from src.state.game_data import load_game_data
-        game = load_game_data()                       # templates of other sets' items are not used
+        game = game or load_game_data()               # templates of other sets' items are not used
+        self.items = game.items
         self.aliases = game.item_aliases
         self.icon_name = game.icon_name
         self.seen = _TemplateSet(self.icon_size, int(cfg["match_margin"]))
@@ -242,7 +247,18 @@ class ItemColumnReader:
             base = self.aliases[base]
             if base is None:
                 return None
+        plain = base.removeprefix("Radiant ")          # the template's own word on it doesn't count
+        if f"Radiant {plain}" in self.items and plain in self.items:
+            base = f"Radiant {plain}" if self.radiant(icon) else plain
         return base + (f"~{tag}" if tag else "")
+
+    def radiant(self, icon: np.ndarray) -> bool:
+        """
+        Whether an icon has the Radiant laurel. On 639 column icons of 24 Set 19 games (2026-12-24): 0.73 or
+        more with it, 0.43 or less without; the mouse cursor on the corner hides it (then: not Radiant).
+        """
+        corner = cv2.resize(icon, (42, 42))[20:, 20:] if icon.shape[:2] != (42, 42) else icon[20:, 20:]
+        return float(cv2.matchTemplate(corner, self.laurel, cv2.TM_CCOEFF_NORMED).max()) >= self.laurel_min
 
     def names(self, column: list[tuple[np.ndarray, bool]]) -> list[str | None]:
         """Item names of a column() reading; None = an item that can't be read (no template yet,
