@@ -21,6 +21,9 @@ frames (own-board and away separately) are aligned first: the shift (own board: 
 -100..+100 px) whose crops the current classifier reads as the known bench most often, kept only
 when that is at least --min-agree of the known units (a check on the bench itself too).
 
+Anvils have no health bar: their slot counts as empty, so a slot model that knows them (this set's or last set's,
+--objects) names them, in the fights and on every 8th own-board planning frame; a slot it isn't sure of is left out.
+
 Every slot of up to --per-fight own-board and --per-fight-away away frames per fight (spread evenly) is cut with the fixed
 slot window and labelled with that bench's champion, or `_none` when the slot was empty
 (kept with probability --empty-share). Crops go to ~/tft_data/unit_crops/auto_bench/,
@@ -45,6 +48,7 @@ import cv2
 from src.utils import paths
 from src.vision.bench import BENCH_OBJECTS, BenchSlots, game_bench
 from src.vision.tooltip import panel_in_crop
+from src.vision.unit_classifier import SLOT_WEIGHTS, UnitClassifier
 from src.vision.unit_reader import slot_crops
 from src.utils.frames import frame_name, frame_tag
 
@@ -52,6 +56,8 @@ AWAY_SHIFTS = list(range(-100, 101, 10))
 
 OUT = paths.CROPS / "auto_bench"          # per set (paths.SET_SUFFIX)
 NONE = "_none"
+OBJECT_SURE, OBJECT_MAYBE = 0.9, 0.2      # an anvil is labelled as one from here; not called empty from here
+PLANNING_STEP = 8                         # own-board planning frames looked at for anvils: every so many
 
 
 def bench_of(units) -> dict:
@@ -97,6 +103,34 @@ def fights(clean: list[dict], raw: dict) -> list[tuple[dict, list[int]]]:
     return out
 
 
+def slot_label(known: str | None, thing: tuple[str, float] | None) -> str | None:
+    """
+    What one slot's crop is: the unit known to stand there, the bench object (anvil) a model is sure of, "_none",
+    or None (may be an anvil: they have no health bar, so the bench calls their slot empty).
+    """
+    if known:
+        return known
+    name, p = thing or (None, 0.0)
+    return name if p >= OBJECT_SURE else None if p >= OBJECT_MAYBE else NONE
+
+
+def shows_bench(names: list[str], known: dict, agree: float = 0.5) -> bool:
+    """
+    Whether one frame shows the bench it should, by the unit model's reading of each slot: an away fight starts on his
+    own arena with the units already gone, and other players' arenas come in between.
+    """
+    return sum(names[s] == n for s, n in known.items()) >= agree * len(known)
+
+
+def objects_in(clf, crops) -> list[tuple[str, float] | None]:
+    """The likeliest bench object of each crop, None without a model that knows them."""
+    at = [i for i, c in enumerate(clf.classes) if c in BENCH_OBJECTS] if clf else []
+    if not at:
+        return [None] * len(crops)
+    probs = clf.probabilities(crops)[:, at]
+    return [(clf.classes[at[int(p.argmax())]], float(p.max())) for p in probs]
+
+
 def align(frames: list, known: dict, bench, clf, shifts: list[int]) -> tuple[int, float]:
     """(shift, share of known units read right at it) over a fight's frames; ties -> smallest shift."""
     if not known:
@@ -112,6 +146,10 @@ def align(frames: list, known: dict, bench, clf, shifts: list[int]) -> tuple[int
     return best
 
 
+def anvil_rows(clean: list[dict]) -> list[dict]:
+    return [r for r in clean if r.get("home_board") and r.get("planning")][::PLANNING_STEP]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--vods", nargs="*", help="default: every VOD with full frames")
@@ -120,6 +158,8 @@ def main():
     ap.add_argument("--empty-share", type=float, default=0.3, help="share of empty slots kept as _none")
     ap.add_argument("--min-agree", type=float, default=0.5,
                     help="a fight's frames are used only when the aligned crops read this share of the known bench")
+    ap.add_argument("--objects", type=Path, nargs="*", default=[SLOT_WEIGHTS, SLOT_WEIGHTS.with_name("bench_slot_classifier.pt")],
+                    help="models that know the anvils, the first that exists is used (they look the same in every set)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", type=Path, default=OUT, help="folder for images/, labels.json and where.json")
     args = ap.parse_args()
@@ -128,9 +168,8 @@ def main():
     vods = args.vods or sorted(p.name for p in frames_root.iterdir()
                                if p.is_dir() and any(p.glob("game_*/frame_*.jpg")))
     out = args.out
-    from src.vision.unit_classifier import UnitClassifier
     clf = UnitClassifier()
-    objects = [i for i, c in enumerate(clf.classes) if c in BENCH_OBJECTS]
+    known_objects = next((UnitClassifier(p) for p in args.objects if p.exists()), None)
     (out / "images").mkdir(parents=True, exist_ok=True)
     labels, where = {}, {}
     stats = Counter()
@@ -166,14 +205,17 @@ def main():
                       f = clean[i]["frame"]
                       covered = bench.covered(frame)
                       crops = slot_crops(frame, bench, dx)
-                      # "empty" by the health bars may be an anvil, which has none: not a label then
-                      p_object = clf.probabilities(crops)[:, objects].sum(axis=1) if objects else [0.0] * len(crops)
+                      names = [clf.classes[int(p.argmax())] for p in clf.probabilities(crops)]
+                      if not shows_bench(names, known, args.min_agree):
+                          stats[f"{kind} frames without the bench"] += 1
+                          continue
+                      things = objects_in(known_objects, crops)
                       for s, crop in enumerate(crops):
                         if covered[s] or panel_in_crop(crop):
                             stats["covered"] += 1
                             continue
-                        label = known.get(s, NONE)
-                        if label == NONE and p_object[s] >= 0.2:
+                        label = slot_label(known.get(s), things[s])
+                        if label is None:
                             stats["maybe anvil"] += 1
                             continue
                         if label == NONE and rng.random() > args.empty_share:
@@ -182,7 +224,19 @@ def main():
                         cv2.imwrite(str(out / "images" / name), crop, [cv2.IMWRITE_JPEG_QUALITY, 95])
                         labels[name] = label
                         where[name] = {"kind": kind, "dx": dx}
-                        stats[f"{kind} {'empty' if label == NONE else 'unit'}"] += 1
+                        stats[f"{kind} {'empty' if label == NONE else 'anvil' if label in BENCH_OBJECTS else 'unit'}"] += 1
+            for r in anvil_rows(clean) if known_objects else []:
+                frame = cv2.imread(str(frames_root / vod / game / frame_name(r["frame"])))
+                if frame is None:
+                    continue
+                crops, taken = slot_crops(frame, fitted, 0), bench_of(r.get("bench"))
+                for s, thing in enumerate(objects_in(known_objects, crops)):
+                    if s in taken or slot_label(None, thing) in (None, NONE):
+                        continue
+                    name = f"{vod}__{game}__{frame_tag(r['frame'])}__s{s}__home+0.jpg"
+                    cv2.imwrite(str(out / "images" / name), crops[s], [cv2.IMWRITE_JPEG_QUALITY, 95])
+                    labels[name], where[name] = thing[0], {"kind": "home", "dx": 0}
+                    stats["planning anvil"] += 1
         print(f"{vod}: {dict(stats)}", flush=True)
     (out / "labels.json").write_text(json.dumps(labels, indent=0), encoding="utf-8")
     (out / "where.json").write_text(json.dumps(where, indent=0), encoding="utf-8")
