@@ -58,3 +58,29 @@ def test_patient_study_after_a_lost_fight():
     rows = _rows([((3, 2), 20, 4), ((3, 3), 27, 9)], ["Patient Study"])
     actions, stats = derive_actions(rows, load_game_data())
     assert [a["kind"] for a in actions if a["kind"] != "income"] == [] and not stats["stretch_xp_odd"]
+
+
+# from the texts on the choice cards (2026-12-24)
+
+@pytest.mark.parametrize("new, augments, amounts", [
+    ((3, 1), ["Epoch"], (6, 10, 2)),                     # every stage start: 4 XP, Epoch+ (one name here) 8
+    ((3, 2), ["Epoch"], (2,)),
+    ((3, 3), ["Clear Mind"], (2, 5, 3)),                 # 3 when the bench is empty at the end of a player combat
+    ((3, 1), ["Clear Mind"], (2,)),
+    ((2, 4), ["Time Skip"], (2, 34)),                    # 32 once, three rounds after the pick
+])
+def test_xp_from_the_card_texts(new, augments, amounts):
+    assert round_xp(new, augments) == amounts
+
+
+def test_epoch_is_not_bought():
+    rows = _rows([((3, 7), 20, 4), ((4, 1), 27, 10)], ["Epoch"])
+    actions, _ = derive_actions(rows, load_game_data())
+    assert [a["kind"] for a in actions if a["kind"] != "income"] == []
+
+
+def test_upward_mobility_makes_xp_cheaper():
+    """Buying XP costs 1 less: 3 gold for 4 XP closes the gold."""
+    rows = _rows([((3, 2), 20, 4), ((3, 3), 24, 10)], ["Upward Mobility"])            # 7 gold came, 3 spent
+    actions, _ = derive_actions(rows, load_game_data())
+    assert [(a["kind"], proven(a)) for a in actions if a["kind"] != "income"] == [("buy_xp", True)]

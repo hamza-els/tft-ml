@@ -56,6 +56,7 @@ def is_fight(rnd: tuple) -> bool:
 
 
 STUDY = (2, 3)                             # Patient Study: XP after a player fight, won or lost
+EPOCH, CLEAR_MIND, TIME_SKIP = (4, 8), 3, 32
 
 
 def round_xp(rnd: tuple, augments=()) -> tuple[int, ...]:
@@ -63,13 +64,29 @@ def round_xp(rnd: tuple, augments=()) -> tuple[int, ...]:
     XP that can come as round rnd starts, likeliest first: 2 every round. Seen on footage (2026-12-24, every round
     change of 3 games): Late Game Scaling 4 in all at the start of a round against a player (LTMieHzCBSw/game_07),
     Patient Study 2 for a win and 3 for a loss once such a round is over, a moment before the next or with it.
+    From the texts on the choice cards: Epoch (and Epoch+, one name here) 4 / 8 at every stage start, Clear Mind 3 after
+    a player fight with an empty bench, Time Skip 32 once, three rounds after its pick.
     """
-    if "Late Game Scaling" in (augments or ()) and is_fight(rnd):
-        return 2 * ROUND_XP, ROUND_XP
+    had = augments or ()
     before = (rnd[0], rnd[1] - 1) if rnd[1] > 1 else (rnd[0] - 1, LAST_ROUND.get(rnd[0] - 1, 7))
-    if "Patient Study" in (augments or ()) and is_fight(before):
-        return tuple(ROUND_XP + x for x in STUDY) + (ROUND_XP, STUDY[1])
-    return (ROUND_XP,)
+    if "Late Game Scaling" in had and is_fight(rnd):
+        out = [2 * ROUND_XP, ROUND_XP]
+    elif "Patient Study" in had and is_fight(before):
+        out = [ROUND_XP + x for x in STUDY] + [ROUND_XP, STUDY[1]]
+    else:
+        out = [ROUND_XP]
+    if "Epoch" in had and rnd[1] == 1 and rnd[0] >= 2:
+        out = [out[0] + x for x in EPOCH] + out
+    if "Clear Mind" in had and is_fight(before):
+        out += [out[0] + CLEAR_MIND, CLEAR_MIND]
+    if "Time Skip" in had:
+        out.append(out[0] + TIME_SKIP)
+    return tuple(dict.fromkeys(out))
+
+
+def xp_cost(augments=()) -> int:
+    """Gold for one XP buy (4 XP)."""
+    return 3 if "Upward Mobility" in (augments or ()) else 4
 
 
 def win_rows(rows: list[dict]) -> set[int]:

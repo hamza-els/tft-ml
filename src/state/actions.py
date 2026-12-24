@@ -61,7 +61,7 @@ from itertools import combinations
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-from src.state.economy import STUDY, WIN_GOLD, is_fight, is_next, is_pve, round_income, round_xp, win_rows
+from src.state.economy import STUDY, WIN_GOLD, is_fight, is_next, is_pve, round_income, round_xp, win_rows, xp_cost
 from src.state.equips import equip_actions
 from src.state.events import purchases, read_shops
 from src.state.trait_fit import fitter
@@ -1175,6 +1175,7 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
         special: gold gone that nothing explains was spent on a special card, when the last slot allows it.
         """
         ra, rb = rows[a], rows[b]
+        cost_xp = xp_cost(rb.get("augments"))
         crosses = _round(ra) != _round(rb)
         ev = [e for e in unit_events if a < e["_row"] <= b]
         dg = gold[b] - gold[a]
@@ -1242,7 +1243,7 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
         val = {id(e): price_of(e) for e in sells}
         effects = ([(e.get("_srow", e["_row"] - 1), e["_row"], -cost[id(e)], id(e)) for e in buys]
                    + [(e["_srow"], e["_row"], val[id(e)], id(e)) for e in sells]
-                   + [(a, b, -XP_COST, 0)] * X + [(a, b, -REROLL_COST, 0)] * turns)
+                   + [(a, b, -cost_xp, 0)] * X + [(a, b, -REROLL_COST, 0)] * turns)
         rules = paid_by_rule(a, b, effects)
         special_ok = special_gone(shops, a, b, game) if special and not crosses else None
         if special_ok and any(r.get("shop_kinds") for r in rows[a:b + 1]) and not any(
@@ -1269,7 +1270,7 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
                     for drops in combinations(sells, k_drop):
                         g, d = {id(e) for e in gains} | free, {id(e) for e in drops}
                         resid = (dg - ruled - sum(v for k, v in val.items() if k not in d)
-                                 + sum(v for k, v in cost.items() if k not in g) + XP_COST * X)
+                                 + sum(v for k, v in cost.items() if k not in g) + cost_xp * X)
                         if special and special_ok and not turns and all(q in d for q in val) and 0 < -resid <= SPECIAL_MAX_SPENT and -resid != special_ok[1]:
                             j = next((i for i in range(a + 1, b + 1) if gold[i] is not None and gold[i] < gold[a]), b)
                             card = {"kind": "buy_special", "slot": SPECIAL_SLOT, "cost": -resid, "_row": j,
@@ -1299,7 +1300,7 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
                 return bool(around) and not any(e["name"] in sh for sh in around)
             never = {id(e) for e in buys if e.get("_free") or unsold(e)}
             for ruled, why in rules if never else ():
-                resid = dg - ruled - sum(val.values()) + sum(v for k, v in cost.items() if k not in never) + XP_COST * X
+                resid = dg - ruled - sum(val.values()) + sum(v for k, v in cost.items() if k not in never) + cost_xp * X
                 R = -resid // REROLL_COST
                 out = {"ev": ev + extra, "g": never, "d": set(), "X": X, "cost": cost, "val": val, "free_rows": drops_f,
                        "ruled": why}
@@ -1315,7 +1316,7 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
                 return None
             # gold that came from no action of his: orbs, augments, traits
             for ruled, why in rules:
-                resid = dg - ruled - sum(val.values()) + sum(cost.values()) + XP_COST * X
+                resid = dg - ruled - sum(val.values()) + sum(cost.values()) + cost_xp * X
                 if resid > 0 and (F or not (shop_known and shop_new)):
                     return {"status": "income", "ev": ev + extra, "g": set(), "d": set(), "R": 0, "X": X,
                             "cost": cost, "val": val, "income": resid, "free_rows": drops_f, "ruled": why}
