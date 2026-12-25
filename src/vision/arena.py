@@ -276,6 +276,7 @@ COUNTDOWN_S = (2.0, 8.0)             # how long the "Combat" countdown stands be
 # When a fight starts, in seconds from the last sight of the round before (53 Set 19 games, 2026-12-25: 525 of 636
 # countdowns found in ordinary rounds at 27-42, the others at 57-80, which is overtime; 104 of 127 in augment rounds
 # at 48-56). x-7: the monsters' rounds.
+SECOND_REFILL = 0.3                  # the countdown's last second can fall between two kept frames
 FIGHT_STARTS = {"augment": (45.0, 58.0), "pve": (16.0, 26.0), "other": (26.0, 44.0)}
 AUGMENT_ROUNDS = ((2, 1), (3, 2), (4, 2))
 
@@ -296,7 +297,7 @@ def _countdown(rows: list[dict], group: list[int], since: float | None, window: 
         for (_, before, _), (_, now, value) in zip(seen[k:], seen[k + 1:]):
             if now - sec > COUNTDOWN_S[1]:
                 break
-            if value - low >= FULL_REFILL and now - sec >= COUNTDOWN_S[0] \
+            if value - low >= SECOND_REFILL and now - sec >= COUNTDOWN_S[0] \
                     and fill - low >= FAST_DRAIN_PER_S * (before - sec):
                 return i
             low = min(low, value)

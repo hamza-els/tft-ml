@@ -340,3 +340,10 @@ def test_a_round_first_seen_mid_fight_keeps_its_fight():
     rows = [_timed(100, 0.6, rnd=7), *_run(110, 0.9, 0.5, 0.12, step=9), _timed(140, 0.95), _timed(144, 0.95)]
     before = planning_rows(rows[1:4], CFG, landing=False)
     assert planning_rows(rows, CFG, landing=False)[1:4] == before
+
+
+def test_a_countdown_whose_end_fell_between_two_kept_frames():
+    """11q1c-qgT18/game_03 3-2: 0.0, 0.947, 0.685, 0.568, then the fight's timer at 0.922."""
+    rows = _round_before() + [_unread(99)] + _run(100, 0.42, 0.83) + _run(110, 0.7, 0.3, 0.1, step=9) \
+        + [_timed(130, 0.947), _timed(131.2, 0.685), _timed(131.7, 0.568), _timed(136.7, 0.922)]
+    assert planning_rows(rows, CFG, landing=False)[4:] == [True] * 5 + [False] * 4
