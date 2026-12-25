@@ -10,10 +10,19 @@ def _clean(raw, bought=()):
     return [{"frame": r["frame"], **({"bought": list(dict(bought)[r["frame"]])} if r["frame"] in dict(bought) else {})} for r in raw]
 
 
+def _labels(name, n, games):
+    return {f"vod__game_{i % games:02d}__f{i:06d}__{name}.jpg": name for i in range(n)}
+
+
 def test_champions_with_few_labels_and_those_with_none():
-    labels = {f"a{i}": "Swain" for i in range(80)} | {"b": "Tristana", "c": "Akali (True Damage)"}
-    got = ku.few_labels(["Swain", "Tristana", "Teemo", "Akali (True Damage)", "Akali (K/DA)"], labels.values(), few=60)
+    labels = _labels("Swain", 80, 9) | _labels("Tristana", 1, 1) | _labels("Akali (True Damage)", 1, 1)
+    got = ku.few_labels(["Swain", "Tristana", "Teemo", "Akali (True Damage)", "Akali (K/DA)"], labels)
     assert got == {"Tristana": 1, "Teemo": 0, "Akali (True Damage)": 1, "Akali (K/DA)": 0}
+
+
+def test_many_pictures_of_a_few_games_are_still_few():
+    assert ku.few_labels(["Evelynn"], _labels("Evelynn", 90, ku.FEW_GAMES - 1)) == {"Evelynn": 90}
+    assert ku.few_labels(["Evelynn"], _labels("Evelynn", 90, ku.FEW_GAMES)) == {}
 
 
 def test_a_rare_champion_is_kept_all_over_the_game_but_not_every_frame():

@@ -3,7 +3,7 @@ Pictures of units to label later, cut before a VOD's frames are deleted (Hamza, 
 champion it has no pictures of (Teemo, Baron Nashor, Akali (K/DA) on that day), and once the frames are gone there is
 nothing to label. Kept per game:
 
-    rare      units read as a champion with fewer than FEW labelled pictures, spread over the game
+    rare      units read as a champion with few labelled pictures or from few games, spread over the game
     bought    what stands on a bench place that was empty before such a champion was bought, whatever it was read as
     unsure    the units the model was least sure of
 
@@ -20,7 +20,7 @@ from src.state.game_data import split_form
 from src.utils.files import replace_file
 from src.utils.frames import frame_name, frame_tag
 
-FEW = 45               # labelled pictures a champion needs before it is no longer looked for
+FEW, FEW_GAMES = 45, 4 # labelled pictures, and games they come from, before a champion is no longer looked for
 WAITING_MAX = 200      # pictures of one champion waiting to be confirmed
 PER_CHAMPION = 40      # a game, of a champion with fewer than HARDLY labelled pictures
 HARDLY, PER_KNOWN = 20, 12     # and of the others: many games are worth more than many pictures of one
@@ -32,10 +32,12 @@ LASTS = 4              # readings in that moment: an effect over a known unit is
 SURE = 0.9
 
 
-def few_labels(names, labels, few: int = FEW) -> dict[str, int]:
-    """{champion: labelled pictures} for those with fewer than `few`."""
-    n = Counter(labels)
-    return {name: n[name] for name in names if n[name] < few}
+def few_labels(names, labels: dict[str, str]) -> dict[str, int]:
+    """{champion: labelled pictures} for those with fewer than FEW, or from fewer than FEW_GAMES. labels: {picture: name}."""
+    n, games = Counter(labels.values()), {}
+    for picture, name in labels.items():
+        games.setdefault(name, set()).add(tuple(picture.split("__")[:2]))
+    return {name: n[name] for name in names if n[name] < FEW or len(games[name]) < FEW_GAMES}
 
 
 def still_wanted(rare: dict[str, int], waiting: dict) -> dict[str, int]:
@@ -149,10 +151,10 @@ def keep_vod(frames_dir: Path, states_dir: Path, games: list[str]) -> dict[str, 
     from src.vision.bench import game_bench
     frames_dir, states_dir = Path(frames_dir), Path(states_dir)
     labels = _read(paths.CROP_DIR / "labels.json")
-    machine = [n for d in ("panel", "panel2", "idol") for n in _read(paths.CROPS / d / "labels.json").values()]
+    machine = {f: n for d in ("panel", "panel2", "idol") for f, n in _read(paths.CROPS / d / "labels.json").items()}
     queue_path, index_path = paths.CROPS / "kept_queue.json", paths.CROP_DIR / "index.json"
     queue, index, count = _read(queue_path), _read(index_path), Counter()
-    rare = few_labels(load_game_data().label_names, [*labels.values(), *machine])
+    rare = few_labels(load_game_data().label_names, machine | labels)
     for game in games:
         clean_path = states_dir / f"{game}.clean.jsonl"
         if not clean_path.exists():
