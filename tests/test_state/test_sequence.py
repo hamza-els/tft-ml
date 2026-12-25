@@ -315,3 +315,60 @@ def test_unit_in_the_hand_survives_cleaning():
     cleaned = clean_game(rows)
     assert _col(cleaned[2:], "in_hand") == [{"slot": 4, "name": "Azir", "p": 0.95}] * 2
     assert not any("in_hand" in r for r in cleaned[:2]) and not any("grab_slot" in r for r in cleaned)
+
+
+def test_an_augment_starts_when_its_icon_shows_not_with_the_round():
+    """While the choice is open the bar still shows one icon less (9UQXNhcp0Xc/game_04 19698-19740)."""
+    from src.state.sequence import wait_for_icon
+    rounds = [(2, 7)] * 2 + [(3, 2)] * 6 + [(3, 3)] * 2
+    icons = [1, 1, 1, None, 1, 0, 2, 2, 2, 2]
+    assert wait_for_icon([0, 2], rounds, icons) == [0, 6]
+
+
+def test_one_misread_icon_is_not_the_pick():
+    from src.state.sequence import wait_for_icon
+    rounds = [(3, 2)] * 6
+    assert wait_for_icon([0, 0], rounds, [1, 2, 1, 1, 2, 2]) == [0, 4]
+
+
+def test_a_bar_hidden_all_round_leaves_the_pick_where_it_was():
+    from src.state.sequence import wait_for_icon
+    rounds = [(3, 2)] * 3 + [(3, 3)] * 3
+    assert wait_for_icon([0, 0], rounds, [None, None, None, 2, 2, 2]) == [0, 0]
+    assert wait_for_icon([0, None], rounds, [1] * 6) == [0, None]
+
+
+def test_an_augment_given_before_its_round_stays():
+    from src.state.sequence import wait_for_icon
+    rounds = [(3, 2)] * 4 + [(4, 2)] * 3
+    assert wait_for_icon([0, 0, 1], rounds, [2, 3, 3, 3, 2, 3, 3]) == [0, 0, 1]
+
+
+def test_the_open_choice_is_in_the_state():
+    from src.state.sequence import open_choices
+    rounds = [(3, 1)] + [(3, 2)] * 4 + [(5, 1)] * 3
+    frames = [10, 11, 12, 13, 14, 20, 21, 22]
+    seen = {"offers": [{"round": "3-2", "cards": [["A", "B"], ["C"], ["D"]]}],
+            "item_offers": [{"round": "5-1", "first": 20, "last": 21, "cards": ["Bramble Vest", "Quicksilver"]}]}
+    got = open_choices(frames, rounds, [0, 3], seen)
+    augment = {"kind": "augment", "cards": [["A", "B"], ["C"], ["D"]]}
+    item = {"kind": "item", "cards": [["Bramble Vest"], ["Quicksilver"]]}
+    assert got == {1: augment, 2: augment, 5: item, 6: item}
+    assert open_choices(frames, rounds, [0, 3], None) == {}
+
+
+def test_items_unread_and_in_the_hand_reach_the_cleaned_row():
+    columns = [["Chain Vest", "B.F. Sword"], ["Chain Vest", None], ["Chain Vest"], ["Chain Vest", "B.F. Sword"]]
+    rows = _rows(stage=[3] * 4, round_num=[1] * 4, bench_items=columns)
+    cleaned = clean_game(rows)
+    assert _col(cleaned, "bench_items") == [columns[0], columns[0], ["Chain Vest"], columns[0]]
+    assert [r.get("item_in_hand") for r in cleaned] == [None, None, "B.F. Sword", None]
+
+
+def test_the_board_carried_through_a_fight_is_no_look_at_the_units():
+    """Only the bench is read in a fight: an item dropped on the board then isn't in his hand until the next planning."""
+    from src.state.sequence import units_items
+    unit = lambda *items: {"items": list(items)}
+    units = [{"read": True, "board": [unit("B.F. Sword")], "bench": [unit("Chain Vest", None)]},
+             {"read": True, "board": [unit("B.F. Sword")], "bench": []}, {"read": False, "board": [], "bench": []}]
+    assert units_items(units, planning=[True, False, True]) == [{"B.F. Sword": 1, "Chain Vest": 1}, None, None]

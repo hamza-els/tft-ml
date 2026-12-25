@@ -472,6 +472,18 @@ def slot_evidence(row: dict) -> tuple[list[dict], set[str], dict[int, str]]:
     return units, empty, objects
 
 
+def slots_hidden(row: dict) -> set[str]:
+    """
+    Bench positions a frame says nothing about: under a tooltip (None in bench_slots), and right beside one, where its
+    edge makes a unit read as an empty slot or as one nobody can tell. A tooltip over the bars too left no covered bar
+    behind, and the slots counted as empty for as long as it was open (Hamza's checks, 2026-12-25).
+    """
+    if row.get("units_raw") is None:
+        return set()                                 # a fight: no bar is no evidence there anyway
+    covered = {s for s, got in enumerate(row.get("bench_slots") or []) if got is None}
+    return {f"s{s + d}" for s in covered for d in (-1, 0, 1)}
+
+
 def emptied_away(rows: list[dict]) -> dict[int, set[str]]:
     """
     Row -> bench positions a unit left during that away fight although no single reading is sure of it: a unit was
@@ -885,6 +897,7 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
     raw = [{u["at"]: u for u in _keep_loose(_doubt(units, ok[i], stats), counts.get(k), stats, still[k])}
            for k, (i, units) in enumerate(zip(read, readings))]
     positions = sorted({at for frame in raw for at in frame})
+    under = [slots_hidden(rows[i]) for i in read]
 
     # Smoothed reading per (read frame, position).
     cleaned: list[dict] = [{} for _ in read]
@@ -895,8 +908,9 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
         # Bench-only frames (combat): the board is hidden, and so is an empty bench slot: the game
         # often hides bench health bars mid-fight, so no bar there is no evidence of no unit,
         # unless the slot itself was read as empty (slot_evidence).
+        # A bench slot under a tooltip, bar and all, isn't marked by a covered bar: slots_hidden.
         hidden = [bool(u and u.get("covered")) or (bench_only[k] and (at[0] == "h" or (u is None and at not in evidence[read[k]][1])))
-                  for k, u in enumerate(seen)]
+                  or (at in under[k] and (u is None or u.get("name") == "_unknown")) for k, u in enumerate(seen)]
         known = [k for k in range(len(seen)) if not hidden[k]]
         names = [seen[k]["name"] if seen[k] else EMPTY for k in known]
         conf_known = [w[k] * (seen[k]["p"] if seen[k] else EMPTY_WEIGHT) for k in known]

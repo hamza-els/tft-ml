@@ -267,7 +267,7 @@ class StateEncoder:
              float(bool(row.get("home_board"))),
              float(bool(row.get("planning")))],
         ]
-        parts.insert(-1, self._items(row.get("bench_items") or []))
+        parts.insert(-1, self._items((row.get("bench_items") or []) + ([row["item_in_hand"]] if row.get("item_in_hand") else [])))
         vec = np.concatenate([np.asarray(p, dtype=np.float32) for p in parts])
         assert vec.shape == (self.size,)
         return vec

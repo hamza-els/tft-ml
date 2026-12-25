@@ -50,3 +50,44 @@ def test_two_units_sold_one_after_the_other():
     rows = [row(10, [["Zoe", .9], ["Lux", .9]]), row(11, [NONE, ["Lux", .9]], price=1, grab=0), row(11.5, [NONE, NONE], price=2, grab=1)]
     got = in_hand(rows)
     assert got[1]["name"] == "Zoe" and got[2]["name"] == "Lux"
+
+
+def bar(at, name, star=1):
+    return {"at": at, "name": name, "p": .97, "star": star, "items": []}
+
+
+def test_the_price_tells_when_the_slot_is_where_he_carries_it():
+    """9UQXNhcp0Xc/game_00 3738: K'Sante (3 gold) lifted from slot 4; the first slot lit is the one under the cursor, where Jhin (4) stood."""
+    from src.state.game_data import load_game_data
+    game = load_game_data("TFTSet19")
+    rows = [row(10, units=[bar("s3", "Jhin"), bar("s4", "K'Sante")]), row(10.5, units=[bar("s1", "Jhin"), bar("s4", "K'Sante")]),
+            row(11, price=3, units=[bar("s1", "Jhin"), bar("s4", "K'Sante")]), row(11.5, price=3, grab=3, units=[bar("s1", "Jhin")])]
+    got = in_hand(rows, game)
+    assert {k: (v["name"], v["slot"]) for k, v in got.items()} == {2: ("K'Sante", 4), 3: ("K'Sante", 4)}
+
+
+def test_a_doubled_price_does_not_change_the_unit():
+    """Barter: the price fits nobody, so the slot decides as before."""
+    from src.state.game_data import load_game_data
+    game = load_game_data("TFTSet19")
+    rows = [row(10, units=[bar("s0", "Jhin"), bar("s1", "K'Sante")]), row(11, price=8, grab=0, units=[bar("s1", "K'Sante")])]
+    assert in_hand(rows, game)[1]["name"] == "Jhin"
+
+
+def test_the_unit_in_his_hand_is_still_on_his_bench():
+    from src.state.in_hand import keep_held
+    before = {"bench": [{"name": "Jhin", "star": 1, "items": [], "slot": 1, "p": .9}, {"name": "K'Sante", "star": 1, "items": ["Bramble Vest"], "slot": 4, "p": .9}], "board": [], "read": True}
+    lifted = {"bench": before["bench"][:1], "board": [], "read": True}
+    units = [before, lifted, {**lifted, "bench": list(lifted["bench"])}]
+    keep_held(units, {1: {"slot": 4, "name": "K'Sante", "p": .9}})
+    assert [(u["name"], u["slot"], u.get("held")) for u in units[1]["bench"]] == [("Jhin", 1, None), ("K'Sante", 4, True)]
+    assert units[1]["bench"][1]["items"] == ["Bramble Vest"] and len(units[2]["bench"]) == 1
+
+
+def test_a_held_unit_is_not_counted_twice():
+    """Read somewhere already (over another slot, put on the board): nothing to add."""
+    from src.state.in_hand import keep_held
+    unit = {"name": "Jhin", "star": 1, "items": [], "slot": 1, "p": .9}
+    units = [{"bench": [unit], "board": [], "read": True}, {"bench": [], "board": [{**unit, "hex": [3, 3]}], "read": True}]
+    keep_held(units, {1: {"slot": 1, "name": "Jhin", "p": .9}})
+    assert units[1]["bench"] == []

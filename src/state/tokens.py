@@ -131,7 +131,8 @@ class TokenEncoder:
                 ints, floats = self._champion_row("shop", name, None)
                 ints[self._i["slot"]] = slot
                 rows.append((ints, floats))
-        for name in (row.get("bench_items") or [])[:LIMITS["item"]]:
+        held = [row["item_in_hand"]] if row.get("item_in_hand") else []      # still his
+        for name in ((row.get("bench_items") or []) + held)[:LIMITS["item"]]:
             rows.append(self._item_row(name))
         tiers = row.get("augment_tiers") or []
         for k, name in enumerate((row.get("augments") or [])[:LIMITS["augment"]]):

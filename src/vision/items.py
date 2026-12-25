@@ -22,6 +22,7 @@ import cv2
 import numpy as np
 
 from src.utils.config import vision_cfg
+from src.vision.artifact_art import column_artifacts
 
 _ROOT = Path(__file__).resolve().parents[2]
 
@@ -111,6 +112,7 @@ class ItemColumnReader:
         self.seen.load(self.seen_dir, keep=game.has_icon)
         self.official = _TemplateSet(self.icon_size, int(cfg["match_margin"]))
         self.official.load(_ROOT / vision_cfg["template_matching"]["item_dir"], skip=set(self.aliases), keep=game.has_icon)
+        self.artifacts = column_artifacts(game)
 
     def slot_region(self, i: int, dx: int = 0, dy: int = 0) -> tuple[int, int, int, int]:
         """The whole slot, gold outline included (dx, dy: the column's offset in this frame)."""
@@ -240,7 +242,7 @@ class ItemColumnReader:
         if score < self.seen_threshold:
             name, score = self.official.best(icon)
             if score < self.official_threshold:
-                return None
+                return self.artifacts.name(icon)       # src/vision/artifact_art.py
         base, tag = (name.split("~", 1) + [""])[:2]
         base = self.icon_name(base)                    # "K-DA Emblem", a file name, is K/DA Emblem
         if base in self.aliases:                       # a template still named after a bundle

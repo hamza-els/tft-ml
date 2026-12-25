@@ -120,3 +120,41 @@ def test_hover_spots_on_a_combat_frame_read_the_bench_only():
     by = {s["title"]: s for s in spots}
     assert by["board h04"]["frame"] == "board not read (combat)"
     assert "Karma" in by["bench s3"]["frame"]
+
+
+def test_anvils_the_item_in_hand_and_the_choice_are_shown():
+    row = dict(ROW, bench_objects=[{"name": "Component Anvil", "slot": 0}], item_in_hand="B.F. Sword",
+               choice={"kind": "augment", "cards": [["A", "B"], ["C"]]})
+    f = {k: (g, v) for k, g, _, v in fields_of(row)}
+    assert f["object.s0"] == ("anvils", "Component Anvil")
+    assert f["hand_item"] == ("item in hand", "B.F. Sword")
+    assert f["choice"] == ("choice", "augment: A > B | C")
+    assert all(group_of(k) == g for k, (g, _) in f.items())
+
+
+def test_hovering_an_anvil_names_it():
+    from types import SimpleNamespace
+    from scripts.check_states import hover_spots
+    from src.vision.bench import BenchSlots
+    from src.vision.board import BoardHexes
+    row = dict(ROW, bench_objects=[{"name": "Component Anvil", "slot": 0}])
+    raw = dict(ROW, units_raw=[], bench_slots=[["Component Anvil", 0.94]] + [["_none", 0.8]] * 8)
+    spots = hover_spots(row, raw, SimpleNamespace(bottom_dx=0, gold_x=None, stage_icon_xy=None), BoardHexes(), BenchSlots())
+    s = {s["title"]: s for s in spots}["bench s0"]
+    assert s["state"] == "Component Anvil" and s["click"] == "object.s0" and "Component Anvil" in s["frame"]
+
+
+def test_the_bench_is_drawn_where_the_away_arena_has_it():
+    from types import SimpleNamespace
+    from scripts.check_states import hover_spots
+    from src.vision.bench import BenchSlots
+    from src.vision.board import BoardHexes
+    hud = SimpleNamespace(bottom_dx=0, gold_x=None, stage_icon_xy=None)
+    at = lambda raw: next(s["box"][0] for s in hover_spots(ROW, raw, hud, BoardHexes(), BenchSlots()) if s["title"] == "bench s3")
+    assert at(dict(ROW, bench_raw=[], bench_dx=-30)) == at(dict(ROW, bench_raw=[])) - 30
+
+
+def test_a_frames_augment_is_written_like_the_states():
+    from scripts.check_states import _aug_raw
+    assert _aug_raw("art__Axe_Crescendo__0") == "Axe Crescendo"
+    assert _aug_raw("Silver_Destiny__3") == "Silver Destiny" and _aug_raw(None) == "-"

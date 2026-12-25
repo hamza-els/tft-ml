@@ -115,7 +115,9 @@ def read_row_slots(row: dict, frame, reader, dx: int = 0) -> None:
     """The bench by slot off one frame, into the row; while the sell panel is up also the slot framed under
     the cursor (src/vision/grab.py)."""
     from src.vision.grab import grab_slot
-    row.pop("grab_slot", None)
+    row.pop("grab_slot", None), row.pop("bench_dx", None)
+    if dx:
+        row["bench_dx"] = dx                             # where the bench is on this arena (check_states.py draws it there)
     row["bench_slots"] = reader.read_slots(frame, dx) if dx else reader.read_slots(frame)
     slot = grab_slot(frame, reader.bench.offset + dx) if row.get("sell_price") is not None else None
     if slot is not None:
@@ -137,7 +139,7 @@ def read_slots_pass(rows: list[dict], load, reader, fresh: set = frozenset()) ->
     from src.vision.unit_reader import SAME_ARENA, align_slots, scenery, scenery_change
     for r in rows:
         if r["frame"] not in fresh:
-            r.pop("bench_slots", None), r.pop("grab_slot", None)
+            r.pop("bench_slots", None), r.pop("grab_slot", None), r.pop("bench_dx", None)
     todo = [r for r in rows if r.get("units_raw") is not None or r.get("bench_raw") is not None]
     known, n, k = {}, 0, 0
     while k < len(todo):

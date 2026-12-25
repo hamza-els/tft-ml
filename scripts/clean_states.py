@@ -67,7 +67,7 @@ def clean_file(path: Path, augment_labels: dict, overlay: dict) -> str:
         # no overlay: the bar's icons, named among the augments he was offered (src/vision/augment_offers.py)
         slots = {int(k): n for k, n in seen["taken"].items()}
         label = {"augments": [slots.get(k, "_unknown") for k in range(max(slots) + 1)], "tiers": []}
-    cleaned = clean_game(rows, label)
+    cleaned = clean_game(rows, label, seen)
     for r in cleaned:
         r["portal"] = seen.get("portal")
         r["augment_source"] = ("label" if augment_labels.get(f"{path.parent.name}/{path.stem}")

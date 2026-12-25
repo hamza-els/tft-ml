@@ -91,6 +91,12 @@ def fields_of(row: dict) -> list[tuple[str, str, str, str]]:
         out.append((f"shop.{i}", "shop", f"Shop {i + 1}", name or "empty / not read"))
     for i, name in enumerate(row.get("bench_items") or []):
         out.append((f"item.{i}", "item column", f"Item {i + 1}", name or "unknown"))
+    if row.get("item_in_hand"):
+        out.append(("hand_item", "item in hand", "Item in his hand", row["item_in_hand"]))
+    if row.get("choice"):
+        out.append(("choice", "choice", "Choice on screen", _choice(row["choice"])))
+    for o in row.get("bench_objects") or []:
+        out.append((f"object.s{o['slot']}", "anvils", f"bench s{o['slot']}", o["name"]))
     tiers = row.get("augment_tiers") or []
     for i, name in enumerate(row.get("augments") or []):
         tier = tiers[i] if i < len(tiers) and tiers[i] not in (None, "unknown") else ""
@@ -106,9 +112,13 @@ def fields_of(row: dict) -> list[tuple[str, str, str, str]]:
     return out
 
 
+def _choice(choice: dict) -> str:
+    return f"{choice['kind']}: " + " | ".join(" > ".join(names) for names in choice["cards"])
+
+
 def _unit_fields(where: str, at: str, u: dict) -> list[tuple[str, str, str, str]]:
     star = u.get("star")
-    flags = ",".join(k for k in ("carried", "filled", "loose") if u.get(k))
+    flags = ",".join(k for k in ("carried", "filled", "loose", "held") if u.get(k))
     label = f"{where} {at}" + (f" ({flags})" if flags else "")
     return [
         (f"{where}.{at}.name", "unit champion", label, u.get("name") or "?"),
@@ -125,7 +135,7 @@ def group_of(key: str) -> str:
         return {"name": "unit champion", "star": "unit star", "items": "unit items",
                 "there": "unit there"}[key.split(".")[-1]]
     return {"shop": "shop", "item": "item column", "augment": "augments", "lobby_hp": "lobby hp",
-            "home_board": "home board"}.get(head, head)
+            "home_board": "home board", "hand_item": "item in hand", "object": "anvils"}.get(head, head)
 
 
 def of_vods(checks: dict, vods: list[str] | None) -> dict:
@@ -199,7 +209,7 @@ def _unit_text(u: dict | None, raw: bool = False) -> str:
         return "under a tooltip"
     star = f"{u['star']}*" if u.get("star") else "?*"
     out = f"{u.get('name') or '?'}  {star}  p {u.get('p', 0):.2f}\n{_items(u.get('items'))}"
-    flags = [k for k in ("loose", "carried", "filled", "doubted", "temporary") if u.get(k)]
+    flags = [k for k in ("loose", "carried", "filled", "held", "doubted", "temporary") if u.get(k)]
     if flags:
         out += "\n" + ", ".join(flags)
     if raw and u.get("alt"):
@@ -210,8 +220,7 @@ def _unit_text(u: dict | None, raw: bool = False) -> str:
 def _aug_raw(a) -> str:
     if not a:
         return "-"
-    name, _, tier = str(a).partition("__")
-    return name.replace("_", " ") + (f" (tier {tier})" if tier else "")
+    return str(a).removeprefix("art__").partition("__")[0].replace("_", " ")      # art__: a template drawn from official art
 
 
 def hover_spots(row: dict, raw_row: dict | None, hud, board, bench, cfg: dict | None = None) -> list[dict]:
@@ -294,7 +303,10 @@ def hover_spots(row: dict, raw_row: dict | None, hud, board, bench, cfg: dict | 
     state_by = {f"h{u['hex'][0]}{u['hex'][1]}": ("board", u) for u in row.get("board") or []}
     state_by.update({f"s{u['slot']}": ("bench", u) for u in row.get("bench") or []})
     spots_units = [(f"h{r}{c}", "board", board.window(r, c)) for r, c in board.hexes()]
-    spots_units += [(f"s{i}", "bench", bench.window(i)) for i in range(bench.slots)]
+    shift = raw.get("bench_dx") or 0                     # another arena has the bench elsewhere
+    spots_units += [(f"s{i}", "bench", (x + shift, y, w, h)) for i in range(bench.slots) for x, y, w, h in [bench.window(i)]]
+    objects = {f"s{o['slot']}": o["name"] for o in row.get("bench_objects") or []}
+    slots = raw.get("bench_slots") or []
     for at, where, box in spots_units:
         u = state_by.get(at, (where, None))[1]
         if readings is None:
@@ -303,6 +315,13 @@ def hover_spots(row: dict, raw_row: dict | None, hud, board, bench, cfg: dict | 
             frame = "board not read (combat)"
         else:
             frame = _unit_text(raw_by.get(at), raw=True)
+        if where == "bench" and not raw_by.get(at) and int(at[1:]) < len(slots) and slots[int(at[1:])]:
+            name, p = slots[int(at[1:])]
+            frame = "empty" if name == "_none" else f"{name}  p {p:.2f}  (no health bar)"
+        if not u and at in objects:
+            add(box, f"{where} {at}", objects[at], frame, [f"object.{at}"], f"object.{at}", unit=True)
+            spots[-1]["occupied"] = True
+            continue
         keys = [f"{where}.{at}.{f}" for f in ("name", "star", "items", "there")] if u else []
         add(box, f"{where} {at}", _unit_text(u), frame, keys, keys[0] if u else None,
             missed=None if u else (where, at), unit=True)
@@ -376,7 +395,7 @@ def _work_area(root) -> tuple[int, int]:
 
 class Checker:
     def __init__(self, root: tk.Tk, queue: list[tuple], clean: dict, raw: dict, dark: bool = True):
-        from src.vision.bench import BenchSlots
+        from src.vision.bench import BenchSlots                       # each game's own fit: show()
         from src.vision.board import BoardHexes
         from src.vision.hud import HudDetector
         self.board, self.bench = BoardHexes(), BenchSlots()
@@ -536,6 +555,8 @@ class Checker:
         self.states.update({k: UNSURE for k in old.get("unsure", []) if k in self.states})
         self.hover = None
         self.hud = self.hud_det.detect(self.frame)
+        from src.vision.bench import game_bench
+        self.bench = game_bench(paths.STATES / vod / f"{game}.jsonl")
         self.spots = hover_spots(self.row, self.raw_row, self.hud, self.board, self.bench)
         self.spot, self.lit = None, []
         self.tip.place_forget()
@@ -548,11 +569,13 @@ class Checker:
 
     # ── the frame, with each cleaned unit's name on its hex / slot ──
     def _unit_spots(self):
-        for u in self.row.get("board") or []:
+        away = not self.row.get("home_board")             # his board isn't on another arena: only listed at the right
+        for u in [] if away else self.row.get("board") or []:
             cx, cy = self.board.center(*u["hex"])
             yield "board", f"h{u['hex'][0]}{u['hex'][1]}", u, cx, cy, cy + 25
-        for u in self.row.get("bench") or []:
-            cx = int(self.bench.center_x(u["slot"]))
+        shift = (self.raw_row or {}).get("bench_dx") or 0
+        for u in (self.row.get("bench") or []) + (self.row.get("bench_objects") or []):
+            cx = int(self.bench.center_x(u["slot"])) + shift
             top = self.bench.region(u["slot"])[1]
             yield "bench", f"s{u['slot']}", u, cx, top + 70, top + 120
 
@@ -670,7 +693,7 @@ class Checker:
         """Two short lines (name; star and item count), kept inside the picture."""
         name = u.get("name") or "?"
         name = name if len(name) <= 12 else name[:11] + "."
-        sub = f"{u.get('star') or '?'}*" + (f"  {len(u['items'])} it" if u.get("items") else "")
+        sub = "no unit" if "star" not in u else f"{u.get('star') or '?'}*" + (f"  {len(u['items'])} it" if u.get("items") else "")
         font, fs = cv2.FONT_HERSHEY_SIMPLEX, 0.42
         (w1, h1), _ = cv2.getTextSize(name, font, fs, 1)
         (w2, _), _ = cv2.getTextSize(sub, font, fs * 0.9, 1)
@@ -813,6 +836,12 @@ class Checker:
         if by_group["item"]:
             self._grid(self._section("Item column", len(by_group["item"])),
                        [(k, None, v) for k, _, v in by_group["item"]], 3, captions=False)
+        if by_group["hand_item"]:
+            self._grid(self._section("Item in his hand"), [(k, None, v) for k, _, v in by_group["hand_item"]], 1, captions=False)
+        if by_group["choice"]:
+            self._grid(self._section("Choice on screen"), [(k, None, v) for k, _, v in by_group["choice"]], 1, captions=False)
+        if by_group["object"]:
+            self._grid(self._section("Anvils", len(by_group["object"])), by_group["object"], 3)
         if by_group["augment"]:
             self._grid(self._section("Augments"), [(k, None, v) for k, _, v in by_group["augment"]], 1, captions=False)
         if by_group["lobby_hp"]:

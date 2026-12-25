@@ -676,3 +676,38 @@ def test_equal_units_are_kept_in_the_order_read_not_at_random():
     board = {f"h0{i}" if i < 7 else "h10": {"name": n, "p": 0.9} for i, n in enumerate(names)}
     chosen = _stretch_board([board, board], [0, 1], [1.0, 1.0], {0: 5, 1: 5}, lambda name, have: 1)
     assert list(chosen) == names[:5]
+
+
+def _slots(*names):
+    """bench_slots of one frame: a name, "" for an empty slot, None for one under a tooltip."""
+    return [None if n is None else [n or "_none", 0.8] for n in names]
+
+
+def test_bench_slots_wholly_under_a_tooltip_keep_their_units():
+    """A tooltip over the bars too: no health bar to be marked covered (9UQXNhcp0Xc/game_03 16641.5)."""
+    bench = [_unit("s0", "Ashe"), _unit("s1", "Vi", star=2)]
+    rows = _rows([bench, bench, bench[:1], bench[:1], bench[:1], bench[:1], bench])
+    for k, r in enumerate(rows):
+        r["bench_slots"] = _slots("Ashe", None if 2 <= k <= 5 else "Vi", *[""] * 7)
+    out, _ = clean_units(rows, [5] * 7)
+    assert [[(u["name"], u["star"]) for u in o["bench"]] for o in out] == [[("Ashe", 1), ("Vi", 2)]] * 7
+
+
+def test_a_slot_beside_the_tooltip_that_cannot_be_told_keeps_its_unit():
+    """Half under the tooltip's edge: read as empty, or as a unit nobody can tell."""
+    bench = [_unit("s0", "Ashe"), _unit("s1", "Vi")]
+    half = [_unit("s1", "_unknown", star=None, p=.7)]
+    rows = _rows([bench, bench, [], [], half, half, half, bench])
+    for k, r in enumerate(rows):
+        r["bench_slots"] = _slots(None, ("_unknown" if k >= 4 else ""), *[""] * 7) if 2 <= k <= 6 else _slots("Ashe", "Vi", *[""] * 7)
+    out, _ = clean_units(rows, [5] * 8)
+    assert [[u["name"] for u in o["bench"]] for o in out] == [["Ashe", "Vi"]] * 8
+
+
+def test_a_unit_gone_from_an_open_slot_is_gone():
+    bench = [_unit("s0", "Ashe"), _unit("s1", "Vi")]
+    rows = _rows([bench, bench] + [bench[:1]] * 4)
+    for k, r in enumerate(rows):
+        r["bench_slots"] = _slots("Ashe", "Vi" if k < 2 else "", *[""] * 7)
+    out, _ = clean_units(rows, [5] * 6)
+    assert [[u["name"] for u in o["bench"]] for o in out] == [["Ashe", "Vi"]] * 2 + [["Ashe"]] * 4

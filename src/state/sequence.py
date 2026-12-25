@@ -40,13 +40,20 @@ from itertools import combinations
 from pathlib import Path
 
 from src.state.events import bought_by_row
-from src.state.in_hand import in_hand
+from src.state.in_hand import in_hand, keep_held
+from src.state.item_column import fill_column, items_in_hand
 from src.state.game_data import load_game_data
 from src.state.units import clean_units
 from src.vision.arena import home_board_rows, landing_rows, planning_rows
 from src.vision.augments import MAX_AUGMENTS
 
 SCALARS = ("stage", "round_num", "gold", "hp", "level", "xp_current", "xp_needed", "streak")
+
+
+def units_items(units: list[dict], planning: list[bool]) -> list[Counter | None]:
+    """Per row all items on his units; None where the board wasn't read (in fights only the bench is, the board is carried)."""
+    return [Counter(x for u in o["board"] + o["bench"] for x in u["items"] or [] if x) if o["read"] and planning[i] else None
+            for i, o in enumerate(units)]
 
 
 def _monotonic(values: list, increasing: bool) -> list:
@@ -258,6 +265,41 @@ def floor_picks(picked: list, rounds: list[tuple], icons: list | None = None) ->
             if len(seen) >= EARLY_MIN and sum(n >= k + 1 for n in seen) >= EARLY_SHARE * len(seen):
                 first = p
         out.append(max(p, first))
+    return out
+
+
+def wait_for_icon(picked: list, rounds: list[tuple], icons: list) -> list:
+    """
+    A slot starts when the bar first shows its icon in its pick round, not with the round: until then the choice is
+    still open (Hamza's checks, 2026-12-25). Two bar readings in a row must show it, as one can be a misread. Left as it
+    was where the bar isn't read in that round, or for an augment handed out earlier (floor_picks).
+    icons: icons counted per row, None where no own-board bar was read.
+    """
+    out = list(picked)
+    for k, p in enumerate(picked[:len(PICK_ROUNDS)]):
+        if p is None or p >= len(rounds) or rounds[p] != PICK_ROUNDS[k]:
+            continue
+        read = [i for i in range(p, len(rounds)) if rounds[i] == PICK_ROUNDS[k] and icons[i]]
+        out[k] = next((i for i, after in zip(read, read[1:]) if icons[i] > k and icons[after] > k), p)
+    return out
+
+
+def open_choices(frames: list, rounds: list[tuple], picked: list, seen: dict | None) -> dict[int, dict]:
+    """
+    Row -> the choice on the screen: {"kind": "augment" | "item", "cards": per card the names shown on it, a rerolled
+    one's first}. seen: the game's entry in augment_overlay.json. An augment choice is open from its round's start until
+    the pick; on which frame a card was rerolled isn't known.
+    """
+    out: dict[int, dict] = {}
+    for offer in (seen or {}).get("offers") or []:
+        rnd = tuple(int(x) for x in offer["round"].split("-"))
+        k = PICK_ROUNDS.index(rnd) if rnd in PICK_ROUNDS else None
+        if k is None or k >= len(picked) or picked[k] is None:
+            continue
+        out.update({i: {"kind": "augment", "cards": offer["cards"]} for i in range(picked[k]) if rounds[i] == rnd})
+    for offer in (seen or {}).get("item_offers") or []:
+        out.update({i: {"kind": "item", "cards": [[c] for c in offer["cards"]]}
+                    for i, f in enumerate(frames) if offer["first"] <= f <= offer["last"]})
     return out
 
 
@@ -502,14 +544,15 @@ def special_mode(rows: list[dict], game=None) -> tuple[str | None, str]:
     return None, ""
 
 
-def clean_game(rows: list[dict], augment_label: dict | None = None) -> list[dict]:
+def clean_game(rows: list[dict], augment_label: dict | None = None, seen: dict | None = None) -> list[dict]:
     """
     Return cleaned copies of one game's rows, in frame order.
 
     Each cleaned row has every SCALARS field filled where any earlier frame
     provided it, plus `filled`: the fields that were corrected or carried
     forward rather than read from that frame. augment_label: Hamza's labels
-    for this game's augments (scripts/label_augments.py), if any.
+    for this game's augments (scripts/label_augments.py), if any. seen: the game's entry
+    in augment_overlay.json, for the choices on offer.
     """
     rows = sorted(rows, key=lambda r: r["frame"])
     raw = {k: [r.get(k) for r in rows] for k in SCALARS}
@@ -543,11 +586,16 @@ def clean_game(rows: list[dict], augment_label: dict | None = None) -> list[dict
     # readings off someone else's board are ignored.
     aug_names, aug_tiers, aug_picked = game_augments(rows, home, augment_label)
     icons = [len([a for a in r.get("augments") or [] if a]) if h else None for r, h in zip(rows, home)]
-    aug_picked = floor_picks(aug_picked, rounds, icons)
+    aug_picked = wait_for_icon(floor_picks(aug_picked, rounds, icons), rounds, icons)
+    frames = [r["frame"] for r in rows]
+    choices = open_choices(frames, rounds, aug_picked, seen)
     held_augments = [[a for a, p in zip(aug_names, aug_picked) if i >= p] for i in range(len(rows))]
     bought = bought_by_row(rows, load_game_data())              # src/state/events.py
-    hands = in_hand(rows)                                       # src/state/in_hand.py
+    hands = in_hand(rows, load_game_data())                     # src/state/in_hand.py
     units, _ = clean_units(rows, final["level"], load_game_data(), rounds, checked["gold"], held_augments, bought)
+    keep_held(units, hands)
+    columns = fill_column(rows)                                 # src/state/item_column.py
+    held_items = items_in_hand(frames, columns, units_items(units, planning), load_game_data())
 
     cleaned = []
     for i, row in enumerate(rows):
@@ -559,10 +607,16 @@ def clean_game(rows: list[dict], augment_label: dict | None = None) -> list[dict
         new.pop("units_raw", None)
         new.pop("bench_raw", None)
         new.pop("bench_away", None)
-        new.pop("bench_slots", None)
+        new.pop("bench_slots", None), new.pop("bench_dx", None)
         new.pop("grab_slot", None)
         if i in hands:
             new["in_hand"] = hands[i]
+        if columns[i] is not None:
+            new["bench_items"] = columns[i]
+        if i in held_items:
+            new["item_in_hand"] = held_items[i]
+        if i in choices:
+            new["choice"] = choices[i]
         new["bench_objects"], new["bench_read"] = units[i]["bench_objects"], units[i]["bench_read"]   # anvils; slots read
         new.pop("board_counter", None)
         new["board"], new["bench"] = units[i]["board"], units[i]["bench"]

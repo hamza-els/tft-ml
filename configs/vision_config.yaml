@@ -183,6 +183,7 @@ item_column:
   laurel_min: 0.6                      # a Radiant item's corner laurel: 0.73+ with it, 0.43 or less without
   seen_dir: "assets/templates/items_seen"   # icons cut from footage (harvest_item_icons.py)
   seen_threshold: 0.85                 # match against icons cut from footage
+  artifact_min_score: 0.72             # artifacts by their art without the corner (real ones 0.74+, others up to 0.64)
   official_threshold: 0.75             # match against official art (weaker likeness)
   # The column is found per frame (it sits ~4 px left on ~1% of frames) within this many px,
   # and a slot is read only when its frame (dark line + gold) shows on every side at least
@@ -320,6 +321,7 @@ unit_bar:
   item_sure_score: 0.80                # a match this strong is an item even without a visible outline (shape x colour score)
   item_min_score: 0.60                 # match needed to name an outlined item (outlined items: median 0.92, 95% above 0.68)
   emblem_min_score: 0.82               # shape match with an emblem's official art (real ones 0.86+, other icons up to 0.75)
+  artifact_min_score: 0.74             # match with an artifact's official art, its corner left out (src/vision/artifact_art.py): real ones 0.77+, others up to 0.70
   gold_frame_min: 0.30                 # a normal item with this much gold frame is its Radiant version...
   gold_frame_over: 0.20                # ...and this much more than its normal picture has (Sunfire Cape is golden)
   item_maybe_outline: 0.30             # some sign of an icon: counts only right before a clear item (items fill from the left)

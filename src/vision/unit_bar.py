@@ -29,6 +29,7 @@ import cv2
 import numpy as np
 
 from src.utils.config import vision_cfg
+from src.vision.artifact_art import unit_artifacts
 
 _CFG = vision_cfg["unit_bar"]
 _MODEL_PAD = 4            # the item classifier sees the icon with 4 px around it (as the item crops)
@@ -408,6 +409,7 @@ class UnitItemReader:
                 self.emblems.append(name)
                 art.append(item_vec(emblem_icon(img)))
         self.emblem_matrix = np.stack(art) if art else None
+        self.artifacts = unit_artifacts(self.game, _MODEL_PAD)
 
     def shifted_vecs(self, frame: np.ndarray, regions: list[tuple[int, int, int, int]]) -> list[np.ndarray | None]:
         """
@@ -558,6 +560,11 @@ class UnitItemReader:
             name, score = self.identify(frame, region, shifted.get(region))
             named = score >= _CFG["item_sure_score"] or (outline >= _CFG["item_min_outline"]
                                                           and score >= _CFG["item_min_score"])
+            if not named and outline >= _CFG["item_min_outline"]:       # an artifact never met in footage
+                x, y, w, h = region
+                p = _MODEL_PAD
+                found = self.artifacts.name(crop(frame, (x - p, y - p, w + 2 * p, h + 2 * p)))
+                name, named = (found, True) if found else (name, False)
             # An item is a slot that matches an item template. A strong outline
             # with no match used to count too (an item without a template), but
             # on Hamza's labels that rule found 71 false items (dark scenery
