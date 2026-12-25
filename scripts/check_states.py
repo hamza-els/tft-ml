@@ -6,6 +6,7 @@ Usage:
     python scripts/check_states.py --planning         # planning frames only (where units are read)
     python scripts/check_states.py --vods knB6dE8Rbgg --n 100
     python scripts/check_states.py --report           # accuracy per field from the checks so far
+    python scripts/check_states.py --report --vods knB6dE8Rbgg        # of that VOD only
 
 The frame is shown on the left (cleaned board and bench units drawn on their
 hexes and slots; O toggles that; a 3x zoom of the spot under the mouse below it), every cleaned
@@ -125,6 +126,11 @@ def group_of(key: str) -> str:
                 "there": "unit there"}[key.split(".")[-1]]
     return {"shop": "shop", "item": "item column", "augment": "augments", "lobby_hp": "lobby hp",
             "home_board": "home board"}.get(head, head)
+
+
+def of_vods(checks: dict, vods: list[str] | None) -> dict:
+    """The checks of these VODs only (None: all)."""
+    return {k: v for k, v in checks.items() if not vods or k.split("/")[0] in vods}
 
 
 def report(checks: dict) -> list[tuple[str, int, int]]:
@@ -911,6 +917,7 @@ class Checker:
     def draw_score(self):
         data = load(CHECKS)
         data.update(self.changes)
+        data = of_vods(data, sorted({vod for vod, _, _ in self.queue}))
         lines = [f"{g:14s} {n - w:5d}/{n:<5d} {100 * (n - w) / n:5.1f}%" for g, n, w in report(data) if n]
         self.score.config(text=f"{len(data)} frames checked\n" + "\n".join(lines[:9]))
 
@@ -950,6 +957,7 @@ def main():
 
     checks = load(CHECKS)
     if args.report:
+        checks = of_vods(checks, args.vods)
         print(f"{len(checks)} frames checked")
         for group, n, w in report(checks):
             print(f"  {group:14s} {n - w:6d}/{n:<6d} {100 * (n - w) / max(n, 1):5.1f}% right")

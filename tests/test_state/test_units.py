@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from src.state.game_data import load_game_data
-from src.state.units import clean_units, frame_weights, smooth
+from src.state.units import _stretch_board, clean_units, frame_weights, smooth
 
 
 def _unit(at, name, p=0.95, star=1, items=()):
@@ -668,3 +668,11 @@ def test_a_counter_far_below_the_units_clearly_read_is_a_misread():
     rows = _counted([[_unit(f"h0{c}", n) for c, n in enumerate(names)]] * 4, 2)
     out, _ = clean_units(rows, [9] * 4, load_game_data(), [(4, 1)] * 4)
     assert all(len(o["board"]) == 5 for o in out)
+
+
+def test_equal_units_are_kept_in_the_order_read_not_at_random():
+    # the same game cleaned twice gave two boards: ties went by a set's order, new on every run (2026-12-24)
+    names = [f"Unit {c}" for c in "HCAGBFED"]
+    board = {f"h0{i}" if i < 7 else "h10": {"name": n, "p": 0.9} for i, n in enumerate(names)}
+    chosen = _stretch_board([board, board], [0, 1], [1.0, 1.0], {0: 5, 1: 5}, lambda name, have: 1)
+    assert list(chosen) == names[:5]

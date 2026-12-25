@@ -71,6 +71,21 @@ def test_the_augment_he_took_with_what_was_offered():
     assert (b["name"], b["frame"], b["state_frame"], b["rerolled"]) == ("Aim High", 40, 30, [])
 
 
+def test_a_granted_augment_showing_first_does_not_hide_the_pick():
+    # 9UQXNhcp0Xc/game_05: at 4-2 the bar grew twice, by the Lucky Gloves a Blind Box gave, then by the pick
+    offers = [{"round": "2-1", "cards": [["Flexible"], ["Solo Plate"], ["Staffsmith"]]},
+              {"round": "3-2", "cards": [["Max Build"], ["Aim High"], ["Mad Science"]]}]
+    rows = [row(10, rnd=(1, 4)), row(20, augments=["Big Grab Bag"], rnd=(2, 1)), row(24, augments=["Big Grab Bag", "Flexible"], rnd=(2, 1)),
+            row(40, augments=["Big Grab Bag", "Flexible", "Aim High"], rnd=(3, 2))]
+    a, b = pick_actions(rows, {"offers": offers}, GAME)[0]
+    assert (a["name"], a["state_frame"], a["frame"], a["confirmed"]) == ("Flexible", 20, 24, True)
+    assert (b["name"], b["frame"]) == ("Aim High", 40)
+    # but not one that comes with the next round's choice
+    rows[2]["augments"], offers[0]["cards"][1] = ["Big Grab Bag"], ["Aim High"]
+    a, b = pick_actions(rows, {"offers": offers}, GAME)[0]
+    assert (a["name"], a["frame"]) == (None, 20) and b["name"] == "Aim High"
+
+
 def test_an_augment_not_among_the_offered_leaves_the_pick_open():
     offers = [{"round": "2-1", "cards": [["Flexible"], ["Solo Plate"], ["Staffsmith"]]}]
     rows = [row(10, rnd=(1, 4)), row(20, augments=["Mad Science"], rnd=(2, 1))]

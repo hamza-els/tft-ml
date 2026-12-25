@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from scripts.check_states import fields_of, group_of, raw_at, report, sample
+from scripts.check_states import fields_of, group_of, of_vods, raw_at, report, sample
 
 ROW = {
     "frame": 100, "stage": 3.0, "round_num": 2.0, "gold": 23.0, "hp": 88.0, "level": 6.0,
@@ -53,6 +53,13 @@ def test_report_counts_wrong_and_leaves_out_unsure():
     assert rep["hp"] == (1, 0)                                # the unsure one left out
     assert rep["unit star"] == (6, 1)                         # 3 units x 2 frames
     assert rep["unit there"] == (6, 0)
+
+
+def test_report_can_be_kept_to_some_vods():
+    checks = {"a/game_00/1": {"shown": ["gold"], "wrong": {"gold": {}}}, "-b_c/game_00/2.5": {"shown": ["gold"]}}
+    assert list(of_vods(checks, ["-b_c"])) == ["-b_c/game_00/2.5"]
+    assert report(of_vods(checks, ["-b_c"])) == [("gold", 1, 0)]
+    assert of_vods(checks, None) == checks
 
 
 def test_sample_spreads_over_games_and_skips_checked():

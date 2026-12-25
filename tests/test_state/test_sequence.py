@@ -281,6 +281,34 @@ def test_a_typed_level_stands_when_the_icons_disagree_among_themselves():
     assert _col(clean_game(rows, {"augments": ["Jeweled Lotus II"], "typed": True}), "augments")[-1] == ["Jeweled Lotus II"]
 
 
+def _typed(icons, names, **label):
+    rows = _rows(hp=[100] * 30)
+    for row in rows:
+        row["augments"], row["augment_tiers"] = list(icons), ["gold"] * len(icons)
+    return _col(clean_game(rows, {"augments": names, "tiers": [], "typed": True, **label}), "augments")[-1]
+
+
+def test_a_typed_list_leaves_out_an_augment_granted_by_another():
+    # 9UQXNhcp0Xc/game_02: the overlay lists the 3 picked, the bar shows 4, the granted one in the middle;
+    # lined up from the left the last name came twice and the granted one was lost (2026-12-24)
+    bar = ["Iron Assets", "Silver Destiny", "Jeweled Lotus", "Solo Plate"]
+    assert _typed(bar, ["Iron Assets", "Silver Destiny", "Solo Plate"]) == bar
+    assert _typed(bar, ["Iron Assets", "Jeweled Lotus", "Solo Plate"]) == bar
+    assert _typed(bar, ["Silver Destiny", "Jeweled Lotus", "Solo Plate"]) == bar
+    assert _typed(bar, ["Iron Assets", "Silver Destiny", "Jeweled Lotus"]) == bar
+
+
+def test_a_short_typed_list_still_names_its_own_slots():
+    # the name typed is kept where the icon was read as something else, on the slot left for it
+    bar = ["Iron Assets", "Silver Destiny", "Jeweled Lotus", "Solo Plate"]
+    assert _typed(bar, ["Iron Assets", "Gain 28 Gold", "Solo Plate"]) == ["Iron Assets", "Gain 28 Gold", "Jeweled Lotus", "Solo Plate"]
+    # the level can differ, the icon's is then taken as before
+    assert _typed(bar, ["Iron Assets", "Jeweled Lotus II", "Solo Plate"]) == bar
+    # nothing to go by: from the left, as before; Hamza's own label always is
+    assert _typed(bar, ["Gain 28 Gold"])[0] == "Gain 28 Gold"
+    assert _typed(bar, ["Iron Assets", "Silver Destiny", "Solo Plate"], typed=False)[2] == "Solo Plate"
+
+
 def test_unit_in_the_hand_survives_cleaning():
     rows = _rows(stage=[2] * 4, round_num=[1] * 4, sell_price=[None, None, 3, 3], grab_slot=[None, None, 4, None])
     rows[1]["bench_slots"] = [["_none", 0.9]] * 4 + [["Azir", 0.95]] + [["_none", 0.9]] * 4

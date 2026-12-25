@@ -693,7 +693,7 @@ def _stretch_board(cleaned: list[dict], ks: list[int], w: list[float], counts: d
         for c in per[k]:
             per[k][c].sort(reverse=True)
     cand = []
-    for c in {c for k in ks for c in per[k]}:
+    for c in dict.fromkeys(c for k in ks for c in per[k]):        # as read, never a set's order: ties must fall the same way every run
         for n in range(1, 1 + max(len(per[k][c]) for k in ks)):
             yes = sum(w[k] * per[k][c][n - 1] for k in ks if len(per[k][c]) >= n)
             no = sum(w[k] * EMPTY_WEIGHT for k in ks if len(per[k][c]) < n)

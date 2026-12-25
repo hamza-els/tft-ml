@@ -70,21 +70,28 @@ def _item_picks(rows: list[dict], offers: list[dict], game) -> list[dict]:
 
 def _augment_picks(rows: list[dict], offers: list[dict]) -> list[dict]:
     out = []
-    for offer in offers:
-        rnd = tuple(int(x) for x in offer["round"].split("-"))
+    rounds = [tuple(int(x) for x in offer["round"].split("-")) for offer in offers]
+
+    def at(r):
+        return (r.get("stage") or 0, r.get("round_num") or 0)
+
+    def new(k):                                     # the augments row k has more than the row before
+        had, now = rows[k - 1].get("augments") or [], rows[k].get("augments") or []
+        return {canonical_augment(n) for n in now[len(had):]}
+
+    grown = [k for k in range(1, len(rows)) if len(rows[k].get("augments") or []) > len(rows[k - 1].get("augments") or [])]
+    for offer, rnd in zip(offers, rounds):
         options = [names[-1] if names else None for names in offer["cards"]]
         rerolled = [n for names in offer["cards"] for n in on_card(names)[:-1]]
-        def at(r):
-            return (r.get("stage") or 0, r.get("round_num") or 0)
-        # the bar's list grows in the pick's round, or a round later when the choice is read late
-        grew = next((k for k in range(1, len(rows)) if len(rows[k].get("augments") or []) > len(rows[k - 1].get("augments") or [])
-                     and at(rows[k]) >= rnd), None)
-        if grew is None:
+        # the bar's list grows in the pick's round, or a round later when the choice is read late; it can grow by
+        # an augment another one gave first, so the growth that brings an offered one counts, up to the next choice
+        after = [k for k in grown if at(rows[k]) >= rnd]
+        if not after:
             continue
-        had, now = rows[grew - 1].get("augments") or [], rows[grew]["augments"]
-        new = {canonical_augment(n) for n in now[len(had):]}
-        found = [n for n in options if n and canonical_augment(n) in new]
-        name = found[0] if len(found) == 1 else None
+        until = min((r for r in rounds if r > rnd), default=(99, 0))
+        found = {k: [n for n in options if n and canonical_augment(n) in new(k)] for k in after if k == after[0] or at(rows[k]) < until}
+        grew = next((k for k, names in found.items() if len(names) == 1), after[0])
+        name = found[grew][0] if len(found[grew]) == 1 else None
         out.append({"kind": "pick_augment", "name": name, "options": options, "rerolled": rerolled, "state_frame": rows[grew - 1]["frame"],
                     "frame": rows[grew]["frame"], "confirmed": name is not None, "check": "linked" if name else "unexplained"})
     return out

@@ -36,6 +36,7 @@ import json
 import re
 from collections import Counter
 from functools import lru_cache
+from itertools import combinations
 from pathlib import Path
 
 from src.state.events import bought_by_row
@@ -283,6 +284,23 @@ def _icon_level(typed: str | None, icon: str | None, votes: Counter, tier: str |
     return typed if tier and tier in (game.augments.get(typed) or {}).get("tiers", []) else icon
 
 
+def _typed_slots(typed: list, icons: list) -> list[int]:
+    """
+    The bar slot of each name of a typed list. The overlay lists the augments picked; one granted by
+    another (a Destiny, Blind Box) sits between them in the bar and isn't on it, so a list shorter
+    than the bar goes where most of its names match the icons, in order (the level aside); from the
+    left when nothing speaks against it.
+    """
+    if not 0 < len(typed) < len(icons):
+        return list(range(len(typed)))
+    from src.state.game_data import load_game_data
+    base = load_game_data().augment_base
+    want = [base(canonical_augment(n)) if n else None for n in typed]
+    have = [base(n) if n else None for n in icons]
+    return list(max(combinations(range(len(icons)), len(typed)),       # the first of equals: leftmost
+                    key=lambda at: sum(w is not None and w == have[k] for w, k in zip(want, at))))
+
+
 def game_augments(rows: list[dict], home: list[bool], label: dict | None = None) -> tuple[list, list, list]:
     """
     The game's augments, decided once per game instead of per frame.
@@ -297,7 +315,8 @@ def game_augments(rows: list[dict], home: list[bool], label: dict | None = None)
     common readings from then on. A per-game label from
     scripts/label_augments.py (data/processed/augment_labels.json) replaces the
     names and tiers. A list typed by the streamer's team ("typed": the overlay) gives
-    the augment, but the icon can correct its level (_icon_level).
+    the augment, but the icon can correct its level (_icon_level), and a list shorter than the
+    bar is lined up by the icons (_typed_slots).
 
     Returns (names, tiers, picked_at): picked_at is the row index from which
     each slot shows, or None if it was never seen.
@@ -327,15 +346,17 @@ def game_augments(rows: list[dict], home: list[bool], label: dict | None = None)
         tiers.append(tier_votes.most_common(1)[0][0] if tier_votes else None)
         picked.append(readings[start][0])
     if label:
-        for k, n in enumerate(label.get("augments") or []):
+        given = label.get("augments") or []
+        slots = _typed_slots(given, names) if label.get("typed") else range(len(given))
+        for i, (k, n) in enumerate(zip(slots, given)):
             # "_unknown": an augment Hamza saw but couldn't read - keep the reader's guess
             if k < len(names) and n != "_unknown":
                 n = canonical_augment(n)
                 if label.get("typed"):
                     n = _icon_level(n, names[k], name_votes_of[k], tiers[k])
                 names[k] = n
-                if label.get("tiers") and k < len(label["tiers"]) and label["tiers"][k]:
-                    tiers[k] = label["tiers"][k]
+                if label.get("tiers") and i < len(label["tiers"]) and label["tiers"][i]:
+                    tiers[k] = label["tiers"][i]
     return names, tiers, picked
 
 
