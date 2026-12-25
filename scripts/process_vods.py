@@ -52,6 +52,7 @@ import tempfile
 import time
 
 from src.utils import paths
+from src.utils.videos import video_id
 
 ROOT = Path(__file__).resolve().parents[1]
 FRAMES = paths.FRAMES
@@ -59,10 +60,6 @@ STATES = paths.STATES                      # local working copy
 LOG = paths.LOGS / "process_vods.log"
 
 ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
-
-
-def video_id(url: str) -> str:
-    return url.rstrip("/").split("=")[-1].split("/")[-1]
 
 
 def run(step: str, args: list[str]) -> bool:
@@ -80,7 +77,7 @@ def run(step: str, args: list[str]) -> bool:
 
 COOKIES: list[str] = []   # extra run_pipeline arguments, set from --cookies-from-browser
 JOBS = [3]                # games read in parallel by the state and unit readers (--jobs)
-OPTS = {"stream": True, "stream_read": True, "augment_rebuild": True, "harvest_items": False, "slim": False, "keep_frames_gb": 0.0, "min_free_gb": 0.0, "prefetch": True, "prefetch_gb": 25.0}
+OPTS = {"stream": True, "stream_read": True, "augment_rebuild": True, "harvest_items": False, "thin": False, "slim": False, "keep_frames_gb": 0.0, "min_free_gb": 0.0, "prefetch": True, "prefetch_gb": 25.0}
 PREFETCH_LOG = paths.LOGS / "prefetch.log"
 _prefetch: dict = {}      # the next VOD's background download: {"url", "proc", "log", "start"}
 
@@ -169,6 +166,8 @@ def steps_after(vid: str, read: bool, opts: dict) -> list[tuple[str, list[str]]]
     skip = {"read states", "augment overlay", "read units"} if read else set()
     if not opts["harvest_items"]:
         skip.add("item icons")
+    if opts.get("thin"):
+        skip.add("unit crops")           # the frames that stay show the units it was unsure of
     return [s for s in steps if s[0] not in skip]
 
 
@@ -219,7 +218,9 @@ def process(url: str, next_url: str | None = None) -> bool:
         if not run(step, args):
             return False
     (states / ".done").write_text(time.strftime("%Y-%m-%d %H:%M:%S"), encoding="utf-8")
-    if OPTS["slim"]:
+    if OPTS.get("thin"):
+        run("thin frames", ["scripts/thin_frames.py", "--delete", "--", vid])      # keeps them all if anything is missing
+    elif OPTS["slim"]:
         free_gb = shutil.disk_usage(FRAMES.parent).free / 1e9
         if free_gb >= OPTS["keep_frames_gb"]:
             print(f"    keeping full frames ({free_gb:.0f} GB free, slimming below {OPTS['keep_frames_gb']:.0f})",
@@ -238,6 +239,9 @@ def main():
                         help="Passed to run_pipeline.py (e.g. firefox)")
     parser.add_argument("--slim-frames", action="store_true",
                         help="After each VOD: keep augment-only frame copies, delete the full frames")
+    parser.add_argument("--thin-frames", action="store_true",
+                        help="Collect data only: after each finished VOD delete its frames but ~25 per game "
+                             "(src/data_collection/thin.py)")
     parser.add_argument("--keep-frames-gb", type=float, default=0, metavar="GB",
                         help="With --slim-frames: keep a VOD's full frames instead while at least this much "
                              "disk is still free after it (e.g. 45: room for a 9 h VOD's ~34 GB peak)")
@@ -261,7 +265,7 @@ def main():
                              "copies of the mp4; video-only downloads need about half)")
     args = parser.parse_args()
     JOBS[0] = args.jobs
-    OPTS.update(harvest_items=args.harvest_items, slim=args.slim_frames, keep_frames_gb=args.keep_frames_gb,
+    OPTS.update(harvest_items=args.harvest_items, thin=args.thin_frames, slim=args.slim_frames, keep_frames_gb=args.keep_frames_gb,
                 min_free_gb=args.min_free_gb,
                 prefetch=not args.no_prefetch, augment_rebuild=not args.no_augment_rebuild, stream=not args.no_stream, stream_read=not args.no_stream_read, prefetch_gb=args.prefetch_gb)
     if args.cookies_from_browser:

@@ -965,6 +965,9 @@ def load_states(vods: list[str] | None) -> tuple[dict, dict]:
             continue
         rows = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l]
         clean[(vod, game)] = {r["frame"]: r for r in rows if r.get("in_game", True)}
+        note = paths.FRAMES / vod / "thinned.json"          # only a sample of its frames is left (thin.py)
+        if note.exists() and game in (kept := json.loads(note.read_text(encoding="utf-8"))):
+            clean[(vod, game)] = {f: r for f, r in clean[(vod, game)].items() if f in set(kept[game]["random"])}
         raw_path = path.with_name(f"{game}.jsonl")
         if raw_path.exists():
             raw[(vod, game)] = {r["frame"]: r for r in

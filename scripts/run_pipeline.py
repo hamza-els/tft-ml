@@ -32,6 +32,7 @@ _bar_lock = threading.Lock()
 from src.data_collection.frame_extractor import extract_frames
 from src.data_collection.frame_dedup import deduplicate_frames, frame_folders
 from src.data_collection.frame_game_splitter import find_game_segments, split_into_subfolders
+from src.utils.videos import is_twitch, video_id as id_of
 from src.vision.hud import HudDetector
 
 
@@ -78,11 +79,27 @@ STREAM_WORKERS = [3]
 STREAM_READ = [0]                         # --stream-read N: also read each game in the pass, N workers after decoding
 
 
+SHORT_SEC = 30            # a file this much shorter than the video was cut off
+# Twitch hands a recording out in thousands of pieces. ffmpeg writes them straight into one mp4; yt-dlp's own way
+# rewrites the finished file, for which two copies (~45 GB for 8.5 h) must fit on disk.
+TWITCH = ["--downloader", "ffmpeg", "--downloader-args",
+          "ffmpeg_i:-reconnect 1 -reconnect_streamed 1 -reconnect_on_network_error 1 -reconnect_delay_max 60"]
+
+
+def video_seconds(path: Path) -> float | None:
+    """Length of a video file, None when it can't be read."""
+    import cv2
+    cap = cv2.VideoCapture(str(path))
+    fps, n = cap.get(cv2.CAP_PROP_FPS), cap.get(cv2.CAP_PROP_FRAME_COUNT)
+    cap.release()
+    return n / fps if fps > 0 and n > 0 else None
+
+
 def download(url: str, out_dir: Path, ffmpeg: str, fragments: int) -> Path | None:
     out_dir.mkdir(parents=True, exist_ok=True)
     # yt-dlp always writes %(id)s.mp4, so we know the path before downloading.
     # Using set-difference was racy when two workers download simultaneously.
-    video_id = url.rstrip("/").split("=")[-1].split("/")[-1]
+    video_id = id_of(url)
     out_path = out_dir / f"{video_id}.mp4"
     # yt-dlp only writes the final name after merging, so an existing file is complete.
     # Skipping the call matters: yt-dlp still asks YouTube for the video's details first,
@@ -98,7 +115,7 @@ def download(url: str, out_dir: Path, ffmpeg: str, fragments: int) -> Path | Non
         "--js-runtimes", "node",
         "--format", FORMAT,
         "--merge-output-format", "mp4",
-        "--output", str(out_dir / "%(id)s.mp4"),
+        "--output", str(out_path),
         "--no-overwrites",
         "--concurrent-fragments", str(fragments),
         "--progress",
@@ -106,11 +123,23 @@ def download(url: str, out_dir: Path, ffmpeg: str, fragments: int) -> Path | Non
     if COOKIES_FROM_BROWSER:
         # YouTube sometimes demands "sign in to confirm you're not a bot".
         cmd += ["--cookies-from-browser", COOKIES_FROM_BROWSER]
+    if is_twitch(url):
+        told = out_path.with_suffix(".seconds")
+        told.unlink(missing_ok=True)
+        cmd += [*TWITCH, "--print-to-file", "%(duration)s", str(told)]
     cmd.append(url)
     result = subprocess.run(cmd)
-    if result.returncode != 0:
+    if result.returncode != 0 or not out_path.exists():
         return None
-    return out_path if out_path.exists() else None
+    if is_twitch(url):
+        # ffmpeg ends without an error when the connection drops for good
+        want, got = float(told.read_text().split()[-1]), video_seconds(out_path)
+        told.unlink()
+        if got is None or got < want - SHORT_SEC:
+            print(f"  {video_id}: {got or 0:.0f} of {want:.0f} s downloaded, file dropped")
+            out_path.unlink()
+            return None
+    return out_path
 
 
 def _bar_update(bar: tqdm, desc: str | None = None, increment: int = 0):
@@ -156,7 +185,7 @@ def process_url(
         _divider("═")
 
     # ── Already done? ─────────────────────────────────────────────
-    video_id = url.rstrip("/").split("=")[-1].split("/")[-1]
+    video_id = id_of(url)
     local_dir = LOCAL_TEMP / video_id
     wanted = ["extract"] + (["split"] if split else []) + (["dedup"] if dedup else [])
     done = _steps_done(local_dir)
@@ -317,7 +346,7 @@ def main():
         VOD_DIR.mkdir(parents=True, exist_ok=True)
         failed = 0
         for url in urls:
-            video_id = url.rstrip("/").split("=")[-1].split("/")[-1]
+            video_id = id_of(url)
             if "extract" in _steps_done(LOCAL_TEMP / video_id):
                 print(f"  {video_id}: frames already extracted, nothing to download")
                 continue

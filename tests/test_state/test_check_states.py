@@ -158,3 +158,17 @@ def test_a_frames_augment_is_written_like_the_states():
     from scripts.check_states import _aug_raw
     assert _aug_raw("art__Axe_Crescendo__0") == "Axe Crescendo"
     assert _aug_raw("Silver_Destiny__3") == "Silver Destiny" and _aug_raw(None) == "-"
+
+
+def test_of_a_thinned_video_only_the_random_frames_are_asked(tmp_path, monkeypatch):
+    """The other frames kept are the ones the reader found hardest: they would make the score look worse than it is."""
+    import json
+    from scripts import check_states as cs
+    monkeypatch.setattr(cs.paths, "STATES", tmp_path / "states"), monkeypatch.setattr(cs.paths, "FRAMES", tmp_path / "frames")
+    (tmp_path / "states" / "v").mkdir(parents=True), (tmp_path / "frames" / "v" / "game_00").mkdir(parents=True)
+    rows = "".join(json.dumps({"frame": f}) + "\n" for f in (10, 11, 12.5, 13))
+    for name in ("game_00.jsonl", "game_00.clean.jsonl"):
+        (tmp_path / "states" / "v" / name).write_text(rows)
+    assert sorted(cs.load_states(None)[0]["v", "game_00"]) == [10, 11, 12.5, 13]
+    (tmp_path / "frames" / "v" / "thinned.json").write_text(json.dumps({"game_00": {"random": [11, 12.5], "hard": [13]}}))
+    assert sorted(cs.load_states(None)[0]["v", "game_00"]) == [11, 12.5]

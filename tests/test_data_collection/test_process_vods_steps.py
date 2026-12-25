@@ -45,3 +45,30 @@ def test_a_failed_download_goes_no_further(monkeypatch, tmp_path):
     monkeypatch.setattr(process_vods, "start_prefetch", lambda url: did.append("next"))
     assert process_vods.process("https://x/watch?v=one", "https://x/watch?v=two") is False
     assert did == ["download"]
+
+
+def _finished(monkeypatch, tmp_path, thin):
+    did = []
+    monkeypatch.setattr(process_vods, "FRAMES", tmp_path / "frames")
+    monkeypatch.setattr(process_vods, "STATES", tmp_path / "states")
+    monkeypatch.setitem(process_vods.OPTS, "thin", thin)
+
+    def run(step, args):
+        did.append((step, (tmp_path / "states" / "one" / ".done").exists()))
+        (tmp_path / "frames" / "one" / "game_00").mkdir(parents=True, exist_ok=True)
+        (tmp_path / "states" / "one").mkdir(parents=True, exist_ok=True)
+        return True
+    monkeypatch.setattr(process_vods, "run", run)
+    monkeypatch.setattr(process_vods, "start_prefetch", lambda url: None)
+    assert process_vods.process("https://x/watch?v=one")
+    return did
+
+
+def test_frames_go_last_once_everything_is_saved(monkeypatch, tmp_path):
+    did = _finished(monkeypatch, tmp_path, thin=True)
+    assert did[-1] == ("thin frames", True) and did[-2][0] == "upload states"
+    assert "unit crops" not in [s for s, _ in did]                          # the frames kept show the unsure units
+
+
+def test_frames_stay_without_the_option(monkeypatch, tmp_path):
+    assert "thin frames" not in [s for s, _ in _finished(monkeypatch, tmp_path, thin=False)]
