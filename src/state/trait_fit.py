@@ -178,10 +178,11 @@ class TraitFit:
                 return extra
         return ()
 
-    def fit(self, units: list[dict], panel: dict | None, emblems: tuple = ()) -> Fit:
+    def fit(self, units: list[dict], panel: dict | None, emblems: tuple = (), barred: frozenset = frozenset()) -> Fit:
         """
         units: one frame's board readings {"name", "p", "alt", "star", "items", "loose"}; emblems: sets of traits
-        that may count more than the units give (emblems held but not read), as emblem_missing returns them.
+        that may count more than the units give (emblems held but not read), as emblem_missing returns them;
+        barred: champions that can't be there yet (required_level.py), never an answer.
         """
         own = [u["name"] for u in units]
         target = self._target(panel)
@@ -200,7 +201,7 @@ class TraitFit:
             less = self._without(target, extra)
             for v in variants if less is not None else ():
                 if v not in plans:
-                    plans[v] = self._plan(units, v)
+                    plans[v] = self._plan(units, v, barred)
                 for names, cost in self._search(less, plans[v]):
                     cost += self._stars_off(names, units, panel, v) + (EMBLEM if extra else 0)
                     key = (tuple(names[:len(own)]), tuple(sorted(n for n in names[len(own):] if n)))
@@ -241,12 +242,12 @@ class TraitFit:
         emblem[0] = 0
         return np.array(cost), np.array([n in alt for n in names]), vectors, emblem
 
-    def _plan(self, units: list[dict], variant: int) -> tuple:
+    def _plan(self, units: list[dict], variant: int, barred: frozenset = frozenset()) -> tuple:
         """What _search needs of the readings, whatever the counts: (names as read, their total, the choices per reading or two)."""
         slots = [*units, None, None]                            # two more at the end: units not read
         rows = [*units, {}, {}]
         own = [u["name"] if u else None for u in slots]
-        names = [None, *dict.fromkeys([*(a[0] for u in units for a in u.get("alt") or [] if a[0][0] != "_"), *self.sold])]
+        names = [None, *(n for n in dict.fromkeys([*(a[0] for u in units for a in u.get("alt") or [] if a[0][0] != "_"), *self.sold]) if n not in barred)]
         place = {n: k for k, n in enumerate(names)}
         vectors = np.stack([self._vector(n, variant) for n in names])
         choices = [self._options(u, names, vectors) for u in slots]
@@ -319,18 +320,20 @@ class TraitFit:
 
     # ── a game's rows ────────────────────────────────────────────────────────
 
-    def apply(self, rows: list[dict]) -> tuple[list[dict], Counter]:
+    def apply(self, rows: list[dict], barred: list[frozenset] | None = None) -> tuple[list[dict], Counter]:
         """
         The rows with their board readings (units_raw) set right by the panel (traits_raw). Changed readings carry
         `renamed`; a unit without a reading goes to the hex it was read on in the frames around ("by_traits"),
         else its name is only noted in `traits_missing`. Copies: the rows passed in stay as they were.
+        barred: per row the champions that can't be there yet (required_level.py).
         """
         stats, out = Counter(), list(rows)
+        barred = barred or [frozenset()] * len(rows)
         boards = {}                                     # row -> its places in units_raw that are board readings
         for i, r in enumerate(rows):
             if r.get("units_raw") and r.get("traits_raw"):
                 boards[i] = [k for k, u in enumerate(r["units_raw"]) if u["at"][0] == "h" and u.get("name")]
-        fits = {i: self._fitted(rows[i], here) for i, here in boards.items()}
+        fits = {i: self._fitted(rows[i], here, barred=barred[i]) for i, here in boards.items()}
         seen: dict[tuple, list[int]] = {}               # emblems not read -> the rows that add up only with them
         for i, got in fits.items():
             if got.status == "unexplained" and (
@@ -342,7 +345,7 @@ class TraitFit:
             # the sets seen before (or here), the nearest three
             held = sorted((min(abs(i - k) for k in at), t) for t, at in known.items() if min(at) <= i)[:3]
             if held and got.status != "confirmed":
-                fits[i] = self._fitted(rows[i], boards[i], tuple(sorted(t for _, t in held)))
+                fits[i] = self._fitted(rows[i], boards[i], tuple(sorted(t for _, t in held)), barred[i])
         self._by_neighbours(rows, boards, fits, stats)
         short = []                                      # (row, champion without a reading)
         for i, here in boards.items():
@@ -403,13 +406,13 @@ class TraitFit:
                 fits[i] = Fit("confirmed" if same else "changed", names, missing, extra=extra)
                 stats["trait_by_neighbours"] += 1
 
-    def _fitted(self, row: dict, here: list[int], emblems: tuple = ()) -> Fit:
+    def _fitted(self, row: dict, here: list[int], emblems: tuple = (), barred: frozenset = frozenset()) -> Fit:
         """fit() on one row's board readings, remembered."""
         board = [row["units_raw"][k] for k in here]
         key = repr(([(u["name"], u.get("p"), u.get("alt"), u.get("star"), u.get("items"), u.get("loose")) for u in board],
-                    row["traits_raw"], emblems))
+                    row["traits_raw"], emblems, sorted(barred)))
         if key not in self._seen:
-            self._seen[key] = self.fit(board, row["traits_raw"], emblems)
+            self._seen[key] = self.fit(board, row["traits_raw"], emblems, barred)
         return self._seen[key]
 
     def _settled(self, unit: dict, name: str | None) -> dict | None:

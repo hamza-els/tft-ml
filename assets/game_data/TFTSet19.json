@@ -46,7 +46,8 @@
     "Country"
    ],
    "pool": 10,
-   "unlock": "A Chain Vest equipped to a Caster or Marksman."
+   "unlock": "A Chain Vest equipped to a Caster or Marksman.",
+   "level": 7
   },
   "Alune": {
    "api_name": "DA_Alune19",
@@ -57,7 +58,8 @@
     "Prodigy"
    ],
    "pool": 10,
-   "unlock": "4 unique Heartsteel or Prodigy champions."
+   "unlock": "4 unique Heartsteel or Prodigy champions.",
+   "level": 7
   },
   "Amumu": {
    "api_name": "DA_Amumu19",
@@ -345,7 +347,8 @@
     "Hitmaker"
    ],
    "pool": 10,
-   "unlock": "3 items on an Ionic Spark or Hitmaker champion."
+   "unlock": "3 items on an Ionic Spark or Hitmaker champion.",
+   "level": 7
   },
   "K'Sante": {
    "api_name": "DA_KSante19",
@@ -395,7 +398,8 @@
     "Swiftstriker"
    ],
    "pool": 10,
-   "unlock": "4 unique Pentakill or Swiftstriker champions."
+   "unlock": "4 unique Pentakill or Swiftstriker champions.",
+   "level": 7
   },
   "Kayn": {
    "api_name": "DA_Kayn19",
@@ -597,7 +601,8 @@
     "Renegade"
    ],
    "pool": 9,
-   "unlock": "Have 85 or more gold at the end of combat."
+   "unlock": "Have 85 or more gold at the end of combat.",
+   "level": 7
   },
   "Qiyana": {
    "api_name": "DA_Qiyana19",
@@ -617,7 +622,8 @@
     "Choreographer"
    ],
    "pool": 9,
-   "unlock": "Win 4 combats in a row at Level 8+ / Lose 3 combats in a row at Level 8+"
+   "unlock": "Win 4 combats in a row at Level 8+ / Lose 3 combats in a row at Level 8+",
+   "level": 8
   },
   "Rell": {
    "api_name": "DA_Rell19",
@@ -715,7 +721,8 @@
     "Slayer"
    ],
    "pool": 9,
-   "unlock": "Activate 9 or more non-unique traits."
+   "unlock": "Activate 9 or more non-unique traits.",
+   "level": 9
   },
   "Sona": {
    "api_name": "DA_Sona19",
@@ -725,7 +732,8 @@
     "Collab"
    ],
    "pool": 9,
-   "unlock": "Collab champions are inspired 20 times during player combat."
+   "unlock": "Collab champions are inspired 20 times during player combat.",
+   "level": 10
   },
   "Swain": {
    "api_name": "DA_Swain19",
@@ -844,7 +852,8 @@
     "Trickshot"
    ],
    "pool": 10,
-   "unlock": "5 unique star levels of Rock or Trickshot."
+   "unlock": "5 unique star levels of Rock or Trickshot.",
+   "level": 7
   },
   "Vi": {
    "api_name": "DA_Vi19",
@@ -875,7 +884,8 @@
     "Arcanist"
    ],
    "pool": 9,
-   "unlock": "Only 1 champion in the 2 front rows of the battlefield."
+   "unlock": "Only 1 champion in the 2 front rows of the battlefield.",
+   "level": 8
   },
   "Wukong": {
    "api_name": "DA_Wukong19",
@@ -904,7 +914,8 @@
     "Slayer"
    ],
    "pool": 10,
-   "unlock": "6 unique star levels of True Damage or Slayer champions."
+   "unlock": "6 unique star levels of True Damage or Slayer champions.",
+   "level": 7
   },
   "Yone": {
    "api_name": "DA_Yone19",
@@ -954,7 +965,8 @@
     "Juggernaut"
    ],
    "pool": 10,
-   "unlock": "5 unique Beach Pop or Juggernaut champions."
+   "unlock": "5 unique Beach Pop or Juggernaut champions.",
+   "level": 7
   },
   "Zeri": {
    "api_name": "DA_Zeri19",

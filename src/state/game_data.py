@@ -95,6 +95,8 @@ class GameData:
         forms = {n: c for n, c in raw["champions"].items() if split_form(n)[1] and split_form(n)[0] in split_forms}
         self.forms: dict[str, tuple[str, ...]] = {n: tuple(c["traits"]) for n, c in forms.items()}
         self.form_api: dict[str, str] = {n: c.get("api_name") for n, c in forms.items()}
+        # champions that can't be unlocked below a level (Set 19: Yasuo 7, ...)
+        self.required_level: dict[str, int] = {n.split(" (")[0]: c["level"] for n, c in raw["champions"].items() if c.get("level")}
         self.champion_names: list[str] = list(self.champions)
         self.max_cost: int = max([5] + [c.cost for c in self.champions.values()])      # Set 19 has 7-costs
         self.max_level: int = max_level                # Set 19: 11 (Gu Feng scrolls)

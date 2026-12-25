@@ -55,6 +55,17 @@ def test_shop_units_keep_cost_traits_unlock_and_pool():
     assert c["Baron Nashor"]["cost"] == 7 and c["Baron Nashor"]["team_slots"] == 2
 
 
+def test_a_champions_required_level_is_kept():
+    """Yasuo can't be unlocked below level 7 (Hamza, 2026-12-25); Rakan's level stands only in the text."""
+    raw = {**RAW, "units": [
+        unit("Yasuo", "DA_Yasuo19", 4, ["Slayer"], unlock={"levelRequired": 7, "manual_conditions": "6 unique star levels"}),
+        unit("Rakan", "DA_Rakan19", 7, ["Boy Band"], unlock={"manual_conditions": "Win 4 combats in a row at Level 8+ / Lose 3 combats in a row at Level 8+"}),
+        unit("Ashe", "DA_Ashe19", 2, ["Beach Pop"], unlock={"manual_conditions": "A Beach Pop champion with 2 items."}),
+        unit("Lulu", "DA_Lulu19", 2, ["Hyperpop"])]}
+    c = build_set(raw, "TFTSet19")["champions"]
+    assert {n: x.get("level") for n, x in c.items()} == {"Yasuo": 7, "Rakan": 8, "Ashe": None, "Lulu": None}
+
+
 def test_two_akalis_are_forms_of_one_name():
     raw = build_set(RAW, "TFTSet19")
     assert set(raw["champions"]) >= {"Akali (K/DA)", "Akali (True Damage)"}

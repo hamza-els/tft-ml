@@ -97,6 +97,7 @@ from bisect import bisect_left
 from collections import Counter, defaultdict
 
 from src.state.items import track_items
+from src.state.required_level import too_early, without_too_early
 from src.state.trait_fit import fitter
 from src.vision.bench import BENCH_OBJECTS
 
@@ -848,10 +849,15 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
         unit's stretch when the reading was filled in.
     """
     weights_all = frame_weights([r["frame"] for r in rows])
+    # First the champions his level rules out (required_level.py): read, or on a shop card bought
+    barred = too_early(levels, game) if game is not None else None
+    if barred is not None:
+        rows = without_too_early(rows, levels, game)
+        bought = bought and [[n for n in names or [] if n not in no] for names, no in zip(bought, barred)]
     # Board readings set right by the trait panel's counts (trait_fit.py), before anything else looks at them
     fitted: Counter = Counter()
     if game is not None and TRAIT_FIT and any(r.get("traits_raw") for r in rows):
-        rows, fitted = fitter(game).apply(rows)
+        rows, fitted = fitter(game).apply(rows, barred)
     # Bench-only readings (bench_raw, combat frames; Hamza, 2026-11-25) count for the bench;
     # the board there is hidden (no evidence), filled from the nearest planning reading.
     # Away fights' benches only where they match his own (away_bench_rejected).

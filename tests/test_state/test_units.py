@@ -635,29 +635,29 @@ def test_clones_do_not_push_a_unit_off_the_board():
     # y9MEXIgsZhw/game_03 17771: counter 9/9, three Rakans among eleven bars: Gwen, the least sure, was dropped
     game = load_game_data("TFTSet19")
     names = ["K'Sante", "Elise", "Shyvana", "Rakan", "Rakan", "Rakan", "Annie"]
-    units = [_unit(f"h0{c}", n) for c, n in enumerate(names)] + [_unit("h34", "Gwen", p=0.3)]
-    rows = [dict(r, board_counter=[6, 6]) for r in _rows([units] * 6)]
-    out, _ = clean_units(rows, [6] * 6, game, rounds=[(6, 1)] * 6, gold=[10] * 6)
+    units = [_unit(f"h0{c}", n) for c, n in enumerate(names)] + [_unit("h10", "Olaf"), _unit("h12", "Braum"), _unit("h34", "Gwen", p=0.3)]
+    rows = [dict(r, board_counter=[8, 8]) for r in _rows([units] * 6)]
+    out, _ = clean_units(rows, [8] * 6, game, rounds=[(6, 1)] * 6, gold=[10] * 6)
     for o in out:
-        assert sorted(u["name"] for u in o["board"]) == sorted(names + ["Gwen"])
+        assert sorted(u["name"] for u in o["board"]) == sorted(names + ["Olaf", "Braum", "Gwen"])
 
 
-def test_a_seventh_champion_is_still_too_many_beside_clones():
+def test_a_ninth_champion_is_still_too_many_beside_clones():
     game = load_game_data("TFTSet19")
     names = ["K'Sante", "Elise", "Shyvana", "Rakan", "Rakan", "Rakan", "Annie"]
-    units = [_unit(f"h0{c}", n) for c, n in enumerate(names)] + [_unit("h34", "Gwen", p=0.5), _unit("h36", "Jinx", p=0.3)]
-    rows = [dict(r, board_counter=[6, 6]) for r in _rows([units] * 6)]
-    out, _ = clean_units(rows, [6] * 6, game, rounds=[(6, 1)] * 6)
-    assert sorted(u["name"] for u in out[2]["board"]) == sorted(names + ["Gwen"])
+    units = [_unit(f"h0{c}", n) for c, n in enumerate(names)] + [_unit("h10", "Olaf"), _unit("h12", "Braum"), _unit("h34", "Gwen", p=0.5), _unit("h36", "Jinx", p=0.3)]
+    rows = [dict(r, board_counter=[8, 8]) for r in _rows([units] * 6)]
+    out, _ = clean_units(rows, [8] * 6, game, rounds=[(6, 1)] * 6)
+    assert sorted(u["name"] for u in out[2]["board"]) == sorted(names + ["Olaf", "Braum", "Gwen"])
 
 
 def test_clones_do_not_make_another_unit_look_temporary():
-    # three Rakans beside a counter of 6: nothing over the counter, so a new 2-star is no hired unit
+    # three Rakans beside a counter of 8: nothing over the counter, so a new 2-star is no hired unit
     game = load_game_data("TFTSet19")
     names = ["K'Sante", "Elise", "Shyvana", "Rakan", "Rakan", "Rakan", "Annie"]
-    units = [_unit(f"h0{c}", n) for c, n in enumerate(names)] + [_unit("h34", "Gwen", star=2)]
-    rows = [dict(r, board_counter=[6, 6]) for r in _rows([units] * 6)]
-    out, stats = clean_units(rows, [6] * 6, game, rounds=[(6, 1)] * 6)
+    units = [_unit(f"h0{c}", n) for c, n in enumerate(names)] + [_unit("h10", "Olaf"), _unit("h12", "Braum"), _unit("h34", "Gwen", star=2)]
+    rows = [dict(r, board_counter=[8, 8]) for r in _rows([units] * 6)]
+    out, stats = clean_units(rows, [8] * 6, game, rounds=[(6, 1)] * 6)
     assert stats["temporary_rounds"] == 0
 
 

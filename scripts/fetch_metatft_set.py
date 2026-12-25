@@ -55,6 +55,12 @@ NO_POINTS = {"Beach Pop": [3, 5, 7]}
 NO_EMBLEM = ["Beach Pop Emblem"]        # not listed there, but in the game (its picture came with the item icons)
 
 
+def _required_level(unlock: dict) -> int | None:
+    """The level below which the champion can't be unlocked: a field of its own, or only in the text ("... at Level 8+")."""
+    ways = [re.search(r"Level (\d+)\+", t) for t in (unlock.get("manual_conditions") or "").split(" / ")]
+    return unlock.get("levelRequired") or (min(int(m[1]) for m in ways) if all(ways) else None)
+
+
 def build_set(raw: dict, set_key: str) -> dict:
     sold = [u for u in raw["units"] if u.get("shopUnit") or _bench_only(u)]
     names = [u["name"] for u in sold]
@@ -71,6 +77,8 @@ def build_set(raw: dict, set_key: str) -> dict:
         name = f"{u['name']} ({u['traits'][0]})" if names.count(u["name"]) > 1 and u["traits"] else u["name"]
         c = {"api_name": u["apiName"], "cost": u["cost"], "traits": list(u["traits"]), "pool": u.get("poolCount"),
              "unlock": (u.get("unlock") or {}).get("manual_conditions")}
+        if level := _required_level(u.get("unlock") or {}):
+            c["level"] = level
         if _bench_only(u):
             c["bench_only"] = True
         for t in u["traits"]:
