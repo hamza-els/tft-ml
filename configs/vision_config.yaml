@@ -304,6 +304,14 @@ unit_bar:
     rise: [60, 120]
     zone: [420, 200, 1100, 320]
     min_p: 0.5
+  # Champions two rows tall (unit_reader.under_tall_bar): measured on 52 pictures of Baron Nashor in 4 games of other
+  # players, his bar is 76-133 px over the usual spot of the hex or bench slot he stands on, up to 24 px sideways.
+  tall:
+    names: [Baron Nashor]              # Set 19
+    rise: [70, 140]
+    max_dx: 28
+    min_p: 0.5
+    overlap: [60, 60]                  # bars this close (dx, dy): one of the two is a unit he covers (seen: 1-59, 21-51; two real ones 138 apart)
   item_dx: -9                          # first item icon: dx, dy from the bar; icons are item_size square
   item_dy: 12
   item_size: 25

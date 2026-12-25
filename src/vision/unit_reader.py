@@ -64,8 +64,8 @@ class UnitReader:
         if not high:
             return fixed, loose
         probs = self.classifier.probabilities([frame[max(0, y):y + h, max(0, x):x + w] for _, (x, y, w, h), _ in high])
-        high = [f for f, p in zip(high, probs)
-                if self.classifier.classes[int(np.argmax(p))] in _GROWN["names"] and p.max() >= _GROWN["min_p"]]
+        rules = [rule for p in probs for rule in [_rule(self.classifier.classes[int(np.argmax(p))], float(p.max()))]]
+        high = [f for f, rule in zip(high, rules) if rule and rule["rise"][0] <= _rise(self.board, f) <= rule["rise"][1]]
         spots = {at for at, _, _ in high}
         return fixed + high, [f for f in loose if f[0] not in spots and not any(_same_bar(f[2], b) for _, _, b in high)]
 
@@ -164,6 +164,19 @@ class UnitReader:
         # two bars overlap (or one is hidden) and the crop can't say whose bar it is: a unit, name unknown.
         keep = [(at, bar, UNKNOWN if name == RIDDEN and at + "r" not in below else name, prob)
                 for at, bar, name, prob in keep]
+        # A unit behind a tall champion has a crop full of him: of two overlapping ones the less sure is some unit.
+        for i in behind_tall(keep):
+            at, bar, name, prob = keep[i]
+            keep[i] = (at, bar, UNKNOWN, prob)
+            p_of[at] = np.where(np.array(self.classifier.classes) == name, 0.0, p_of[at])
+        # A tall champion stands under its bar, not where a unit of usual height with that bar would.
+        for i, (at, bar, name, prob) in enumerate(keep):
+            if name in _TALL["names"] and prob >= _TALL["min_p"]:
+                spot = under_tall_bar(bar, self.board, self.bench, {k[0][:3] for j, k in enumerate(keep) if j != i} | covered)
+                if spot:
+                    keep[i] = (spot, bar, name, prob)
+                    p_of[spot] = p_of[at]
+                    loose_ids.discard(id(bar))
         # Items of every unit in the frame in one batched model call.
         items = self.items.read_many(frame, [bar for _, bar, _, _ in keep])
         stars = star_levels(frame, [bar for _, bar, _, _ in keep])
@@ -300,6 +313,7 @@ def _search_box(board: BoardHexes, bench: BenchSlots) -> tuple[int, int, int, in
 _LOOSE = _BAR_CFG["loose"]
 _RIDER = _BAR_CFG["rider"]
 _GROWN = _BAR_CFG["grown"]
+_TALL = _BAR_CFG["tall"]
 
 
 def _badged_bars(frame: np.ndarray) -> list[Bar]:
@@ -386,6 +400,17 @@ def _same_bar(a: Bar, b: Bar) -> bool:
     return abs(a.left - b.left) <= 3 and abs(a.top - b.top) <= 3
 
 
+def _rule(name: str, p: float) -> dict | None:
+    """The config rule under which a champion's bar may hang this high, None if the crop isn't surely one of them."""
+    return next((rule for rule in (_GROWN, _TALL) if name in rule["names"] and p >= rule["min_p"]), None)
+
+
+def _rise(board: BoardHexes, found: tuple[str, tuple, Bar]) -> float:
+    """How far a unit's bar is over its hex's usual bar spot."""
+    r, c = int(found[0][1]), int(found[0][2])
+    return board.region(r, c)[1] + _LOOSE["bar_top"][r] - found[2].top
+
+
 def raised_bars(frame: np.ndarray, board: BoardHexes,
                 claimed: list[tuple[str, tuple, Bar]]) -> list[tuple[str, tuple, Bar]]:
     """
@@ -394,9 +419,10 @@ def raised_bars(frame: np.ndarray, board: BoardHexes,
     row's were above the searched area and the second row's went loose to a hex of the front row. The reader
     keeps one only when the crop reads as such a champion.
     """
-    if not _GROWN["names"]:
+    rules = [rule for rule in (_GROWN, _TALL) if rule["names"]]
+    if not rules:
         return []
-    lo, hi = _GROWN["rise"]
+    lo, hi = min(rule["rise"][0] for rule in rules), max(rule["rise"][1] for rule in rules)
     taken = [bar for _, _, bar in claimed]
     used = {at[:3] for at, _, _ in claimed}
     out = []
@@ -412,6 +438,25 @@ def raised_bars(frame: np.ndarray, board: BoardHexes,
                 out.append((f"h{r}{c}", board.window(r, c, bar), bar))
                 break
     return out
+
+
+def under_tall_bar(bar: Bar, board: BoardHexes, bench: BenchSlots, used: set[str]) -> str | None:
+    """The free hex or bench slot a tall champion with this bar stands on (config unit_bar.tall), None if none fits."""
+    lo, hi = _TALL["rise"]
+    spots = [(f"h{r}{c}", expected_left(board.center(r, c)[0]), board.region(r, c)[1] + _LOOSE["bar_top"][r]) for r, c in board.hexes()]
+    spots += [(f"s{i}", expected_left(bench.center_x(i)), bench.bar_top) for i in range(bench.slots)]
+    fits = [(abs(bar.left - left), at) for at, left, top in spots
+            if lo <= top - bar.top <= hi and abs(bar.left - left) <= _TALL["max_dx"] and at not in used]
+    return min(fits)[1] if fits else None
+
+
+def behind_tall(keep: list[tuple[str, Bar, str, float]]) -> list[int]:
+    """Which of these units read as a tall champion only because he stands before them (config unit_bar.tall.overlap)."""
+    tall = [(i, bar, prob) for i, (_, bar, name, prob) in enumerate(keep) if name in _TALL["names"]]
+    dx, dy = _TALL["overlap"]
+    return [i for i, bar, prob in tall
+            if any((other, j) > (prob, i) and abs(bar.left - b.left) <= dx and abs(bar.top - b.top) <= dy
+                   for j, b, other in tall if j != i)]
 
 
 def _nearest_free_hex(board: BoardHexes, bar: Bar, used: set, cfg: dict) -> tuple[int, int] | None:
