@@ -171,7 +171,8 @@ def test_ocr_cache_skips_unchanged_regions_once_confirmed():
     cache = OcrCache()
     # HP keeps being read until all 7 other players were read, at most HP_MAX_READS times a round
     first = [extract_ui_and_lobby(frame, cache=cache)[0] for _ in range(OcrCache.HP_MAX_READS)]
-    assert all(f == first[0] for f in first) and first[0] == extract_ui_and_lobby(frame)[0]
+    assert first[0]["hp"] is None                       # one reading alone doesn't count
+    assert all(f == first[1] for f in first[1:]) and first[1] == extract_ui_and_lobby(frame)[0]
     reads = cache.reads
     extract_ui_and_lobby(frame, cache=cache)
     assert cache.reads == reads          # everything confirmed: nothing read again
@@ -246,10 +247,18 @@ def test_eleven_xp_is_read_as_eleven_on_a_frame(mid_game):
 LIST = [100.0, 73.0, 71.0, 66.0, 57.0, 44.0, 37.0]
 
 
-def _hp_reads(monkeypatch, readings):
-    """A cache whose frame i reads as readings[i] (the last one from then on); returns read(i)."""
+def _hp_reads(monkeypatch, readings, shown=None):
+    """
+    A cache whose frame i reads as readings[i] (the last one from then on); returns read(i). shown[i]: the number on
+    his row's picture (None: no such row on the frame), by default the one read.
+    """
     from src.vision import ocr_pipeline
     monkeypatch.setattr(ocr_pipeline, "read_hp", lambda i: readings[min(i, len(readings) - 1)])
+
+    def picture(i):
+        n = shown[min(i, len(shown) - 1)] if shown else readings[min(i, len(readings) - 1)][0]
+        return None if n is None else np.unpackbits(np.full(132, int(n), np.uint8)).astype(bool)
+    monkeypatch.setattr(ocr_pipeline, "own_hp_picture", picture)
     cache = ocr_pipeline.OcrCache()
     return cache, lambda i, rnd=(3, 7): cache.read_hp(i, rnd)
 
@@ -288,3 +297,54 @@ def test_a_thin_list_with_an_unlikely_hp_does_not_count(monkeypatch, before, mis
     cache, read = _hp_reads(monkeypatch, [(before, LIST)] * 2 + [(misread, [44.0, 37.0])])
     read(0), read(1)
     assert [read(i, (4, 1)) for i in range(2, 12)][-1] == (None, [])
+
+
+# --- HP that changes within a round (2026-12-25: his HP drops when the fight ends, well before the round counter moves;
+# nkFgoUAcU-w/game_05 rose from 75 to 79 during 3-2) ---
+
+def test_hp_is_read_again_when_his_number_changes(monkeypatch):
+    cache, read = _hp_reads(monkeypatch, [(75.0, LIST)] * 20 + [(79.0, LIST)])
+    out = [read(i)[0] for i in range(60)]
+    assert out[5] == 75.0 and out[24] == 79.0 and out[-1] == 79.0
+    assert cache.reads <= 6                              # and not on the frames where nothing changes
+
+
+def test_a_number_counting_down_is_read_once_it_stands(monkeypatch):
+    cache, read = _hp_reads(monkeypatch, [(80.0, LIST)] * 10 + [(80.0 - k, LIST) for k in range(1, 9)] + [(71.0, LIST)])
+    out = [read(i)[0] for i in range(40)]
+    assert set(out[2:]) == {80.0, 71.0}
+
+
+def test_a_panel_over_his_row_changes_nothing(monkeypatch):
+    cache, read = _hp_reads(monkeypatch, [(75.0, LIST)] * 5 + [(69.0, [41.0])] * 10 + [(75.0, LIST)], [75] * 5 + [None] * 10 + [75])
+    assert {read(i)[0] for i in range(30)} - {None} == {75.0} and read(30)[0] == 75.0 and cache.reads == 2
+
+
+def test_a_panels_number_near_his_hp_does_not_count_without_his_row(monkeypatch):
+    """K9afoFFDdHk/game_03 at 4-1: a unit's panel over the list from the start, 74 read off it, his 69 never looked at."""
+    cache, read = _hp_reads(monkeypatch, [(69.0, LIST)] * 2 + [(74.0, [41.0])] * 10 + [(69.0, LIST)], [69] * 2 + [None] * 10 + [69])
+    read(0), read(1)
+    out = [read(i, (4, 1))[0] for i in range(2, 40)]
+    assert 74.0 not in out and out[-1] == 69.0
+
+
+def test_one_reading_alone_is_not_published(monkeypatch):
+    """11q1c-qgT18/game_05 at 5-4: 62 read while the screen faded in, then 26."""
+    cache, read = _hp_reads(monkeypatch, [(62.0, LIST), (26.0, LIST)])
+    out = [read(i)[0] for i in range(10)]
+    assert 62.0 not in out and out[-1] == 26.0
+
+
+def test_his_number_is_found_on_a_frame(mid_game):
+    from src.vision.ocr_pipeline import HP_OWN_BOX, HP_ROW0, own_hp_picture
+    mask = own_hp_picture(mid_game)
+    assert mask is not None and mask.size == HP_OWN_BOX[2] * HP_OWN_BOX[3]
+    covered = mid_game.copy()
+    covered[HP_ROW0 - 20:900, 1700:] = 20
+    assert own_hp_picture(covered) is None
+
+
+def test_the_others_stay_known_under_the_damage_recap(monkeypatch):
+    """The recap shows his HP but covers the list."""
+    cache, read = _hp_reads(monkeypatch, [(89.0, LIST)] * 5 + [(83.0, [])])
+    assert [read(i) for i in range(20)][-1] == (83.0, LIST)

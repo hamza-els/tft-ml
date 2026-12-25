@@ -372,3 +372,28 @@ def test_the_board_carried_through_a_fight_is_no_look_at_the_units():
     units = [{"read": True, "board": [unit("B.F. Sword")], "bench": [unit("Chain Vest", None)]},
              {"read": True, "board": [unit("B.F. Sword")], "bench": []}, {"read": False, "board": [], "bench": []}]
     assert units_items(units, planning=[True, False, True]) == [{"B.F. Sword": 1, "Chain Vest": 1}, None, None]
+
+
+def test_gold_read_through_a_tooltip_is_dropped():
+    """
+    Card tooltips slide over the gold (2026-12-25, 15 of 16 jumps looked at): the readings either side needn't be equal,
+    and it can last three rows. The 16th, 58 -> 14 -> 14, was real.
+    """
+    from src.state.sequence import _gold_readings
+    for before, wrong, after in [(27, [27825], 27), (85, [1], 83), (1, [194], 2), (59, [595], 55), (75, [13], 73),
+                                 (27, [335, 886, 3], 27), (46, [3, None, 3], 46)]:
+        got = _gold_readings([before, before, *wrong, after, after])
+        assert got == [before, before, *[None] * len(wrong), after, after], (before, wrong)
+    for real in ([58, 58, 14, 14, 13], [30, 32, 2, 0, 4], [10, 52, 50, 48], [50, 20, 18, 16, 14, 52]):
+        assert _gold_readings(real) == real
+    assert _gold_readings([27825, 27, 27]) == [None, 27, 27]              # nobody holds a thousand gold
+
+
+def test_nothing_is_taken_from_a_frame_of_the_games_replayed_start():
+    """
+    He restarted the game's client at 6-1 (9UQXNhcp0Xc/game_04, 22404): for a frame it shows 1-1 and everybody at 100.
+    HP was not read again before he was out, so he "had" 100 for the last 60 seconds.
+    """
+    rows = _rows(stage=[5, 6, 6, 6, None, 1, 5, 6, 6], round_num=[7, 1, 1, 1, None, 1, 7, 1, 1],
+                 hp=[9, 5, 5, 5, None, 100, None, None, None], level=[9, 9, 9, 9, None, 1, 9, 9, 9])
+    assert _col(clean_game(rows), "hp") == [9] + [5] * 8

@@ -20,7 +20,7 @@ import torch
 from src.utils.config import vision_cfg
 from src.vision.hud import HudDetector, HudState, shift
 from src.state.game_data import load_game_data
-from src.vision.text_bank import EMPTY, text_bank
+from src.vision.text_bank import EMPTY, LEVEL, text_bank
 
 _ROOT = Path(__file__).resolve().parents[2]
 
@@ -150,10 +150,11 @@ class OcrCache:
     returned. Text pixels are the bright ones (grey > TEXT_LEVEL): scenery
     moving behind the HUD doesn't count as a change.
 
-    HP is read once per round instead (`hp_needed`): it only changes when a
-    fight ends, and the round counter moves on right after. The HP column
-    itself is useless as a change signal: notices slide over the names and
-    the portrait rings animate on almost every frame.
+    HP is read when a round starts, and again when the picture of his own big
+    number has changed and stands still (`own_hp_picture`): it drops when a
+    fight ends, seconds before the round counter moves, and heals can come at
+    any time. The HP column as a whole is useless as a change signal: notices
+    slide over the names and the portrait rings animate on almost every frame.
 
     One cache per game; call reset() between games.
     """
@@ -171,6 +172,7 @@ class OcrCache:
     HP_SEEN = 3                # fewer others read than this: a panel covers the list, the read doesn't count...
     HP_FALL, HP_HEAL = 30, 10  # ...unless his HP is at most this far from the round before (late in the
                                # game the knocked-out players' grey 0s often go unread)
+    HP_AGAIN = 6               # times his number may change within a round
     HP_RETRY = 4               # a list covered for HP_MAX_READS reads is tried again on every 4th frame
 
     def reset(self):
@@ -178,6 +180,10 @@ class OcrCache:
         self.hp_round: tuple | None = None
         self.hp: tuple[float | None, list[float]] = (None, [])
         self.hp_votes: list[float] = []
+        self.hp_list: list[float] = []           # the fullest list of the readings going on
+        self.hp_picture: np.ndarray | None = None      # his number as it looked when it was read
+        self.hp_last: np.ndarray | None = None         # ...and on the frame before
+        self.hp_again = 0
         self.hp_reads = 0
         self.hp_covered = 0
         self.hp_before: float | None = None      # his HP in the last round it was read
@@ -211,8 +217,10 @@ class OcrCache:
 
     def read_hp(self, frame: np.ndarray, stage_round: tuple) -> tuple[float | None, list[float]]:
         """
-        HP for this round, read on its first frames until two own-HP readings
-        agree and all seven other players' HP were read, at most HP_MAX_READS times.
+        HP now. Read on a round's first frames until two own-HP readings agree and all seven
+        other players' HP were read, at most HP_MAX_READS times; then again whenever the picture
+        of his number changed and is the same on two frames (counted down, not counting). A value
+        counts from its second reading (62 for 26 once, the screen still fading in).
 
         A read of a covered list (the team planner, a unit's info panel) doesn't count and its
         numbers are not used: HP stays unread (None) until the list shows. Before 2026-12-23 such
@@ -224,20 +232,35 @@ class OcrCache:
         if stage_round != self.hp_round:
             if self.hp[0] is not None:
                 self.hp_before = self.hp[0]
-            self.hp_round, self.hp, self.hp_votes = stage_round, (None, []), []
+            self.hp_round, self.hp, self.hp_votes, self.hp_list = stage_round, (None, []), [], []
+            self.hp_reads = self.hp_covered = self.hp_again = 0
+            self.hp_picture = None
+
+        def same(a, b) -> bool:
+            return a is not None and b is not None and int((a != b).sum()) < self.CHANGED_PIXELS
+
+        picture, before = own_hp_picture(frame), self.hp_last
+        self.hp_last = picture
+        settled = self.hp_reads >= self.HP_MAX_READS or (
+            any(self.hp_votes.count(v) >= self.HP_AGREE for v in self.hp_votes) and len(self.hp_list) >= self.HP_ROWS)
+        if settled:
+            if self.hp_picture is None:
+                self.hp_picture = picture
+            changed = picture is not None and not same(picture, self.hp_picture) and same(picture, before)
+            if not changed or self.hp_again >= self.HP_AGAIN:
+                self.skips += 1
+                return self.hp
+            self.hp_before = self.hp[0] if self.hp[0] is not None else self.hp_before
+            self.hp_votes, self.hp_list, self.hp_picture = [], [], None
             self.hp_reads = self.hp_covered = 0
-        own, others = self.hp
-        settled = own is not None and self.hp_votes.count(own) >= self.HP_AGREE and len(others) >= self.HP_ROWS
-        if settled or self.hp_reads >= self.HP_MAX_READS:
-            self.skips += 1
-            return self.hp
+            self.hp_again += 1
         if self.hp_covered >= self.HP_MAX_READS and (self.hp_covered - self.HP_MAX_READS) % self.HP_RETRY:
             self.hp_covered += 1
             self.skips += 1
             return self.hp
         new_own, new_others = read_hp(frame)
         self.reads += 1
-        follows = (new_own is not None and self.hp_before is not None
+        follows = (picture is not None and new_own is not None and self.hp_before is not None
                    and -self.HP_FALL <= new_own - self.hp_before <= self.HP_HEAL)
         if len(new_others) < self.HP_SEEN and not follows:
             self.hp_covered += 1
@@ -245,9 +268,15 @@ class OcrCache:
         self.hp_reads += 1
         if new_own is not None:
             self.hp_votes.append(new_own)
-            own = max(set(self.hp_votes), key=self.hp_votes.count)
         # the fullest list of the round's reads (a row missed on one read is often there on the next)
-        self.hp = (own, new_others if len(new_others) >= len(others) else others)
+        if len(new_others) >= len(self.hp_list):
+            self.hp_list = new_others
+        own, votes = self.hp[0], self.hp_votes
+        if votes:
+            best = max(votes, key=lambda v: (votes.count(v), votes[::-1].index(v) == 0))
+            if votes.count(best) >= self.HP_AGREE or self.hp_reads >= self.HP_MAX_READS:
+                own, self.hp_picture = best, picture
+        self.hp = (own, self.hp_list if len(self.hp_list) >= self.HP_SEEN or not self.hp[1] else self.hp[1])
         return self.hp
 
 
@@ -346,6 +375,25 @@ HP_ROW_BANK_BOX = (1822, -3, 36, 20)  # another row's number for the text bank: 
 def hp_row_y(i: int, own_i: int) -> int:
     """Top of player-list row i (0-7) when the own row is own_i."""
     return HP_ROW0 + HP_ROW_PITCH * i + (OWN_ROW_EXTRA if i > own_i else 0)
+
+
+HP_OWN_TALL = range(14, 19)     # height of his number's digits in pixels (15-16 on 4,000 Set 19 frames; names up to 12)
+
+
+def own_hp_picture(frame: np.ndarray) -> np.ndarray | None:
+    """
+    The text pixels of his own HP number: the one row whose box holds nothing but tall digits, whatever their value.
+    None when there is none (a panel over the list). For telling that the number changed, not for reading it.
+    """
+    x, dy, w, h = HP_OWN_BOX
+    found = []
+    for y in range(HP_ROW0 + dy, HP_ROW0 + dy + 8 * HP_ROW_PITCH, HP_ROW_PITCH):
+        mask = cv2.cvtColor(frame[y:y + h, x:x + w], cv2.COLOR_BGR2GRAY) > LEVEL
+        parts = cv2.connectedComponentsWithStats(mask.astype(np.uint8), connectivity=8)[2][1:]
+        tall = [p[cv2.CC_STAT_HEIGHT] in HP_OWN_TALL for p in parts if p[cv2.CC_STAT_AREA] >= 8]
+        if 1 <= len(tall) <= 4 and all(tall):
+            found.append(mask.ravel())
+    return found[0] if len(found) == 1 else None
 
 
 def hp_from_bank(frame: np.ndarray):

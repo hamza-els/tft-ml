@@ -111,6 +111,8 @@ def _xp_readings(xp: list, levels: list) -> list:
     return out
 
 
+GOLD_ROWS = 3          # a tooltip over the gold for this many rows at most
+GOLD_MAX = 400
 GOLD_SPIKE = 15        # a one-frame gold reading this far off is a misread; less is a sale spent on the next frame
 
 
@@ -121,6 +123,30 @@ def _despike(values: list, least: float = 0) -> list:
         a, v, b = values[i - 1], values[i], values[i + 1]
         if v is not None and a is not None and a == b and v != a and (not least or abs(v - a) >= least):
             out[i] = None
+    return out
+
+
+def _gold_readings(values: list) -> list:
+    """
+    Gold without the numbers read through a tooltip (its text slides over the gold: 27 -> 27825 -> 27, 85 -> 1 -> 83).
+    Up to GOLD_ROWS readings in a row are dropped when gold jumps by GOLD_SPIKE going in and again coming out, back to
+    about what it was; small one-frame changes stay (a sale spent at once).
+    """
+    out = [None if v is not None and v > GOLD_MAX else v for v in _despike(values, GOLD_SPIKE)]
+    read = [i for i, v in enumerate(out) if v is not None]
+    j = 1
+    while j < len(read):
+        a = out[read[j - 1]]
+        for n in range(1, GOLD_ROWS + 1):
+            if abs(out[read[j]] - a) < GOLD_SPIKE or j + n >= len(read):
+                break
+            run, b = [out[k] for k in read[j:j + n]], out[read[j + n]]
+            if abs(a - b) < GOLD_SPIKE and all(min(abs(v - a), abs(v - b)) >= GOLD_SPIKE for v in run):
+                for k in read[j:j + n]:
+                    out[k] = None
+                del read[j:j + n]
+                break
+        j += 1
     return out
 
 
@@ -562,12 +588,18 @@ def clean_game(rows: list[dict], augment_label: dict | None = None, seen: dict |
                 for s, r in zip(raw["stage"], raw["round_num"])]
     progress = _monotonic(progress, increasing=True)
 
+    # restarting the game's client replays the game from 1-1: such a frame's HP is that of the start
+    hp, latest = [], 0
+    for h, s, p in zip(raw["hp"], raw["stage"], progress):
+        hp.append(None if s is not None and p is None and s < latest else h)
+        latest = max(latest, p[0]) if p else latest
+
     checked = {
         "stage": [p[0] if p else None for p in progress],
         "round_num": [p[1] if p else None for p in progress],
         "level": _monotonic(raw["level"], increasing=True),
-        "hp": _drop_blips(raw["hp"]),
-        "gold": _despike(raw["gold"], GOLD_SPIKE),
+        "hp": _drop_blips(hp),
+        "gold": _gold_readings(raw["gold"]),
         "xp_needed": _monotonic(raw["xp_needed"], increasing=True),
         "streak": _despike_read(raw["streak"]),
     }
@@ -658,7 +690,7 @@ def quality_report(rows: list[dict], cleaned: list[dict]) -> dict:
     ordered = sorted(rows, key=lambda r: r["frame"])
     _, report["units"] = clean_units(ordered, [c["level"] for c in cleaned],
                                      load_game_data(), [(c["stage"], c["round_num"]) for c in cleaned],
-                                     _despike([r.get("gold") for r in ordered], GOLD_SPIKE),
+                                     _gold_readings([r.get("gold") for r in ordered]),
                                      [c.get("augments") or [] for c in cleaned])
     first, last = cleaned[0], cleaned[-1]
     report["first"] = {k: first[k] for k in ("stage", "round_num", "hp", "level")}
