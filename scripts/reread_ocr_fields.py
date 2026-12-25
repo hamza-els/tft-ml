@@ -9,7 +9,7 @@ Usage:
     python scripts/reread_ocr_fields.py ... --games game_03 game_05
 
 Same code path as extract_states.py: one OcrCache per game (gold re-read only when its text
-pixels change, HP read on each round's first frames), the HUD found per frame. Written for the
+pixels change, HP on each round's first frames and when his number changes), the HUD found per frame. Written for the
 2026-11-25 fixes: gold cut from the gold icon found on the frame (the old fixed box cut the left
 edge of the first of two digits: 4 -> 1, 6 -> 5, 8 -> 3), and lobby rows the whole-strip OCR
 missed read one by one. Then clean_states.py and build_dataset.py.
