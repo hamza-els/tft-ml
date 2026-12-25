@@ -1,6 +1,7 @@
 """
 Delete the frames of finished VODs but a small sample per game (src/data_collection/thin.py).
-Without --delete nothing is touched: it prints what would go.
+Without --delete nothing is touched: it prints what would go. Before anything is deleted, pictures of units worth
+labelling are cut (src/data_collection/keep_units.py); if that fails, the frames stay.
 
     python scripts/thin_frames.py VOD...            # what would go
     python scripts/thin_frames.py --all             # the same for every VOD with frames
@@ -13,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import argparse
 
+from src.data_collection.keep_units import keep_vod
 from src.data_collection.thin import NotFinished, thin_vod
 from src.utils import paths
 
@@ -27,7 +29,10 @@ def main():
     failed = 0
     for vod in vods:
         try:
-            got = thin_vod(paths.FRAMES / vod, paths.STATES / vod, dry=not args.delete)
+            got = thin_vod(paths.FRAMES / vod, paths.STATES / vod, dry=True)
+            if args.delete and got:
+                print(f"  {vod}: unit pictures kept for labelling: {keep_vod(paths.FRAMES / vod, paths.STATES / vod, sorted(got))}")
+                thin_vod(paths.FRAMES / vod, paths.STATES / vod)
         except NotFinished as e:
             print(f"  kept whole: {e}")
             failed += 1

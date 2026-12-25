@@ -3,6 +3,7 @@ Confirm the unit names worked out by scripts/infer_unit_labels.py.
 
     python scripts/confirm_units.py [--champion NAME]
     python scripts/confirm_units.py --again NAME      # everything named NAME once more; nothing changes until Enter
+    python scripts/confirm_units.py --kept            # pictures kept of VODs whose frames were deleted (keep_units.py)
 
 Each page shows pictures believed to be one champion, beside its official portrait.
     click a picture     it's wrong (click again: it's right after all)
@@ -37,6 +38,7 @@ from src.utils import paths
 
 NONE, UNKNOWN, WRONG_FRAME = "_none", "_unknown", "_wrong_frame"
 QUEUE = paths.CROPS / "confirm_queue.json"
+KEPT = paths.CROPS / "kept_queue.json"
 PORTRAITS = paths.REPO / "assets" / "templates" / "unit_portraits"
 COLS, ROWS = 9, 4
 W, H = 106, 140  # 4 rows fit above the taskbar of a 960 px high screen
@@ -378,14 +380,16 @@ class Window:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--champion", help="Only this champion's pages")
+    parser.add_argument("--kept", action="store_true", help="The pictures kept of VODs whose frames were deleted")
     parser.add_argument("--again", metavar="NAME", help="Every picture named NAME once more, to mark the wrong ones")
     args = parser.parse_args()
-    if not QUEUE.exists():
-        sys.exit(f"{QUEUE} is missing: run scripts/infer_unit_labels.py first")
+    source = KEPT if args.kept else QUEUE
+    if not source.exists():
+        sys.exit(f"{source} is missing: " + ("no VOD's frames were deleted yet" if args.kept else "run scripts/infer_unit_labels.py first"))
     if args.again:
         known = set(_read(paths.CROP_DIR / "labels.json").values())
         args.again = next((n for n in known if n.lower() == args.again.lower()), None) or sys.exit(f"No picture is named {args.again}")
-    session = Session(_read(QUEUE), paths.CROP_DIR / "labels.json", only=args.champion, index=_read(paths.CROP_DIR / "index.json"), again=args.again)
+    session = Session(_read(source), paths.CROP_DIR / "labels.json", only=args.champion, index=_read(paths.CROP_DIR / "index.json"), again=args.again)
     print(f"{sum(map(len, session.pages))} pictures on {len(session.pages)} pages, {len(session.fixes)} marked wrong still to name")
     Window(session).root.mainloop()
 
