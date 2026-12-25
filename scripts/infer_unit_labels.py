@@ -34,6 +34,7 @@ from src.state.events import purchases
 from src.state.game_data import load_game_data
 from src.state.unit_names import Scan, follow, landings, name_tracks
 from src.utils import paths
+from src.utils.fast_cores import use_fast_cores
 from src.utils.frames import frame_name, frame_tag
 
 SCANS = paths.CROPS / "scan"
@@ -325,9 +326,10 @@ def main():
     parser.add_argument("--name", action="store_true")
     parser.add_argument("--jobs", type=int, default=2)
     args = parser.parse_args()
+    use_fast_cores()
     if args.scan:
         todo = [(str(p), str(paths.FRAMES / v)) for v in args.scan for p in sorted((paths.STATES / v).glob("game_??.jsonl"))]
-        with ProcessPoolExecutor(max_workers=args.jobs) as pool:
+        with ProcessPoolExecutor(max_workers=args.jobs, initializer=use_fast_cores) as pool:
             for f in [pool.submit(scan_game, *t) for t in todo]:
                 print(f.result(), flush=True)
     if args.name:

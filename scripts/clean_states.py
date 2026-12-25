@@ -28,6 +28,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 from src.state.sequence import clean_game, own_span, quality_report, special_mode
 from src.utils import paths
+from src.utils.fast_cores import use_fast_cores
 
 
 def clean_file(path: Path, augment_labels: dict, overlay: dict) -> str:
@@ -102,6 +103,7 @@ def main():
     parser.add_argument("--states", required=True, help="Folder of game_XX.jsonl files")
     parser.add_argument("--jobs", type=int, default=1, help="Games cleaned at once, a process each")
     args = parser.parse_args()
+    use_fast_cores()
 
     files = sorted(Path(args.states).glob("game_??.jsonl"))       # not .clean / .actions
     if not files:
@@ -119,7 +121,7 @@ def main():
         for path in files:
             print(clean_file(path, augment_labels, overlay))
         return
-    with ProcessPoolExecutor(max_workers=min(args.jobs, n)) as pool:
+    with ProcessPoolExecutor(max_workers=min(args.jobs, n), initializer=use_fast_cores) as pool:
         for text in pool.map(clean_file, files, [augment_labels] * n, [overlay] * n):
             print(text, flush=True)
 

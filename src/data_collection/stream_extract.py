@@ -66,6 +66,7 @@ import cv2
 import imageio_ffmpeg
 import numpy as np
 
+from src.utils.fast_cores import use_fast_cores
 from src.data_collection.frame_dedup import CHANGE_THRESHOLD, COMBAT_REGIONS, _has_changed, board_signature
 from src.data_collection.frame_game_splitter import HudSample, segment_games
 from src.vision import choice, item_offers
@@ -131,6 +132,7 @@ def _key_frames(video: str, times: list[float]):
     n = 0
     with tempfile.TemporaryFile() as told:                    # a pipe nobody reads would fill up and stop ffmpeg
         proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=told, bufsize=0)
+        use_fast_cores(proc.pid)
         try:
             while n < len(times) and (frame := _read_frame(proc.stdout)) is not None:
                 yield times[n], frame
@@ -189,7 +191,7 @@ def probe(video: str, step_sec: float = PROBE_SEC, workers: int = 4) -> tuple[li
     chunks = [times[i * len(times) // workers:(i + 1) * len(times) // workers] for i in range(workers)]
     if workers == 1:
         return _probe_times(video, times, keys), duration
-    with ProcessPoolExecutor(max_workers=workers) as pool:
+    with ProcessPoolExecutor(max_workers=workers, initializer=use_fast_cores) as pool:
         parts = list(pool.map(_probe_times, [video] * workers, chunks, [keys] * workers))
     return [s for part in parts for s in part], duration
 
@@ -284,6 +286,7 @@ def _ffmpeg_frames(video: str, start: float, end: float):
     """Raw BGR frames at EXTRACT_FPS from start to end seconds, with their frame numbers."""
     proc = subprocess.Popen(_ffmpeg_cmd(video, start, end - start), stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL, bufsize=0)
+    use_fast_cores(proc.pid)
     k = 0
     try:
         while (frame := _read_frame(proc.stdout)) is not None:
@@ -568,8 +571,8 @@ def stream_extract(video: str, out_dir: str, workers: int = 3, log=print, states
     manager = multiprocessing.Manager() if reading else None
     done_q = manager.Queue() if reading else None
     n_decode = max(1, min(workers, len(ranges)))
-    decode_pool = ProcessPoolExecutor(max_workers=n_decode)
-    read_pool = ProcessPoolExecutor(max_workers=max(read_jobs, read_jobs_decoding)) if reading else None
+    decode_pool = ProcessPoolExecutor(max_workers=n_decode, initializer=use_fast_cores)
+    read_pool = ProcessPoolExecutor(max_workers=max(read_jobs, read_jobs_decoding), initializer=use_fast_cores) if reading else None
     reads: dict = {}                       # run name -> result dict, or an exception
     t_decode = t_read_tail = None
     try:

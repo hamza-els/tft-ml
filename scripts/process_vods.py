@@ -52,6 +52,7 @@ import tempfile
 import time
 
 from src.utils import paths
+from src.utils.fast_cores import use_fast_cores
 from src.utils.videos import video_id
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -265,6 +266,7 @@ def main():
                              "--min-free-gb is free (default 25: set when yt-dlp's audio merge briefly held two "
                              "copies of the mp4; video-only downloads need about half)")
     args = parser.parse_args()
+    use_fast_cores()
     JOBS[0] = args.jobs
     OPTS.update(harvest_items=args.harvest_items, thin=args.thin_frames, slim=args.slim_frames, keep_frames_gb=args.keep_frames_gb,
                 min_free_gb=args.min_free_gb,

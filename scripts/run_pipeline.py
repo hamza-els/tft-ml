@@ -32,6 +32,7 @@ _bar_lock = threading.Lock()
 from src.data_collection.frame_extractor import extract_frames
 from src.data_collection.frame_dedup import deduplicate_frames, frame_folders
 from src.data_collection.frame_game_splitter import find_game_segments, split_into_subfolders
+from src.utils.fast_cores import use_fast_cores
 from src.utils.videos import is_twitch, video_id as id_of
 from src.vision.hud import HudDetector
 
@@ -326,6 +327,7 @@ def main():
                              "a later normal run finds the file and goes on from extraction. "
                              "scripts/process_vods.py uses this to fetch the next VOD while the current one is read.")
     args = parser.parse_args()
+    use_fast_cores()
 
     global COOKIES_FROM_BROWSER
     COOKIES_FROM_BROWSER = args.cookies_from_browser

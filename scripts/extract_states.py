@@ -31,6 +31,7 @@ from tqdm import tqdm
 from src.data_collection.frame_dedup import frame_folders
 from src.data_collection.frame_game_splitter import frame_number
 from src.utils import paths
+from src.utils.fast_cores import use_fast_cores
 from src.utils.files import replace_file
 
 OUT_DIR = paths.STATES     # local disk; only finished states are copied to the repo
@@ -105,6 +106,7 @@ def main():
     parser.add_argument("--jobs", type=int, default=1,
                         help="Games read in parallel, one worker process each (EasyOCR loads per worker)")
     args = parser.parse_args()
+    use_fast_cores()
 
     vod_dir = Path(args.frames).expanduser()
     todo = []
@@ -120,7 +122,7 @@ def main():
         for folder, out in todo:
             print(process_game(folder, out, args.fps, args.limit))
         return
-    with ProcessPoolExecutor(max_workers=args.jobs) as pool:
+    with ProcessPoolExecutor(max_workers=args.jobs, initializer=use_fast_cores) as pool:
         futures = [pool.submit(process_game, folder, out, args.fps, args.limit, False) for folder, out in todo]
         for f in futures:
             print(f.result(), flush=True)

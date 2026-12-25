@@ -61,6 +61,7 @@ import numpy as np
 from tqdm import tqdm
 
 from src.utils.config import vision_cfg
+from src.utils.fast_cores import use_fast_cores
 from src.vision.bench import BenchSlots, fit_bench, fit_path, game_bench, spread_order
 from src.vision.arena import combat_vetoed, home_board_rows, is_planning, planning_rows, pve_round
 from src.utils.frames import frame_name
@@ -388,6 +389,7 @@ def main():
     parser.add_argument("--jobs", type=int, default=1,
                         help="Games read in parallel, one worker process each (models load per worker)")
     args = parser.parse_args()
+    use_fast_cores()
 
     vod_dir = str(Path(args.frames).expanduser())
     games = [str(p) for p in sorted(Path(args.states).glob("game_??.jsonl"))]
@@ -397,7 +399,7 @@ def main():
                                refit_bench=args.refit_bench, only_missing=args.missing, slots_only=args.slots_only))
         return
     # Whole games per worker: each file is read and written by one process only.
-    with ProcessPoolExecutor(max_workers=args.jobs) as pool:
+    with ProcessPoolExecutor(max_workers=args.jobs, initializer=use_fast_cores) as pool:
         futures = [pool.submit(process_game, g, vod_dir, args.light, False, args.bench_only, args.fit_only,
                                args.refit_bench, args.missing, args.slots_only) for g in games]
         for f in futures:
