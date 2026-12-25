@@ -77,3 +77,19 @@ def test_a_game_missing_rows_keeps_its_frames(tmp_path):
     with pytest.raises(thin.NotFinished):
         thin.thin_vod(frames, states)
     assert len(list(frames.rglob("*.jpg"))) == 100
+
+
+def test_a_trait_nobody_can_read_yet_keeps_a_frame():
+    """No template for it: a row of the panel stays unread all round. Two rows hidden for a moment are no reason."""
+    clean = [{"frame": float(f)} for f in range(400)]
+    raw = [{"frame": float(f), "stage": 4.0, "round_num": float(f // 100), "units_raw": [{"at": "h30", "p": .5}] * 9 if f < 100 else [],
+            "traits_raw": {"traits": {}, "more": 0, "unread": int(f // 100 == 2 or f in (310, 311))}} for f in range(400)]
+    hard = thin.choose(clean, raw, n_random=0, n_hard=2)["hard"]
+    assert len(hard) == 2 and sum(200 <= f < 300 for f in hard) == 1
+
+
+def test_an_augment_without_a_name_keeps_a_frame():
+    clean = [{"frame": float(f), "home_board": f != 399, "augments": ["Flexible"] + ([None] if f >= 300 else [])} for f in range(400)]
+    raw = [{"frame": float(f), "augments": ["aug"] * (1 + (f >= 300 and f % 2 == 0))} for f in range(400)]
+    hard = thin.choose(clean, raw, n_random=0)["hard"]
+    assert len(hard) == 1 and hard[0] >= 300 and hard[0] % 2 == 0

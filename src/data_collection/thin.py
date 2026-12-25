@@ -4,7 +4,8 @@ sample of each game's frames stays, in the same folders under the same names, so
 the labelers work on it as before:
 
     N_RANDOM  frames spread at random over the game: to check the reader on videos it never saw
-    N_HARD    frames where it was least sure (units below SURE, icons without a name): to label and train on
+    N_HARD    frames where it was least sure (units below SURE, icons without a name): to label and train on. First
+              of all one for each thing it has no picture of yet: a trait unread all round, an augment without a name
 
 ~25 frames, ~9 MB a game instead of ~1.2 GB. What was read can be cleaned again from the states at any time; what
 wasn't read is gone, so nothing is deleted before every game of the VOD has its readings and its cleaned states.
@@ -12,6 +13,7 @@ wasn't read is gone, so nothing is deleted before every game of the VOD has its 
 
 import json
 import random
+from collections import defaultdict
 from pathlib import Path
 
 from src.utils.frames import frame_number
@@ -19,6 +21,7 @@ from src.utils.frames import frame_number
 N_RANDOM, N_HARD = 12, 13
 SURE = 0.8
 APART = 60             # frame numbers (30 s) between two hard frames: one moment is one example
+ALL_ROUND = 0.7        # of a round's panel readings: a trait unread that often has no template
 READ_SHARE = 0.99      # of the frames on disk that must have a row (an unreadable picture has none)
 
 
@@ -33,10 +36,31 @@ def _doubt(row: dict) -> float:
     return unsure + nameless
 
 
+def _unnamed(name) -> bool:
+    return name is None or str(name).startswith(("aug_", "_unknown"))
+
+
+def _unknown_things(clean: list[dict], raw: list[dict]) -> list:
+    """Frames that show something no template exists for: once the frames are gone it could never be added."""
+    out, rounds, own = [], defaultdict(list), {r["frame"]: r for r in clean}
+    for r in raw:
+        if r["frame"] in own and r.get("traits_raw"):
+            rounds[r.get("stage"), r.get("round_num")].append(r)
+    for rows in rounds.values():
+        unread = [r["frame"] for r in rows if r["traits_raw"].get("unread")]
+        if len(rows) >= 4 and len(unread) >= ALL_ROUND * len(rows):
+            out.append(unread[len(unread) // 2])
+    slots = [k for k, name in enumerate(clean[-1].get("augments") or []) if _unnamed(name)] if clean else []
+    if slots:
+        shown = [r["frame"] for r in raw if len(r.get("augments") or []) > slots[-1] and own.get(r["frame"], {}).get("home_board")]
+        out += shown[len(shown) // 2:][:1]
+    return out
+
+
 def choose(clean: list[dict], raw: list[dict], n_random: int = N_RANDOM, n_hard: int = N_HARD) -> dict[str, list]:
     """Frame numbers to keep of one game, "random" and "hard". Only rows of his own game (the cleaned ones) count."""
     frames = [r["frame"] for r in clean]
-    own, hard = set(frames), []
+    own, hard = set(frames), _unknown_things(clean, raw)[:n_hard]
     for doubt, f in sorted(((_doubt(r), r["frame"]) for r in raw if r["frame"] in own), key=lambda x: (-x[0], x[1])):
         if doubt <= 0 or len(hard) == n_hard:
             break
