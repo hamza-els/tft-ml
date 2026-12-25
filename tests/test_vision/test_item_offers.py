@@ -48,9 +48,10 @@ def test_frames_of_one_choice_belong_together():
     """A card in his hand or under a tooltip is missing on some frames; other cards, or a long pause, are another choice."""
     a, b = ["Chain Vest", "B.F. Sword", "Giant's Belt", "Recurve Bow"], ["Recurve Bow", "Needlessly Large Rod", "Negatron Cloak"]
     seen = [((5, 1), 100, a), ((5, 1), 110, a[1:]), ((5, 1), 122, b), ((5, 1), 400, b), ((5, 1), 402, [])]
-    assert io.offers(seen) == [{"round": "5-1", "first": 100, "last": 110, "cards": a}, {"round": "5-1", "first": 122, "last": 122, "cards": b},
+    assert io.offers(seen) == [{"round": "5-1", "first": 100, "last": 110, "cards": a, "gone": "Chain Vest"}, {"round": "5-1", "first": 122, "last": 122, "cards": b},
                                {"round": "5-1", "first": 400, "last": 400, "cards": b}]
-    assert io.offers([((5, 1), 100, a[1:]), ((5, 1), 104, a)])[0]["cards"] == a
+    put_back = io.offers([((5, 1), 100, a[1:]), ((5, 1), 104, a)])[0]
+    assert put_back["cards"] == a and "gone" not in put_back
 
 
 def test_an_item_the_set_data_spells_twice_gets_the_spelling_of_the_recipes():

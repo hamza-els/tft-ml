@@ -59,6 +59,111 @@ def test_another_board_after_the_choice_does_not_count():
     assert a["name"] == "Chain Vest" and a["frame"] == 113
 
 
+def away(frame, items, shop=True, board=()):
+    return dict(row(frame, items, board, home=False), shop_visible=shop)
+
+
+def test_the_column_is_his_own_in_a_fight_away():
+    """9UQXNhcp0Xc/game_08: chosen as the fight on another board begins, back home 30 s later."""
+    rows = [row(100, ["Item Remover"]), away(112, ["Item Remover", "Chain Vest"]), away(113, ["Item Remover", "Chain Vest"]), row(180, ["Item Remover"])]
+    (a,), _ = pick_actions(rows, {"item_offers": [OFFER]}, GAME)
+    assert (a["name"], a["frame"], a["confirmed"]) == ("Chain Vest", 112, True)
+
+
+def test_but_not_while_scouting_nor_the_units_there():
+    rows = [row(100, []), away(112, ["Chain Vest"], shop=False), away(113, ["Chain Vest"], shop=False)]
+    assert pick_actions(rows, {"item_offers": [OFFER]}, GAME)[0][0]["name"] is None
+    other = [("Yunara", ["Recurve Bow"])]
+    rows = [row(100, []), away(112, [], board=other), away(113, [], board=other)]
+    assert pick_actions(rows, {"item_offers": [OFFER]}, GAME)[0][0]["name"] is None
+
+
+def test_put_together_with_others_at_once_the_components_tell():
+    """A Bow taken: his Rod and the Bow became a Rageblade, his Cloak and Vest a Gargoyle, both in the column; only seen a while later."""
+    before = row(100, ["Item Remover", "Needlessly Large Rod", "Negatron Cloak", "Chain Vest"])
+    late = [row(f, ["Item Remover"], [("Yunara", ["Guinsoo's Rageblade", "Gargoyle Stoneplate"])]) for f in (200, 202)]
+    (a,), _ = pick_actions([before, *late], {"item_offers": [OFFER]}, GAME)
+    assert (a["name"], a["confirmed"]) == ("Recurve Bow", True)
+    # a single look isn't enough
+    assert pick_actions([before, late[0]], {"item_offers": [OFFER]}, GAME)[0][0]["name"] is None
+    # nor when something is gone as well: a unit may be hidden
+    less = [row(f, ["Item Remover"], [("Yunara", ["Guinsoo's Rageblade"])]) for f in (200, 202)]
+    assert pick_actions([before, *less], {"item_offers": [OFFER]}, GAME)[0][0]["name"] is None
+    # a remover used up meanwhile says nothing
+    used = [dict(r, bench_items=[]) for r in late]
+    assert pick_actions([before, *used], {"item_offers": [OFFER]}, GAME)[0][0]["name"] == "Recurve Bow"
+
+
+def test_the_components_count_only_until_the_next_choice():
+    second = dict(OFFER, first=150, last=160, cards=["Chain Vest", "Negatron Cloak"])
+    rows = [row(100, ["Tear Of The Goddess"]), row(120, ["Tear Of The Goddess"]), row(122, ["Tear Of The Goddess"]),
+            row(200, ["Tear Of The Goddess", "B.F. Sword"]), row(202, ["Tear Of The Goddess", "B.F. Sword"])]
+    a, _ = pick_actions(rows, {"item_offers": [OFFER, second]}, GAME)[0]
+    assert a["name"] is None
+
+
+def test_one_look_at_it_in_the_column_is_enough():
+    """K9afoFFDdHk/game_03: the Rod shown once, then combined; what units seemed to gain after said Giant's Belt."""
+    rows = [row(100, []), row(112, ["Recurve Bow"]), *(row(f, [], [("Yunara", ["Warmog's Armor"])]) for f in (114, 116, 118))]
+    (a,), _ = pick_actions(rows, {"item_offers": [OFFER]}, GAME)
+    assert (a["name"], a["frame"]) == ("Recurve Bow", 112)
+
+
+def test_an_item_off_a_sold_unit_is_not_the_pick():
+    """9UQXNhcp0Xc/game_01: a Sterak's back from a unit and the Helm chosen, both among the offered."""
+    offer = dict(OFFER, cards=["Sterak's Gage", "Adaptive Helm", "Blue Buff"])
+    rows = [row(100, [], [("Yunara", ["Sterak's Gage"])]), row(112, ["Sterak's Gage", None]), row(113, ["Sterak's Gage"]),
+            row(115, [], [("Yunara", ["Adaptive Helm", "Sterak's Gage"])]), row(116, [], [("Yunara", ["Adaptive Helm", "Sterak's Gage"])])]
+    (a,), _ = pick_actions(rows, {"item_offers": [offer]}, GAME)
+    assert a["name"] == "Adaptive Helm"
+
+
+def test_the_card_gone_at_the_last_look_is_the_one_he_took():
+    """9UQXNhcp0Xc/game_08: units read only after the choice seemed to gain a Tear; the Gloves' card was gone."""
+    seen = [("Yunara", ["Warmog's Armor"])]
+    rows = [row(100, []), row(112, [], seen), row(113, [], seen)]
+    (a,), _ = pick_actions(rows, {"item_offers": [dict(OFFER, gone="B.F. Sword")]}, GAME)
+    assert (a["name"], a["confirmed"], a["frame"]) == ("B.F. Sword", True, 112)
+    # a card can be lifted and put back: what comes into the column goes first (game_04)
+    rows[1]["bench_items"] = ["Chain Vest"]
+    assert pick_actions(rows, {"item_offers": [dict(OFFER, gone="B.F. Sword")]}, GAME)[0][0]["name"] == "Chain Vest"
+
+
+def test_what_units_gain_after_the_next_choice_is_not_this_one():
+    second = dict(OFFER, first=112, last=114, cards=["Chain Vest", "Negatron Cloak"])
+    rows = [row(100, []), row(110.5, []), *(row(f, [], [("Yunara", ["Chain Vest"])]) for f in (116, 118))]
+    a, b = pick_actions(rows, {"item_offers": [OFFER, second]}, GAME)[0]
+    assert a["name"] is None and b["name"] == "Chain Vest"
+
+
+def test_an_item_the_next_choice_does_not_offer_can_only_be_from_this_one():
+    second = dict(OFFER, first=112, last=114, cards=["Deathblade", "Void Staff"])
+    column = [row(100, []), row(110.5, []), row(116, ["Chain Vest"])]
+    units = [row(100, []), row(110.5, []), *(row(f, [], [("Yunara", ["Chain Vest"])]) for f in (116, 118))]
+    for rows in (column, units):
+        first, _ = pick_actions(rows, {"item_offers": [OFFER, second]}, GAME)[0]
+        assert first["name"] == "Chain Vest"
+
+
+def test_a_unit_hidden_just_before_the_choice_has_gained_nothing():
+    # nkFgoUAcU-w/game_03 5-1: Deathblade and Infinity Edge, hidden on the last row before, made a B.F. Sword of a Tear
+    offer = dict(OFFER, cards=["Negatron Cloak", "B.F. Sword", "Tear Of The Goddess"])
+    held = ("Jinx", ["Deathblade", "Infinity Edge"])
+    rows = [row(90, ["Chain Vest"], [held]), row(91, ["Chain Vest"], [held]), row(100, ["Chain Vest"]),
+            *(row(f, ["Protector's Vow"], [held]) for f in (113, 114, 115))]
+    assert pick_actions(rows, {"item_offers": [offer]}, GAME)[0][0]["name"] == "Tear Of The Goddess"
+    # and with nothing else to go by, nothing is named
+    rows = [row(90, [None], [held]), row(91, [None], [held]), row(100, [None]), *(row(f, [None], [held]) for f in (113, 114, 115))]
+    assert pick_actions(rows, {"item_offers": [offer]}, GAME)[0][0]["name"] is None
+
+
+def test_an_item_misread_on_one_row_before_the_choice_was_never_his():
+    rows = [row(90, []), row(91, [], [("Jinx", ["Deathblade"])]), row(100, []),
+            *(row(f, [], [("Yunara", ["Chain Vest"])]) for f in (113, 200, 201))]
+    rows[-3]["home_board"] = False                      # units read only a while later: the components tell
+    assert pick_actions(rows, {"item_offers": [OFFER]}, GAME)[0][0]["name"] == "Chain Vest"
+
+
 def test_the_augment_he_took_with_what_was_offered():
     """The last names of each card were on offer when he chose; earlier ones he rerolled."""
     offers = [{"round": "2-1", "cards": [["Big Grab Bag", "Flexible"], ["Solo Plate"], ["Staffsmith"]]},

@@ -58,7 +58,10 @@ def read_cards(frame: np.ndarray, reader, names) -> list[str] | None:
 
 
 def offers(seen: list[tuple[tuple[int, int], float, list[str]]]) -> list[dict]:
-    """((stage, round), frame, cards) in time order -> one entry per choice: {"round", "first", "last" frame, "cards"}."""
+    """
+    ((stage, round), frame, cards) in time order -> one entry per choice: {"round", "first", "last" frame, "cards"},
+    and "gone" when one card seen before is missing at the last look: he is taking it.
+    """
     out: list[dict] = []
     for rnd, frame, cards in seen:
         if not cards:
@@ -68,5 +71,10 @@ def offers(seen: list[tuple[tuple[int, int], float, list[str]]]) -> list[dict]:
             last["last"] = frame
             last["cards"] = max(last["cards"], cards, key=len)
         else:
-            out.append({"round": f"{rnd[0]}-{rnd[1]}", "first": frame, "last": frame, "cards": cards})
+            last = {"round": f"{rnd[0]}-{rnd[1]}", "first": frame, "last": frame, "cards": cards}
+            out.append(last)
+        last.pop("gone", None)
+        missing = [c for c in last["cards"] if c not in cards]
+        if len(missing) == 1:
+            last["gone"] = missing[0]
     return out
