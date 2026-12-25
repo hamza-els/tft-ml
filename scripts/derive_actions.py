@@ -53,7 +53,7 @@ def main():
     st = {k[8:]: v for k, v in total.items() if k.startswith("stretch_")}
     n = sum(st.values())
     print("gold-check stretches:", ", ".join(f"{k} {v} ({v / max(n, 1):.0%})" for k, v in sorted(st.items(), key=lambda kv: -kv[1])))
-    kinds = ["buy", "sell", "reroll", "buy_xp", "to_board", "to_bench", "move_board", "move_bench", "equip", "unequip", "use_item", "pick_item", "pick_augment", "income",
+    kinds = ["buy", "sell", "reroll", "buy_xp", "to_board", "to_bench", "move_board", "move_bench", "equip", "unequip", "combine", "use_item", "pick_item", "pick_augment", "income",
              "star_up", "gain", "vanished", "reread"]
     for k in kinds:
         if total[k]:

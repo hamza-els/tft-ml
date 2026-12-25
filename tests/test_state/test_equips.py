@@ -1,5 +1,8 @@
 """Items put on units, from what left the item column and what the units hold after (src/state/equips.py)."""
 
+import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -164,3 +167,273 @@ def test_pandoras_items_change_at_a_rounds_start_also_when_some_were_used(game):
     for r in rows[3:]:
         r["round_num"] = 3
     assert equip_actions(rows, game)[0] == []
+
+
+# --- 2026-12-24, second pass: what the open equips of 53 Set 19 games turned out to be ---------------------------------
+
+TEAR, ROD, GLOVE, BELT = "Tear Of The Goddess", "Needlessly Large Rod", "Sparring Gloves", "Giant's Belt"
+SHOJIN, BLOOD, DEATH = "Spear of Shojin", "Bloodthirster", "Deathblade"
+
+
+def _full(actions):
+    return [(a["kind"], a["item"], a["name"], a["check"]) for a in actions]
+
+
+def test_two_components_combined_in_the_column(game):
+    """9UQXNhcp0Xc/game_00 1451: the sword dragged onto the tear, the spear lies in the column 3 s later."""
+    rows = _rows(([SWORD, TEAR, VEST], {"Jax": []}, True), ([VEST], {"Jax": []}, True), ([SHOJIN, VEST], {"Jax": []}, True),
+                 *[([VEST], {"Jax": [SHOJIN]}, True)] * 3)
+    acts, stats = equip_actions(rows, game)
+    assert _full(acts) == [("combine", SHOJIN, None, "linked"), ("equip", SHOJIN, "Jax", "linked")]
+    assert sorted(acts[0]["of"]) == sorted([SWORD, TEAR]) and stats["combined"] == 1
+    assert (acts[0]["state_frame"], acts[0]["frame"]) == (102, 106)
+
+
+def test_two_of_the_same_component_combined(game):
+    rows = _rows(([GLOVE, GLOVE], {"Jax": []}, True), ([], {"Jax": []}, True), *[(["Thief's Gloves"], {"Jax": []}, True)] * 8)
+    assert _full(equip_actions(rows, game)[0]) == [("combine", "Thief's Gloves", None, "linked")]
+
+
+def test_the_combined_item_seen_for_one_reading_only(game):
+    rows = _rows(([SWORD, TEAR], {"Jax": []}, True), ([], {"Jax": []}, True), *[([], {"Jax": [SHOJIN]}, True)] * 3)
+    rows[5]["bench_items"] = [SHOJIN]
+    assert _full(equip_actions(rows, game)[0]) == [("combine", SHOJIN, None, "linked"), ("equip", SHOJIN, "Jax", "linked")]
+
+
+def test_a_component_a_unit_got_was_not_combined_in_the_column(game):
+    """nkFgoUAcU-w/game_07 37906: the rod went onto Ahri; the Morellonomicon that came then was no combination."""
+    a, b = game.items["Morellonomicon"]["recipe"]
+    gone = next(x for x in game.items["Jeweled Gauntlet"]["recipe"] if x in (a, b))
+    other = next(x for x in game.items["Jeweled Gauntlet"]["recipe"] if x != gone)
+    rows = _rows(([a, b], {"Ahri": [other]}, True), ([], {"Ahri": ["Jeweled Gauntlet"]}, True),
+                 *[(["Morellonomicon"], {"Ahri": ["Jeweled Gauntlet"]}, True)] * 8)
+    acts, _ = equip_actions(rows, game)
+    assert ("equip", gone, "Ahri", "linked") in _full(acts) and not [x for x in acts if x["kind"] == "combine"]
+
+
+def test_the_column_on_an_away_fight_is_his_own(game):
+    """The shop bar shows on away fights, not while he looks at another player."""
+    rows = _rows(([SWORD], {"Jax": []}, True), ([SWORD, BOW], {}, False), ([SWORD], {}, False), ([SWORD], {"Jax": [BOW]}, True),
+                 ([SWORD], {"Jax": [BOW]}, True))
+    for r in rows[3:9]:
+        r.update(home_board=False, shop_visible=True)
+    acts, _ = equip_actions(rows, game)
+    assert _full(acts) == [("equip", BOW, "Jax", "linked")] and acts[0]["frame"] == 106
+
+
+def test_a_column_under_the_team_planner_is_no_empty_column(game):
+    """y9MEXIgsZhw/game_08 38194: the planner darkens the column, all of it is 'gone' within half a second."""
+    rows = _rows((["Item Remover", BOW, "Reforger", SWORD], {"Jax": []}, True), *[([], {"Jax": []}, True)] * 10)
+    assert equip_actions(rows, game)[0] == []
+    rows = _rows(([BOW], {"Jax": []}, True), *[([], {"Jax": []}, True)] * 10)      # the last item: used
+    assert _full(equip_actions(rows, game)[0]) == [("equip", BOW, None, "no_unit")]
+
+
+def test_an_item_that_replaces_another_with_a_component_in_common(game):
+    """Morellonomicon on, Jeweled Gauntlet off: both hold a rod, it is still the whole item that went on."""
+    rows = _rows((["Morellonomicon"], {"Mel": ["Jeweled Gauntlet"]}, True), *[(["Jeweled Gauntlet"], {"Mel": ["Morellonomicon"]}, True)] * 4)
+    acts, _ = equip_actions(rows, game)
+    assert ("equip", "Morellonomicon", "Mel", "linked") in _full(acts)
+    assert not [a for a in acts if not a["confirmed"]]
+
+
+def test_clones_show_an_item_that_was_put_on_once(game):
+    """Rakan's two clones wear what he wears."""
+    rows = _rows((["Void Staff"], {"Rakan": []}, True), *[([], {"Rakan": ["Void Staff"]}, True)] * 3)
+    for r in rows:
+        r["board"] += [dict(r["board"][0], hex=[1, 1]), dict(r["board"][0], hex=[1, 2])]
+    assert _full(equip_actions(rows, game)[0]) == [("equip", "Void Staff", "Rakan", "linked")]
+
+
+def test_an_item_that_goes_from_one_unit_to_another(game):
+    """LTMieHzCBSw: taken off and put on within a look, never at rest in the column."""
+    rows = _rows(*[([], {"Olaf": [BLOOD], "Braum": []}, True)] * 3, *[([], {"Olaf": [], "Braum": [BLOOD]}, True)] * 4)
+    acts, stats = equip_actions(rows, game)
+    assert _full(acts) == [("equip", BLOOD, "Braum", "linked")] and acts[0]["from_unit"] == "Olaf" and stats["moved"] == 1
+
+
+def test_a_unit_read_under_another_name_for_a_moment_was_given_nothing(game):
+    """nkFgoUAcU-w/game_04: Aphelios with his three items is 'Amumu' for four rows."""
+    rows = _rows(([], {"Aphelios": [BLOOD, DEATH], "Amumu": []}, True), ([], {"Aphelios": [], "Amumu": [BLOOD, DEATH]}, True),
+                 ([], {"Aphelios": [], "Amumu": [BLOOD, DEATH]}, True), *[([], {"Aphelios": [BLOOD, DEATH], "Amumu": []}, True)] * 4)
+    assert equip_actions(rows, game)[0] == []
+
+
+def test_a_unit_shown_twice_while_it_is_dragged_was_given_nothing(game):
+    """9UQXNhcp0Xc/game_11: Kayn in the hand and still on his hex."""
+    rows = _rows(*[([], {"Kayn": [BLOOD]}, True)] * 6)
+    for r in rows[6:10]:
+        r["board"].append(dict(r["board"][0], hex=[3, 3]))
+    assert equip_actions(rows, game)[0] == []
+
+
+def test_items_taken_off_and_put_back_on(game):
+    """nkFgoUAcU-w/game_01 Shyvana: off and on again within a fight, the same set before and after."""
+    rows = _rows(([], {"Shyvana": [BLOOD]}, True), ([BLOOD], {}, False), ([], {}, False), *[([], {"Shyvana": [BLOOD]}, True)] * 3)
+    acts, _ = equip_actions(rows, game)
+    assert _full(acts) == [("unequip", BLOOD, "Shyvana", "linked"), ("equip", BLOOD, "Shyvana", "linked")]
+    assert [a["frame"] for a in acts] == [103, 106]
+
+
+def test_items_put_back_on_two_units_stay_nameless_when_one_copy_stayed(game):
+    """Two units held it, one copy came off and went back on: whose it was can't be told."""
+    rows = _rows(([], {"Jax": [BLOOD], "Olaf": [BLOOD]}, True), ([BLOOD], {}, False), ([], {}, False),
+                 *[([], {"Jax": [BLOOD], "Olaf": [BLOOD]}, True)] * 8)
+    assert _full(equip_actions(rows, game)[0]) == [("equip", BLOOD, None, "no_unit")]
+
+
+def test_an_item_a_unit_shows_on_one_row_only(game):
+    """LTMieHzCBSw/game_01 Renekton: put on, then reforged at once."""
+    rows = _rows(([CLOAK, "Reforger"], {"Renekton": []}, True), (["Reforger"], {"Renekton": []}, True), *[([], {"Renekton": []}, True)] * 9)
+    rows[4]["board"][0]["items"] = [CLOAK]
+    assert _full(equip_actions(rows, game)[0]) == [("equip", CLOAK, "Renekton", "linked"), ("use_item", "Reforger", None, "linked")]
+
+
+def test_an_item_whose_icon_on_the_unit_is_unknown(game):
+    """11q1c-qgT18/game_03: Lich Bane left the column, Bard has one icon more that no template knows."""
+    rows = _rows((["Lich Bane"], {"Bard": [BLOOD], "Jax": []}, True), *[([], {"Bard": [BLOOD, None], "Jax": []}, True)] * 10)
+    assert _full(equip_actions(rows, game)[0]) == [("equip", "Lich Bane", "Bard", "linked")]
+
+
+def test_an_icon_that_becomes_readable_is_no_new_item(game):
+    rows = _rows(([], {"Taric": [BLOOD, None]}, True), *[([], {"Taric": [BLOOD, DEATH]}, True)] * 5)
+    assert equip_actions(rows, game)[0] == []
+
+
+def test_icons_drawn_a_moment_after_the_unit_came(game):
+    """9UQXNhcp0Xc/game_07 Taric: bought back or from the carousel, his items show 3 s after his bar."""
+    rows = _rows(([], {"Jax": []}, True), ([], {"Jax": [], "Taric": []}, True), *[([], {"Jax": [], "Taric": [BLOOD]}, True)] * 5)
+    acts, stats = equip_actions(rows, game)
+    assert acts == [] and stats["came_with_items"] == 1
+
+
+def test_icons_not_drawn_yet_after_a_fight(game):
+    """The drop was in the fight; the first looks after it show the unit without icons."""
+    rows = _rows(([BOW, SWORD], {"Jax": []}, True), ([SWORD], {}, False), *[([SWORD], {}, False)] * 12, ([SWORD], {"Jax": []}, True),
+                 *[([SWORD], {"Jax": [BOW, VEST]}, True)] * 3)
+    acts, _ = equip_actions(rows, game)
+    assert ("equip", BOW, "Jax", "linked") in _full(acts) and not [a for a in acts if a["name"] is None]
+
+
+def test_an_item_that_was_never_readable_in_the_column(game):
+    """nkFgoUAcU-w/game_06 Gnar: an extra unreadable slot comes and goes as he gets the item."""
+    rows = _rows(([BOW], {"Gnar": []}, True), ([BOW, None], {"Gnar": []}, True), *[([BOW], {"Gnar": [BLOOD]}, True)] * 5)
+    acts, _ = equip_actions(rows, game)
+    assert _full(acts) == [("equip", BLOOD, "Gnar", "linked")] and acts[0]["via"] == "unread slot"
+
+
+def test_a_slot_unreadable_under_the_cursor_is_not_an_extra_one(game):
+    rows = _rows(([BOW, VEST], {"Gnar": []}, True), ([BOW, None], {"Gnar": []}, True), *[([BOW, VEST], {"Gnar": [BLOOD]}, True)] * 5)
+    assert _full(equip_actions(rows, game)[0]) == [("equip", BLOOD, "Gnar", "no_drop")]
+
+
+def test_bards_horn_leaves_with_him(game):
+    """It lies in the column while Bard is on the board without it."""
+    horn = "Bard's Horn of the Traveler"
+    rows = _rows(([horn], {"Bard": [], "Jax": []}, True), *[([], {"Jax": []}, True)] * 10)
+    acts, stats = equip_actions(rows, game)
+    assert acts == [] and stats["changed_by_itself"] == 1
+    rows = _rows(([horn], {"Bard": []}, True), *[([], {"Bard": [horn]}, True)] * 10)
+    assert _full(equip_actions(rows, game)[0]) == [("equip", horn, "Bard", "linked")]
+
+
+@pytest.mark.parametrize("item", ["Gwen's Scissors", "Energetic Charm", "Fearless Charm"])
+def test_more_items_that_are_used_up(game, item):
+    rows = _rows(([item, BOW], {"Jax": []}, True), *[([BOW], {"Jax": []}, True)] * 10)
+    assert _full(equip_actions(rows, game)[0]) == [("use_item", item, None, "linked")]
+
+
+def test_an_item_dropped_when_no_board_was_seen_any_more(game):
+    """The last fight of a game: nothing can confirm it."""
+    rows = _rows(([BOW], {"Jax": []}, True), *[([], {}, False)] * 10)
+    assert _full(equip_actions(rows, game)[0]) == [("equip", BOW, None, "no_look")]
+
+
+def test_after_a_wrong_combination_both_components_are_matched(game):
+    """y9MEXIgsZhw/game_02 Elise: bow and tear went onto her, a second Void Staff came into the column 10 s later."""
+    a, b = game.items["Void Staff"]["recipe"]
+    rows = _rows(([a, b], {"Elise": []}, True), ([b], {"Elise": []}, True), ([], {"Elise": []}, True),
+                 *[([], {"Elise": ["Void Staff"]}, True)] * 3, *[(["Void Staff"], {"Elise": ["Void Staff"]}, True)] * 4)
+    assert _full(equip_actions(rows, game)[0]) == [("equip", a, "Elise", "linked"), ("equip", b, "Elise", "linked")]
+
+
+def test_a_combined_item_lies_where_its_component_lay(game):
+    """9UQXNhcp0Xc/game_04 21453: Sterak's Gage before the rod that stood behind sword and belt: combined there,
+    whatever else a unit got a sword from. New items come in at the end."""
+    a, b = game.items["Sterak's Gage"]["recipe"]
+    rows = _rows(([a, b, CLOAK], {"Graves": [], "Jax": []}, True), (["Sterak's Gage", CLOAK], {"Graves": [], "Jax": []}, True),
+                 *[([CLOAK], {"Graves": ["Sterak's Gage"], "Jax": [a]}, True)] * 4)
+    acts = _full(equip_actions(rows, game)[0])
+    assert ("combine", "Sterak's Gage", None, "linked") in acts and ("equip", "Sterak's Gage", "Graves", "linked") in acts
+    rows = _rows(([a, b, CLOAK], {"Graves": []}, True), ([CLOAK, "Sterak's Gage"], {"Graves": []}, True),
+                 *[([CLOAK, "Sterak's Gage"], {"Graves": []}, True)] * 8)
+    assert not [x for x in equip_actions(rows, game)[0] if x["kind"] == "combine"]
+
+
+def test_an_item_that_left_later_is_not_what_a_unit_showed_before(game):
+    """nkFgoUAcU-w/game_02 13271: of two swords the first is on Vayne, the one that left after that went onto Swain."""
+    rows = _rows(([SWORD, SWORD], {"Vayne": [], "Swain": []}, True), ([SWORD], {}, False), ([SWORD], {}, False), ([SWORD], {}, False),
+                 ([SWORD], {"Vayne": [SWORD], "Swain": []}, True), ([], {"Vayne": [SWORD], "Swain": [SWORD]}, True),
+                 ([], {"Vayne": [SWORD], "Swain": [SWORD]}, True))
+    acts, _ = equip_actions(rows, game)
+    assert [(a["name"], a["frame"]) for a in acts] == [("Vayne", 103), ("Swain", 115)]
+
+
+def test_items_taken_off_as_another_goes_on(game):
+    """9UQXNhcp0Xc/game_08 Vayne: the remover, and Giant Slayer on her at once."""
+    rows = _rows((["Giant Slayer"], {"Vayne": [BLOOD, DEATH]}, True), ([BLOOD, DEATH], {"Vayne": ["Giant Slayer"]}, True),
+                 *[([BLOOD, DEATH], {"Vayne": ["Giant Slayer"]}, True)] * 3)
+    assert sorted(_full(equip_actions(rows, game)[0])) == sorted([
+        ("unequip", BLOOD, "Vayne", "linked"), ("unequip", DEATH, "Vayne", "linked"), ("equip", "Giant Slayer", "Vayne", "linked")])
+
+
+def test_an_item_out_of_sight_for_a_moment_takes_nobodys_drop(game):
+    """9UQXNhcp0Xc/game_13 59039: Kai'Sa's icons are gone for a second; the rod that left the column then went elsewhere."""
+    a, b = game.items["Hextech Gunblade"]["recipe"]
+    rod = next(x for x in (a, b) if x != SWORD)
+    rows = _rows(([rod], {"Kai'Sa": ["Hextech Gunblade"], "Zoe": []}, True), ([rod], {"Kai'Sa": [], "Zoe": []}, True),
+                 ([], {"Kai'Sa": ["Hextech Gunblade"], "Zoe": []}, True), *[([], {"Kai'Sa": ["Hextech Gunblade"], "Zoe": []}, True)] * 8)
+    assert _full(equip_actions(rows, game)[0]) == [("equip", rod, None, "no_unit")]
+
+
+def test_an_item_a_unit_held_before_can_be_built_again(game):
+    """LTMieHzCBSw/game_01 K'Sante: his Pentakill Emblem was gone; sword and spatula leave the column, and he has it again."""
+    a, b = game.items["Bloodthirster"]["recipe"]
+    rows = _rows(([a, b], {"Jax": [BLOOD]}, True), ([a, b], {"Jax": []}, True), ([a, b], {"Jax": []}, True), ([b], {"Jax": []}, True),
+                 ([], {"Jax": []}, True), *[([], {"Jax": [BLOOD]}, True)] * 3)
+    assert _full(equip_actions(rows, game)[0]) == [("equip", a, "Jax", "linked"), ("equip", b, "Jax", "linked")]
+
+
+def test_an_item_held_over_a_unit_belongs_to_the_one_that_keeps_it(game):
+    """y9MEXIgsZhw/game_00 4935: Sunfire Cape in the hand over Leona for three rows, then on Wukong."""
+    rows = _rows((["Sunfire Cape"], {"Leona": [], "Wukong": [], "Jax": []}, True), ([], {"Leona": ["Sunfire Cape"], "Wukong": [], "Jax": []}, True),
+                 *[([], {"Leona": [], "Wukong": ["Sunfire Cape"], "Jax": []}, True)] * 4)
+    acts, stats = equip_actions(rows, game)
+    assert _full(acts) == [("equip", "Sunfire Cape", "Wukong", "linked")] and "from_unit" not in acts[0]
+
+
+def test_the_same_game_gives_the_same_actions_every_run(game, tmp_path):
+    """One vest, five units that could have got it: which one must not hang on Python's random order of names."""
+    names = ["Jax", "Nasus", "Olaf", "Braum", "Garen"]
+    rows = _rows(([VEST], {n: [] for n in names}, True), ([], {}, False), *[([], {n: [VEST] for n in names}, True)] * 3)
+    (tmp_path / "rows.json").write_text(json.dumps(rows), encoding="utf-8")
+    code = ("import json, sys; from src.state.equips import equip_actions; from src.state.game_data import load_game_data; "
+            "print(json.dumps(equip_actions(json.load(open(sys.argv[1], encoding='utf-8')), load_game_data('TFTSet19'))[0]))")
+    runs = [subprocess.Popen([sys.executable, "-c", code, str(tmp_path / "rows.json")], stdout=subprocess.PIPE, text=True,
+                             cwd=Path(__file__).resolve().parents[2], env={**os.environ, "PYTHONHASHSEED": str(k)}) for k in (1, 2, 3)]
+    out = [r.communicate(timeout=60)[0] for r in runs]
+    assert out[0].strip() and out[0] == out[1] == out[2]
+
+
+def test_an_unreadable_slot_names_nothing_across_a_fight(game):
+    """9UQXNhcp0Xc/game_11 50156: a red icon left the column in the fight, Swain shows Protector's Vow after it: not that one."""
+    rows = _rows(([BOW], {"Jax": []}, True), ([BOW, None], {}, False), *[([BOW], {}, False)] * 14, *[([BOW], {"Jax": [BLOOD]}, True)] * 4)
+    assert _full(equip_actions(rows, game)[0]) == [("equip", BLOOD, "Jax", "no_drop")]
+
+
+def test_a_round_trip_needs_an_item_that_stays_out_of_the_column(game):
+    """11q1c-qgT18/game_02 10884 Illaoi: she had her cloak back long before, the other one was only hidden for a second."""
+    rows = _rows(([], {"Illaoi": [CLOAK]}, True), ([CLOAK], {}, False), ([], {}, False),
+                 *[([], {"Illaoi": [CLOAK]}, True)] * 2, *[([CLOAK], {"Illaoi": [CLOAK]}, True)] * 6)
+    acts = equip_actions(rows, game)[0]
+    assert not [a for a in acts if a["kind"] == "equip"]
