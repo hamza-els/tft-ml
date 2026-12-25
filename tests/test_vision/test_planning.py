@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import numpy as np
+import pytest
 
 from src.vision.arena import combat_vetoed, far_half_bar_pixels, planning_rows
 
@@ -267,3 +268,75 @@ def test_a_countdown_seen_on_one_frame_is_the_fight():
     rows = _round_before() + [_timed(100 + s, f, planning=p) for s, f, p in [
         (0, 0.9, True), (13, 0.34, True), (18, 0.09, True), (21, 0.23, False), (23, 0.98, False)]]
     assert planning_rows(rows, SET19)[-5:] == [True, True, True, False, False]
+
+
+def test_a_timer_half_covered_by_fading_cards_is_not_the_one_before_a_refill():
+    """11q1c-qgT18/game_04 4-2 (19259-19270): the augment cards hide the timer (0.0), one frame reads it half
+    covered (0.126), the next whole (0.517): 25 s of planning were a fight."""
+    rows = [_row(0.0), _row(0.0), _row(0.126), _row(0.517), _row(0.52), _row(0.3)]
+    assert planning_rows(rows, CFG, landing=False)[2:] == [True] * 4
+
+
+def test_a_refill_right_after_a_timer_at_zero_is_still_the_fight():
+    """The planning timer runs out, one reading at zero, the "Combat" countdown, then the fight's own timer."""
+    rows = [_row(0.5), _row(0.3), _row(0.06), _row(0.0), _row(0.14), _row(0.95), _row(0.9)]
+    assert planning_rows(rows, CFG, landing=False)[5:] == [False, False]
+
+
+def _run(sec, *fills, rnd=3, planning=True, step=1.0):
+    return [_timed(sec + k * step, f, rnd=rnd, planning=planning) for k, f in enumerate(fills)]
+
+
+FIGHT = [(0, 0.95), (2, 0.5), (4, 0.95), (12, 0.7), (25, 0.3)]     # the "Combat" countdown, then the fight's own timer
+
+
+def _unread(sec):
+    """The cards, or the round changing, hide the stage and the timer."""
+    return {**_timed(sec, 0.0), "stage": None, "round_num": None}
+
+
+def _fight(sec, rnd=3):
+    return [_timed(sec + s, f, rnd=rnd) for s, f in FIGHT]
+
+
+@pytest.mark.parametrize("start", [
+    [0.418, 0.828, 0.839],                   # 9UQXNhcp0Xc/game_06 4-2: the timer half covered on the round's first frame
+    [0.931, 0.051, 0.048, 0.922],            # 11q1c-qgT18/game_03 3-2: two frames under the cards
+    [0.9, 0.0, 0.0, 0.3, 0.82],
+])
+def test_everything_before_the_combat_countdown_is_planning(start):
+    """The timer runs out, a countdown of ~4 s, then the fight's own timer from full: that is where the fight starts,
+    so what looked like a refill earlier in the round (augment cards sliding over the timer) was none."""
+    rows = _round_before() + [_unread(99)] + _run(100, *start) + _run(110, 0.7, 0.5, 0.3, 0.12, step=5) + _fight(130)
+    fights = []
+    got = planning_rows(rows, CFG, landing=False, fights=fights)[4:]
+    n = len(start) + 4
+    assert got == [True] * n + [False] * 5
+    assert fights[4:] == [False] * n + [True] * 5
+
+
+def test_the_countdown_counts_across_an_unread_stage_and_without_the_picture():
+    """LTMieHzCBSw/game_02 2-1: the stage hidden by the cards, then his board fails the far-half rule all round."""
+    rows = _round_before() + _run(100, 0.9) + [_unread(105)] + _run(110, 0.6, 0.4, 0.1, planning=False, step=5) + _fight(130)
+    assert planning_rows(rows, CFG, landing=False)[3:] == [True, False, True, True, True] + [False] * 5
+
+
+def test_the_countdown_before_planning_is_not_the_fight():
+    """Just after the round changes a short countdown can run out before the planning timer starts."""
+    rows = _round_before() + [_timed(100, 0.1), _timed(101, 0.9), _timed(103, 0.4), _timed(105, 0.97), _timed(115, 0.6)]
+    assert planning_rows(rows, CFG, landing=False)[-1]
+
+
+def test_overtime_is_not_the_countdown():
+    """9UQXNhcp0Xc/game_10 5-1: the countdown fell between two kept frames, overtime (60 s+ into the round) looks
+    like one, and the whole fight was planning. A fight starts 27-42 s into a round, 48-56 s after augments."""
+    rows = _round_before() + [_unread(99)] + _run(100, 0.9, 0.5, 0.2, step=12) + _run(134, 0.95, 0.6, 0.12, step=14) \
+        + [_timed(164, 0.95), _timed(166, 0.5), _timed(168, 0.95)]
+    assert planning_rows(rows, CFG, landing=False)[7:] == [False] * 6
+
+
+def test_a_round_first_seen_mid_fight_keeps_its_fight():
+    """Overtime looks like a countdown too: only a round seen from its start is judged by it."""
+    rows = [_timed(100, 0.6, rnd=7), *_run(110, 0.9, 0.5, 0.12, step=9), _timed(140, 0.95), _timed(144, 0.95)]
+    before = planning_rows(rows[1:4], CFG, landing=False)
+    assert planning_rows(rows, CFG, landing=False)[1:4] == before

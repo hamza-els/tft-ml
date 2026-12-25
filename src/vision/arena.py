@@ -169,6 +169,7 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
     out, vetoes, stretches = [], [], []
     fights = [] if fights is None else fights
     current_round, last_fill, in_combat, stretch = None, None, False, 0
+    hidden = False                                    # the row before had no timer to see (read at zero)
     started, seen_rounds, whole = None, set(), set()  # the round's start (s); stretches seen from their start
     noise = _timer_noise(rows, refill, empty)
     drained, fought, last_sec = False, set(), None   # the last fill was reached by draining; rounds whose fight surely began
@@ -182,6 +183,7 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
         if key != current_round:
             started = _row_sec(row) if _next_round(current_round, key) and key not in seen_rounds else None
             current_round, last_fill, in_combat, stretch, drained = key, None, key in fought, stretch + 1, False
+            hidden = False
             seen_rounds.add(key)
             if started is not None:
                 whole.add(stretch)
@@ -195,7 +197,10 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
         # is lost (86 of 254 x-2 rounds had no planning frame). A real combat
         # start still shows: the timer drains gradually, so the jump from its
         # last visible value (e.g. 0.10 -> 0.52) is a refill.
-        if fill is not None and not ending and not noisy:
+        # The first reading after a hidden timer can be half covered still (cards fading: 0.0, 0.126, 0.517 in
+        # 11q1c-qgT18/game_04 at 4-2): it is no "before" of a refill until the next one agrees.
+        half_covered, hidden = hidden and last_fill is None and not ending, ending
+        if fill is not None and not ending and not noisy and not half_covered:
             ran_out = drained and last_fill <= RAN_OUT
             if last_fill is not None and fill - last_fill >= (min(refill, COUNTDOWN_RISE) if ran_out else refill):
                 # just after the round changed, a short countdown runs out and the planning timer
@@ -221,6 +226,7 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
         vetoes.append(not out[-1] and not in_combat and None not in key)
         stretches.append(stretch)
         fights.append(in_combat)
+    _lift_before_countdown(rows, out, fights, empty)
     _lift_from_round_start(rows, stretches, whole, fights, out, vetoes, empty)
     _lift_bracketed(rows, stretches, out, vetoes)
     if not landing:
@@ -264,6 +270,69 @@ def _next_round(a: tuple | None, b: tuple) -> bool:
     if a is None or None in a or None in b or b[0] < 2 or b[1] == 4:
         return False
     return (b[0] == a[0] and b[1] == a[1] + 1) or (b[0] == a[0] + 1 and b[1] == 1)
+
+
+COUNTDOWN_S = (2.0, 8.0)             # how long the "Combat" countdown stands between its two refills (it runs ~4-5 s)
+# When a fight starts, in seconds from the last sight of the round before (53 Set 19 games, 2026-12-25: 525 of 636
+# countdowns found in ordinary rounds at 27-42, the others at 57-80, which is overtime; 104 of 127 in augment rounds
+# at 48-56). x-7: the monsters' rounds.
+FIGHT_STARTS = {"augment": (45.0, 58.0), "pve": (16.0, 26.0), "other": (26.0, 44.0)}
+AUGMENT_ROUNDS = ((2, 1), (3, 2), (4, 2))
+
+
+def _countdown(rows: list[dict], group: list[int], since: float | None, window: tuple[float, float]) -> int | None:
+    """
+    Where a round's fight starts, by its timer: it runs out (to RAN_OUT), refills, drains fast (the "Combat"
+    countdown) and refills again within COUNTDOWN_S, `window` seconds after `since` (the round's start; overtime
+    looks the same but comes later). The row of the first refill; None when it wasn't seen.
+    """
+    seen = [(i, _row_sec(rows[i]), rows[i]["timer_fill"]) for i in group if rows[i].get("timer_fill") is not None]
+    for k in range(1, len(seen)):
+        i, sec, fill = seen[k]
+        if sec is None or since is None or not window[0] <= sec - since <= window[1] \
+                or seen[k - 1][2] > RAN_OUT or fill - seen[k - 1][2] < FULL_REFILL:
+            continue
+        low = fill
+        for (_, before, _), (_, now, value) in zip(seen[k:], seen[k + 1:]):
+            if now - sec > COUNTDOWN_S[1]:
+                break
+            if value - low >= FULL_REFILL and now - sec >= COUNTDOWN_S[0] \
+                    and fill - low >= FAST_DRAIN_PER_S * (before - sec):
+                return i
+            low = min(low, value)
+    return None
+
+
+def _lift_before_countdown(rows: list[dict], out: list[bool], fights: list[bool], empty: float) -> None:
+    """
+    Everything in a round before its fight's countdown (_countdown) is planning, whatever the picture or the timer said
+    until then: augment cards sliding over the timer looked like a refill, and an unread stage kept the round from
+    counting as seen from its start. In 14 of 1,295 rounds of the 53 Set 19 games no planning frame was left, nearly
+    all augment rounds (2-1, 3-2, 4-2: 9UQXNhcp0Xc/game_06 4-2, LTMieHzCBSw/game_02 2-1; 2026-12-25). Only for a round
+    whose label came right after the round before's: one first seen mid-fight can show overtime, which looks alike. In
+    place.
+    """
+    groups: list[tuple[tuple, list[int]]] = []
+    for i, row in enumerate(rows):
+        key = (row.get("stage"), row.get("round_num"))
+        if None in key:
+            continue
+        if not groups or groups[-1][0] != key:
+            groups.append((key, []))
+        groups[-1][1].append(i)
+    for (before, last), (key, group) in zip(groups, groups[1:]):
+        if key[0] < 2 or key[1] == 4 or key not in ((before[0], before[1] + 1), (before[0] + 1, 1)):
+            continue
+        kind = "augment" if key in AUGMENT_ROUNDS else "pve" if pve_round(*key) else "other"
+        fight = _countdown(rows, group, _row_sec(rows[last[-1]]), FIGHT_STARTS[kind])
+        if fight is None:
+            continue
+        early = [i for i in group if i < fight]
+        running = [i for i in early if (rows[i].get("timer_fill") or 0) > max(empty, LAST_PLANNING_FILL)]
+        for i in early:
+            fights[i] = False
+            if running and i <= running[-1]:
+                out[i] = True
 
 
 def _lift_from_round_start(rows: list[dict], stretches: list[int], whole: set, fights: list[bool],

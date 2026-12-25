@@ -59,7 +59,8 @@ FRAMES = paths.FRAMES
 STATES = paths.STATES                      # local working copy
 LOG = paths.LOGS / "process_vods.log"
 
-ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+# The display too: with the screen off the graphics card got stuck at 210 MHz (2026-12-24)
+ES_CONTINUOUS, ES_SYSTEM_REQUIRED, ES_DISPLAY_REQUIRED = 0x80000000, 0x00000001, 0x00000002
 
 
 def run(step: str, args: list[str]) -> bool:
@@ -274,7 +275,7 @@ def main():
     urls = [l.strip() for l in Path(args.urls).read_text(encoding="utf-8").splitlines()
             if l.strip() and not l.startswith("#")]
     LOG.parent.mkdir(parents=True, exist_ok=True)
-    ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)
+    ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)
     try:
         failed = []
         i, waits = 0, 0
