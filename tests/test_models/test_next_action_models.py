@@ -5,7 +5,7 @@ import torch
 from src.models.next_action.examples import CAND, KINDS, Encoder
 from src.models.next_action.models import KINDS_OF_MODEL, build, collate, loss_of, scores_of
 from src.models.next_action.scoring import kind_prior, measure
-from src.models.next_action.training import fit
+from src.models.next_action.training import fit, lr_factor
 from src.state.game_data import load_game_data
 
 
@@ -76,3 +76,18 @@ def test_the_commonest_action_is_the_floor(enc):
     train = [example(enc, rng) for _ in range(50)]
     prior = kind_prior(train)
     assert len(prior) == len(KINDS) + 1 and prior[1:].max() <= 1 and prior.min() >= 0
+
+
+def test_the_learning_rate_warms_up_then_falls_to_nothing():
+    rate = [lr_factor(s, total=100, warmup=10) for s in range(100)]
+    assert rate[0] == pytest.approx(0.1) and rate[9] == pytest.approx(1.0)
+    assert all(a > b for a, b in zip(rate[10:], rate[11:]))
+    assert rate[55] == pytest.approx(0.5, abs=0.02) and rate[-1] < 0.01
+
+
+def test_big_batches_with_a_falling_rate_learn_the_rule_too(enc):
+    rng = np.random.default_rng(1)
+    train, val = [marked(enc, rng) for _ in range(300)], [marked(enc, rng) for _ in range(100)]
+    model = fit(build("mlp", enc, seed=0), train, val, epochs=20, batch=64, lr=3e-3, decay=True, device="cpu")
+    assert measure(val, scores_of(model, val))["action"] > 0.8
+    assert model.best["val_loss"] < 1.0 and 1 <= model.best["epoch"] <= 20

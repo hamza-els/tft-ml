@@ -1,6 +1,6 @@
 """How the data-size test splits its games (scripts/next_action_curve.py)."""
 
-from scripts.next_action_curve import draw, runs, spread
+from scripts.next_action_curve import draw, identity, runs, spread
 
 GAMES = [f"vod{i // 6}__game_{i % 6:02d}" for i in range(60)]
 
@@ -33,3 +33,9 @@ def test_fewer_repeats_are_the_first_of_the_full_plan():
     from scripts.next_action_curve import runs
     full, one = runs((25, 50, 100, 150), 143), runs((25, 50, 100, 150), 143, draws=1)
     assert one == [(25, 0), (50, 0), (100, 0), (143, 0)] and set(one) <= set(full)
+
+
+def test_a_training_with_other_settings_is_another_training():
+    old = {"mode": "shared", "model": "mlp", "size": 25, "draw": 0}                 # from before the settings were stored
+    assert identity(old) == identity({**old, "batch": 128, "lr": None, "decay": False})
+    assert identity(old) != identity({**old, "batch": 512, "lr": 2e-3, "decay": True})

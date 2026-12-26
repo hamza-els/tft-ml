@@ -82,6 +82,11 @@ def runs(sizes, total: int, draws: int = 99) -> list[tuple[int, int]]:
     return [(s, d) for s in fit_in for d in range(min(draws, DRAWS.get(s, 3) if s < total else 3))]
 
 
+def identity(row: dict) -> tuple:
+    """What makes a training the same one; rows from before the settings were stored had the defaults."""
+    return (row["mode"], row["model"], row["size"], row["draw"], row.get("batch", 128), row.get("lr"), row.get("decay", False))
+
+
 def train_all(args):
     import torch
 
@@ -91,7 +96,8 @@ def train_all(args):
     from src.models.next_action.training import fit
     from src.state.game_data import load_game_data
     enc, device = Encoder(load_game_data(SET)), "cuda" if torch.cuda.is_available() else "cpu"
-    done = {(r["mode"], r["model"], r["size"], r["draw"]) for r in read(args.out)}
+    done, how = {identity(r) for r in read(args.out)}, {"batch": args.batch, "lr": args.lr, "decay": args.decay}
+    floors = {(r["mode"], r["model"]) for r in read(args.out) if r["size"] == 0}
     for mode in args.modes:
         data = load(mode)
         held = [g for g in data if g.split("__game_")[0] in args.held_out]
@@ -100,7 +106,7 @@ def train_all(args):
         test = [e for g in held for e in data[g]]
         print(f"{mode}: {len(rest)} games to train on, {len(held)} held out with {len(test)} states", flush=True)
 
-        def record(model: str, size: int, seed: int, scores: list, t0: float):
+        def record(model: str, size: int, seed: int, scores: list, t0: float, **more):
             at, per_game = 0, []
             for g in held:
                 per_game.append(measure(data[g], scores[at:at + len(data[g])]))
@@ -110,22 +116,22 @@ def train_all(args):
                 ix = [i for i, e in enumerate(test) if e["cand_id"][e["target"] > 0.5, 0].tolist().count(k)]
                 kinds[k] = [len(ix), float(np.mean([test[i]["target"][scores[i].argmax()] for i in ix])) if ix else None]
             row = {"mode": mode, "model": model, "size": size, "draw": seed, **measure(test, scores), "kinds": kinds,
-                   "se": {k: spread(per_game, k) for k in ("action", "type", "top3")}, "seconds": round(time.time() - t0, 1)}
+                   "se": {k: spread(per_game, k) for k in ("action", "type", "top3")}, "seconds": round(time.time() - t0, 1), **more}
             with open(args.out, "a", encoding="utf-8") as f:
                 f.write(json.dumps(row) + "\n")
             print(f"  {model:17} {size:4} games, draw {seed}: action {row['action']:.3f}  type {row['type']:.3f}  top 3 {row['top3']:.3f}  "
                   f"window {row['window']:.3f}  ({row['seconds']:.0f} s)", flush=True)
-        if (mode, "commonest", 0, 0) not in done:
+        if (mode, "commonest") not in floors:
             record("commonest", 0, 0, commonest(test, kind_prior([e for g in rest for e in data[g]])), time.time())
             record("rules", 0, 0, simple_rules(test), time.time())
         for size, seed in runs(args.sizes, len(rest), args.draws):
             train, val = draw(rest, size, seed)
             a, b = ([e for g in games for e in data[g]] for games in (train, val))
             for kind in args.models:
-                if (mode, kind, size, seed) not in done:
+                if identity({"mode": mode, "model": kind, "size": size, "draw": seed, **how}) not in done:
                     t0 = time.time()
-                    model = fit(build(kind, enc, seed), a, b, epochs=args.epochs, device=device, seed=seed)
-                    record(kind, size, seed, scores_of(model, test), t0)
+                    model = fit(build(kind, enc, seed), a, b, epochs=args.epochs, device=device, seed=seed, **how)
+                    record(kind, size, seed, scores_of(model, test), t0, **how, **model.best)
 
 
 def read(out: Path) -> list[dict]:
@@ -135,7 +141,9 @@ def read(out: Path) -> list[dict]:
 def report(out: Path):
     table = defaultdict(list)
     for r in read(out):
-        table[r["mode"], r["model"], r["size"]].append(r)
+        _, model, _, _, batch, lr, decay = identity(r)
+        how = "" if (batch, lr, decay) == (128, None, False) else f" b{batch} lr{lr or 'std'}{' decay' if decay else ''}"
+        table[r["mode"], model + how, r["size"]].append(r)
     for (mode, model, size), rs in sorted(table.items()):
         got = "  ".join(f"{k} {np.mean([r[k] for r in rs]):.3f}" + (f" ±{np.std([r[k] for r in rs]):.3f}" if len(rs) > 1 else "")
                         for k in ("action", "type", "top3", "window"))
@@ -154,6 +162,9 @@ def main():
     parser.add_argument("--sizes", nargs="*", type=int, default=list(SIZES))
     parser.add_argument("--draws", type=int, default=99, help="At most this many trainings per size; the rest can follow later")
     parser.add_argument("--epochs", type=int, default=40)
+    parser.add_argument("--batch", type=int, default=128)
+    parser.add_argument("--lr", type=float, help="Default: 0.02 for the linear model, 0.001 for the others")
+    parser.add_argument("--decay", action="store_true", help="Warm the learning rate up, then let it fall to 0 over --epochs")
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--out", type=Path, default=paths.LOCAL / "experiments" / "next_action" / "curve.jsonl")
     args = parser.parse_args()
