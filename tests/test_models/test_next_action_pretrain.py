@@ -5,7 +5,7 @@ import torch
 
 from src.models.next_action.examples import AUGMENT, BENCH, BOARD, CAND, ITEM, SHOP, Encoder
 from src.models.next_action.models import Transformer
-from src.models.next_action.pretrain import FillIn, encoder_of, hide, pretrain, screens
+from src.models.next_action.pretrain import FillIn, encoder_of, hide, pretrain, screens, without_augments
 from src.models.next_action.training import fit
 from src.state.game_data import load_game_data
 
@@ -32,6 +32,26 @@ def test_at_least_one_thing_is_hidden_and_the_original_stays():
         tok, answers = hide(TOK, np.random.default_rng(seed), share=0.01)
         assert len(answers) >= 1 and (tok != TOK).any()
     assert (TOK == before).all()
+
+
+def test_augments_are_left_out_of_some_screens():
+    # a game's augments tell which game it is: with them the model learns its comp by heart
+    rng = np.random.default_rng(0)
+    got = [without_augments(TOK, rng, share=0.8) for _ in range(500)]
+    assert {len(t) for t in got} == {4, 5}
+    assert 0.75 < np.mean([len(t) == 4 for t in got]) < 0.85
+    assert all((t == TOK[:len(t)]).all() for t in got)
+    only = TOK[4:]
+    assert (without_augments(only, rng, share=1.0) == only).all()       # nothing else could be hidden
+
+
+def test_training_hides_as_much_as_asked_and_checking_always_the_same(enc, monkeypatch):
+    import src.models.next_action.pretrain as P
+    asked, real = [], P.hide
+    monkeypatch.setattr(P, "hide", lambda tok, rng, share=P.SHARE: asked.append((len(tok), share)) or real(tok, rng, share))
+    data = [{"state": np.zeros(len(enc.STATE), np.float32), "tok": TOK} for _ in range(8)]
+    pretrain(FillIn(Transformer(enc, width=16, heads=2, layers=1), enc), data[:6], data[6:], epochs=1, batch=6, device="cpu", share=0.5, no_augments=1.0)
+    assert asked == [(4, 0.5)] * 6 + [(5, P.SHARE)] * 2
 
 
 def _row(frame, names, **more):
