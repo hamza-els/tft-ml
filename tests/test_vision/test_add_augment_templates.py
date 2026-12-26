@@ -67,3 +67,10 @@ def test_an_icon_partly_under_a_panel_is_no_template():
     assert len(uncovered([again, A], [half], A)) == 2
     assert len(uncovered([again, half], [], None)) == 1            # no official art: the most typical icon comes first
     assert len(uncovered([half], [], A)) == 1                      # better than nothing
+
+
+def test_the_name_of_a_drawn_picture_outlives_the_picture():
+    """Stored readings keep its ID ("art__Axe_Crescendo__0" had no name any more once a picture from footage replaced it, 2026-12-26)."""
+    from scripts.add_set_augment_templates import names_to_keep
+    names = {"art__Axe_Crescendo__0": "Axe Crescendo", "Flexible__1": "Flexible", "Destiny__0@gold": "Gold Destiny", "Old__0": "Old"}
+    assert names_to_keep(names, {"Flexible__1", "Destiny__0"}) == {k: v for k, v in names.items() if k != "Old__0"}

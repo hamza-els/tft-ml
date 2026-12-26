@@ -140,6 +140,11 @@ def current() -> dict[str, tuple[str, np.ndarray]]:
     return {p.stem: (names[p.stem], cv2.imread(str(p))) for p in sorted(OUT_DIR.glob("*.png"))}
 
 
+def names_to_keep(names: dict[str, str], stems) -> dict[str, str]:
+    """Names of the pictures there are, and of every drawn one there ever was: stored readings still hold its ID."""
+    return {k: v for k, v in names.items() if k.split("@")[0] in stems or k.startswith(ART)}
+
+
 def score(templates: dict[str, tuple[str, np.ndarray]], crops: dict[str, list[dict]]) -> tuple[int, int, list]:
     """Game slots named right (family) by the votes of their icons."""
     reader = AugmentReader()
@@ -187,7 +192,7 @@ def main():
     backup = paths.LOCAL / "backup" / f"augments_v2_{time.strftime('%Y-%m-%d_%H%M%S')}"
     shutil.copytree(OUT_DIR, backup)
     names = json.loads((OUT_DIR / "names.json").read_text(encoding="utf-8"))
-    names = {k: v for k, v in names.items() if k.split("@")[0] in out}
+    names = names_to_keep(names, out)
     for stem in dropped:
         (OUT_DIR / f"{stem}.png").unlink()
     for stem, (name, icon) in out.items():
