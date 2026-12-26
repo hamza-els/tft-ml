@@ -6,6 +6,13 @@ Only the new set counts now. The full-frame Set 18 VODs were deleted on 2026-12-
 
 **State (2026-12-24):** 53 games of 6 VODs (y9MEXIgsZhw, K9afoFFDdHk, LTMieHzCBSw, nkFgoUAcU-w, 11q1c-qgT18, 9UQXNhcp0Xc) read at 4 fps with units, items, bench slots and augments, cleaned and encoded. Actions only on test games (their full pass waits for Hamza). Overnight log: `docs/superpowers/plans/2026-12-24-overnight.md`.
 
+**Full collection run, BoxBox's Set 19 recordings (2026-12-26):** 9 of 9 Twitch recordings in 7 h 27 min, 115 new games; 177 Set 19 games in all, cleaned with the same code, actions derived for all. A tenth, v2960754709 (first 5:54 h of a watch-party day, his own games), is being read. Notes per recording: `~/tft_data/set19/run1_notes.txt`; checks for a new recording: `bash ~/tft_data/set19/after.sh VOD`.
+- Boards against the game's unit counter, last five recordings: 97.9-99.8%. Actions: ~407 of his own a game, 98.1% proven (weakest: equip 88.2%, item picks 88.4%). "Proven" can still be wrong.
+- Fixed on the way: any HP after 0 ends his game; K/DA's 12 stars in the trait panel; a half covered shop card no longer marks a game as another mode; drawn augment pictures keep their name for good (stored readings use their ID).
+- Not fixed: v2949346794/game_03 HP 7 on ~10 rows (a frozen picture), v2947419635/game_06 two rows of 3-digit gold losing a digit, v2953440803/game_04 a Malzahar without a bar on 39 frames.
+- Machine: after long writing the SSD gets very slow for 10-20 min (readers then sit loading template pictures; it recovers by itself). The graphics card can get stuck at 210 MHz (power reading frozen at 590 W); only a driver reset or PC restart helps.
+- **Next-action model** (`src/models/next_action/`, `scripts/next_action_curve.py`, design `docs/superpowers/specs/2026-12-26-next-action-design.md`): scores every possible action of a state. Setting `shared` / `own` = how long the order of actions doesn't matter (Hamza). Held out: 9UQXNhcp0Xc, v2949346794, v2968286197 (34 games).
+
 **Last accuracy round before the full collection run (Hamza, 2026-12-25; log `docs/superpowers/plans/2026-12-25-overnight.md`).** The plan: collect data only, frames deleted once a VOD is read. Nothing of Set 19 is deleted without his word.
 
 - **Collecting:** `python scripts/list_vods.py --out FILE` (his Twitch recordings not collected yet), then `python scripts/process_vods.py --urls FILE --thin-frames --no-augment-rebuild`. `--thin-frames` keeps ~25 frames a game (12 at random for `check_states.py`, 13 where the reader was least sure) and deletes nothing before every game of the VOD is read and cleaned; `scripts/thin_frames.py --all` shows what it would do to the VODs on disk, `--delete` does it.
