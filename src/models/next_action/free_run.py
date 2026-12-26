@@ -1,0 +1,76 @@
+"""
+The model plays his rounds by itself, and what stands there afterwards is compared with what he had (Hamza, 2026-12-26).
+
+What counts is the change within the round: most of a board is the same before and after, so doing nothing would score well.
+An equally good but different board counts as wrong: this measures playing like him, not playing well.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+
+import numpy as np
+
+from src.models.next_action.replay import _items, _units, replay
+from src.models.next_action.simulator import Round
+
+MOST = 60                       # choices in a round
+
+
+def play(rounds: list[dict], scores, enc, game, most: int = MOST) -> list[dict]:
+    """
+    Every round (replay.his_rounds) played from its start, always the choice with the highest score. scores: examples -> one
+    array per example (models.scores_of, scoring.simple_rules). Per round {"round": the simulator, "keys", "capped"}.
+    """
+    out = [{"round": Round(r["start"], game, r["world"]), "keys": [], "capped": False} for r in rounds]
+    while True:
+        open_ = [o for o in out if not o["round"].over]
+        if not open_:
+            return out
+        seen = [enc.view(o["round"].row, o["round"].options(), o["keys"]) for o in open_]
+        for o, e, s in zip(open_, seen, scores(seen)):
+            key = e["keys"][int(np.argmax(s))]
+            if not o["round"].do(key):
+                raise RuntimeError(f"{key} was offered but isn't possible")
+            o["keys"].append(key)
+            if len(o["keys"]) >= most and not o["round"].over:
+                o["capped"] = True
+                o["round"].do(("end",))
+
+
+def _change(before: Counter, after: Counter) -> Counter:
+    """What came (+) and what went (-), each with how often."""
+    return Counter({("+", *k): n for k, n in (after - before).items()}) + Counter({("-", *k): n for k, n in (before - after).items()})
+
+
+PARTS = {"board": lambda r: _units(r["board"]), "units": lambda r: _units(r["board"] + r["bench"]), "items": _items}
+
+
+def score(rounds: list[dict], ran: list[dict], game) -> dict[str, float]:
+    """
+    board / units / items   F1 of the changes in all rounds together       alone     of the rounds whose board he left alone, how many it did too
+    gold    left over, on average more (+) or less than he had             level     the same level at the end
+    actions / rolls (and his_...)   per round                              capped    rounds stopped after too many choices
+    """
+    both, of, alone, gold, level = Counter(), Counter(), [], [], []
+    counts = {k: [] for k in ("actions", "his_actions", "rolls", "his_rolls")}
+    for rnd, o in zip(rounds, ran):
+        start, mine = Round(rnd["start"], game, rnd["world"]).row, o["round"].row
+        r, _ = replay(rnd, game, until=float("inf"))
+        his = r.row
+        for part, of_row in PARTS.items():
+            a, b = _change(of_row(start), of_row(mine)), _change(of_row(start), of_row(his))
+            both[part] += 2 * sum((a & b).values())
+            of[part] += sum(a.values()) + sum(b.values())
+            if part == "board" and not b:
+                alone.append(not a)
+        gold.append(mine["gold"] - his["gold"])
+        level.append(int(mine["level"]) == int(his["level"]))
+        own = [s["key"] for s in rnd["steps"] if "key" in s]
+        keys = [k for k in o["keys"] if k != ("end",)]
+        for name, ks in (("", keys), ("his_", own)):
+            counts[name + "actions"].append(len(ks))
+            counts[name + "rolls"].append(ks.count(("reroll",)))
+    return {**{p: both[p] / of[p] if of[p] else 1.0 for p in PARTS}, "alone": float(np.mean(alone)) if alone else float("nan"),
+            "gold": float(np.mean(gold)), "level": float(np.mean(level)), **{k: float(np.mean(v)) for k, v in counts.items()},
+            "capped": float(np.mean([o["capped"] for o in ran])), "rounds": len(rounds)}

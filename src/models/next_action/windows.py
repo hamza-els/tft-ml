@@ -4,7 +4,9 @@ What was still to be done at each state of a game: the targets of the next-actio
 Order inside a window doesn't matter (Hamza, 2026-12-26): only new information makes what follows a new decision.
 Setting `mode`:
     "shared"   everything is interchangeable until the next reroll, new round or choice;
-    "own"      buys, sells and XP until then; equips and board / bench moves until the round ends.
+    "own"      buys, sells and XP until then; equips and board / bench moves until the round ends;
+    "play"     as "shared", but the round is over right after its last action, not on its last frame, where the clock gives it
+               away: for models that play a round by themselves (free_run.py).
 Design: docs/superpowers/specs/2026-12-26-next-action-design.md
 """
 
@@ -13,7 +15,7 @@ from __future__ import annotations
 from bisect import bisect_right
 from collections import defaultdict
 
-MODES = ("shared", "own")
+MODES = ("shared", "own", "play")
 END, REROLL, BUY_XP = ("end",), ("reroll",), ("buy_xp",)
 CLOSES = ("reroll", "pick")                             # what comes after knows something new
 ROUND_LONG = ("equip", "to_board", "to_bench")          # with "own": until the round ends
@@ -73,17 +75,24 @@ def decisions(rows: list[dict], actions: list[dict], mode: str = "shared") -> li
     """
     if mode not in MODES:
         raise ValueError(f"mode {mode!r}, not one of {MODES}")
-    frames, rounds, now = [], [], None
+    frames, rounds, now, seen_board = [], [], None, set()
     for r in rows:
         if r.get("stage") and r.get("round_num"):
             now = (int(r["stage"]), int(r["round_num"]))
         frames.append(r["frame"])
         rounds.append(now)
     last = {rd: f for f, rd in zip(frames, rounds) if rd}
+    if mode == "play":
+        last = {}
+        for r, rd in zip(rows, rounds):
+            if rd and (rd not in last or r.get("planning") and r.get("home_board") and rd not in seen_board):
+                last[rd] = r["frame"]
+            if rd and r.get("planning") and r.get("home_board"):
+                seen_board.add(rd)
 
     sure = sorted((a for a in actions if a.get("confirmed") and key(a)), key=lambda a: a["state_frame"])
     closed = [a["state_frame"] for a in sure if key(a)[0] in CLOSES]
-    timed = []
+    timed, after, at_frame = [], {}, dict(zip(frames, rounds))
     for a in sure:
         frame = a["state_frame"]
         i = max(0, bisect_right(frames, frame) - 1)
@@ -92,6 +101,9 @@ def decisions(rows: list[dict], actions: list[dict], mode: str = "shared") -> li
             since = max(closed[k - 1] if k else -1, frames[rounds.index(rounds[i])] - 1)
             frame = min(frame, _shown(rows, i, a["name"], since))
         timed.append((frame, a))
+        if mode == "play" and rounds[i] and a.get("frame") in at_frame and at_frame[a["frame"]] == rounds[i]:
+            after[rounds[i]] = max(after.get(rounds[i], 0), a["frame"])
+    last.update(after)
 
     steps, shop, before = [], 0, None
     for frame, a in sorted(timed, key=lambda t: t[0]):

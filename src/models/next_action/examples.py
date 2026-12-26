@@ -68,8 +68,9 @@ class Encoder:
                    "board", "bench", "items", "free_rerolls", "team_open", "place", "alive", "rerolls_before", "steps_before",
                    "no_shop", "no_gold"] + [f"stage_{i}" for i in range(1, 8)] + [f"round_{i}" for i in range(1, 8)])
 
-    def __init__(self, game):
-        self.game = game
+    def __init__(self, game, clock: bool = True):
+        """clock: False hides the timer and whether it is planning (the simulator has no clock)."""
+        self.game, self.clock = game, clock
         self.units = {n: i for i, n in enumerate(game.unit_vocab())}
         self.items = {n: i for i, n in enumerate(game.item_vocab())}
         self.augments = {n: i for i, n in enumerate(game.augment_vocab())}
@@ -101,7 +102,7 @@ class Encoder:
         board, stage, rnd = _named(row.get("board")), int(row.get("stage") or 0), int(row.get("round_num") or 0)
         xp_left = max(0, (row.get("xp_needed") or 0) - (row.get("xp_current") or 0))
         out = [gold / 50, min(gold // 10, 5) / 5, (10 - gold % 10) / 10 if gold < 50 else 0, hp / 100, level / 10, xp_left / 60,
-               (row.get("streak") or 0) / 6, bool(row.get("planning")), row.get("timer_fill") or 0, stage / 7, rnd / 7, len(board) / 10,
+               (row.get("streak") or 0) / 6, self.clock and bool(row.get("planning")), self.clock and (row.get("timer_fill") or 0), stage / 7, rnd / 7, len(board) / 10,
                len(row.get("bench") or []) / 9, len(_items(row)) / 10, min(row.get("free_rerolls") or 0, 5) / 5,
                np.clip(level - len(board), -3, 5) / 5, sum(h > hp for h in others) / 7, sum(h > 0 for h in others) / 7,
                min(sum(k[0] == "reroll" for k in before), 20) / 20, min(len(before), 30) / 30,
@@ -115,10 +116,14 @@ class Encoder:
         target = np.array([k in decision["targets"] for k in keys], np.float32)
         if not target.any():
             return None
+        return {**self.view(row, keys, decision["before"]), "target": target}
+
+    def view(self, row: dict, keys: list[tuple], before: list[tuple]) -> dict:
+        """A state with these choices as the models see it, nothing marked as done."""
         board, bench = _named(row.get("board")), _named(row.get("bench"))
-        return {"keys": keys, "target": target, "state": self.state(row, decision["before"]), "cand": self._cand(row, keys, board, bench),
+        return {"keys": keys, "target": np.zeros(len(keys), np.float32), "state": self.state(row, before), "cand": self._cand(row, keys, board, bench),
                 "cand_id": np.array([self.ids(k) for k in keys], np.int16), "tok": self._tokens(row, board, bench),
-                "past": np.array([self.ids(k) for k in decision["before"][::-1][:PAST]], np.int16).reshape(-1, 4)}
+                "past": np.array([self.ids(k) for k in before[::-1][:PAST]], np.int16).reshape(-1, 4)}
 
     def _tokens(self, row: dict, board: list[dict], bench: list[dict]) -> np.ndarray:
         out = []

@@ -81,3 +81,16 @@ def test_a_buy_belongs_to_the_last_state_that_still_shows_its_card():
     # never across a reroll: that was another shop's card
     out = decisions(rows, [act("reroll", 5), act("buy", 6, name="Zac")], "shared")
     assert at(out, 6) == {BUY}
+
+
+def test_for_playing_a_round_is_over_right_after_its_last_action():
+    out = decisions(ROWS, ACTIONS, "play")
+    assert at(out, 2) == {BUY, SELL} and at(out, 10) == {EQUIP}              # else as "shared"
+    ends = [d for d in out if d["targets"] == {END}]
+    assert [(d["frame"], d["round"]) for d in ends] == [(11, (2, 1)), (21, (2, 2))]          # what the last action left; nothing done: the round's first state
+    assert len(ends[0]["before"]) == 5
+
+
+def test_a_round_nothing_was_done_in_ends_where_he_first_sees_his_board():
+    rows = [{**r, "planning": r["frame"] >= 24, "home_board": r["frame"] >= 25} for r in ROWS]
+    assert [d["frame"] for d in decisions(rows, [], "play")] == [1, 25]

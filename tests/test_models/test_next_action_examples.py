@@ -71,3 +71,18 @@ def test_missing_readings_do_not_break_it(game):
                free_rerolls=None, shop_slots=[None] * 5, shop_prices=[None] * 5, board=[], bench=[], bench_items=[])
     e = enc.example(bare, {"frame": 1, "round": (3, 2), "targets": {("end",)}, "options": [], "before": []})
     assert np.isfinite(e["cand"]).all() and np.isfinite(e["state"]).all() and e["target"].sum() == 1
+
+
+def test_the_clock_can_be_hidden(game):
+    with_, without = Encoder(game), Encoder(game, clock=False)
+    a, b = with_.state(row(), []), without.state(row(), [])
+    differ = {n for n, x, y in zip(Encoder.STATE, a, b) if x != y}
+    assert differ == {"timer", "planning"} and (without.state(row(timer_fill=0.0, planning=False), []) == b).all()
+
+
+def test_a_state_can_be_described_without_knowing_what_was_done(game):
+    enc, keys = Encoder(game), choices(row(), game)
+    seen = enc.view(row(), keys, [("reroll",)])
+    known = enc.example(row(), {"targets": {("reroll",)}, "before": [("reroll",)]})
+    assert set(seen) == set(known) and not seen["target"].any()
+    assert all((seen[k] == known[k]).all() for k in ("state", "cand", "cand_id", "tok", "past")) and seen["keys"] == known["keys"]

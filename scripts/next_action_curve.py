@@ -38,10 +38,10 @@ def prepare_game(path: Path) -> tuple[str, int, int]:
     from src.state.game_data import load_game_data
     rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
     actions = [json.loads(line) for line in path.with_name(path.name.replace(".clean.", ".actions.")).read_text(encoding="utf-8").splitlines()]
-    enc, by_frame = Encoder(load_game_data(SET)), {r["frame"]: r for r in rows}
+    game, by_frame = load_game_data(SET), {r["frame"]: r for r in rows}
     name, used, there = f"{path.parent.name}__{path.name[:7]}", 0, 0
     for mode in MODES:
-        out, window = [], None
+        out, window, enc = [], None, Encoder(game, clock=mode != "play")
         for d in decisions(rows, actions, mode):
             there += 1
             e = enc.example(by_frame[d["frame"]], d)
@@ -157,7 +157,7 @@ def main():
     parser.add_argument("--report", action="store_true")
     parser.add_argument("--vods", nargs="*", help="With --prepare: these recordings only")
     parser.add_argument("--held-out", nargs="*", default=[])
-    parser.add_argument("--modes", nargs="*", default=list(MODES), choices=MODES)
+    parser.add_argument("--modes", nargs="*", default=["shared", "own"], choices=MODES)
     parser.add_argument("--models", nargs="*", default=list(KINDS_OF_MODEL), choices=KINDS_OF_MODEL)
     parser.add_argument("--sizes", nargs="*", type=int, default=list(SIZES))
     parser.add_argument("--draws", type=int, default=99, help="At most this many trainings per size; the rest can follow later")
