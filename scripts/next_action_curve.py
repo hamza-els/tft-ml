@@ -76,10 +76,10 @@ def spread(per_game: list[dict], key: str, times: int = 500) -> float:
     return float(((x * n)[pick].sum(1) / n[pick].sum(1)).std())
 
 
-def runs(sizes, total: int) -> list[tuple[int, int]]:
-    """(size, draw) pairs; the largest size is every game there is when that is fewer than asked for."""
+def runs(sizes, total: int, draws: int = 99) -> list[tuple[int, int]]:
+    """(size, draw) pairs; the largest size is every game there is when that is fewer than asked for. draws: at most this many each."""
     fit_in = sorted({min(s, total) for s in sizes})
-    return [(s, d) for s in fit_in for d in range(DRAWS.get(s, 3) if s < total else 3)]
+    return [(s, d) for s in fit_in for d in range(min(draws, DRAWS.get(s, 3) if s < total else 3))]
 
 
 def train_all(args):
@@ -118,7 +118,7 @@ def train_all(args):
         if (mode, "commonest", 0, 0) not in done:
             record("commonest", 0, 0, commonest(test, kind_prior([e for g in rest for e in data[g]])), time.time())
             record("rules", 0, 0, simple_rules(test), time.time())
-        for size, seed in runs(args.sizes, len(rest)):
+        for size, seed in runs(args.sizes, len(rest), args.draws):
             train, val = draw(rest, size, seed)
             a, b = ([e for g in games for e in data[g]] for games in (train, val))
             for kind in args.models:
@@ -152,6 +152,7 @@ def main():
     parser.add_argument("--modes", nargs="*", default=list(MODES), choices=MODES)
     parser.add_argument("--models", nargs="*", default=list(KINDS_OF_MODEL), choices=KINDS_OF_MODEL)
     parser.add_argument("--sizes", nargs="*", type=int, default=list(SIZES))
+    parser.add_argument("--draws", type=int, default=99, help="At most this many trainings per size; the rest can follow later")
     parser.add_argument("--epochs", type=int, default=40)
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--out", type=Path, default=paths.LOCAL / "experiments" / "next_action" / "curve.jsonl")

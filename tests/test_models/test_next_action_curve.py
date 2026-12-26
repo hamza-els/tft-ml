@@ -26,3 +26,10 @@ def test_the_spread_is_zero_when_every_game_scores_the_same_and_grows_with_their
     apart = [{"n": 100, "action": a} for a in (0.3, 0.7) * 5]
     assert spread(same, "action") == 0
     assert 0.04 < spread(apart, "action") < 0.09
+
+
+def test_fewer_repeats_are_the_first_of_the_full_plan():
+    """A short run first, the rest later: what is done must be part of the plan (2026-12-26, a slow graphics card)."""
+    from scripts.next_action_curve import runs
+    full, one = runs((25, 50, 100, 150), 143), runs((25, 50, 100, 150), 143, draws=1)
+    assert one == [(25, 0), (50, 0), (100, 0), (143, 0)] and set(one) <= set(full)
