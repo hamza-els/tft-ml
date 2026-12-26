@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import cv2
 import numpy as np
 
-from scripts.add_set_augment_templates import OUT_DIR, merge
+from scripts.add_set_augment_templates import OUT_DIR, merge, spread, uncovered
 
 
 def icon(seed):
@@ -45,3 +45,25 @@ def test_the_same_picture_in_another_colour_stays():
     old = {f"Gold_Destiny__{k}": ("Gold Destiny", g) for k, g in enumerate(gold)}
     out, dropped, _ = merge(old, {"Silver Destiny": silver}, {"Silver Destiny": silver[0], "Gold Destiny": icon(9)})
     assert not dropped and len(out) == 8
+
+
+def test_icons_are_taken_from_the_frames_still_on_disk(tmp_path):
+    """A finished VOD keeps ~25 frames a game: picking evenly over all rows would mostly hit deleted ones."""
+    for n in ("frame_000010.jpg", "frame_000500_5.jpg", "frame_000900.jpg"):
+        (tmp_path / n).touch()
+    rows = [{"frame": f / 2} for f in range(2, 2000)]
+    assert [r["frame"] for r in spread(rows, tmp_path, 12)] == [10, 500.5, 900]
+    assert [r["frame"] for r in spread(rows, tmp_path, 2)] == [10, 900]
+    assert spread(rows, tmp_path / "gone", 12) == []
+
+
+def test_an_icon_partly_under_a_panel_is_no_template():
+    """2026-12-25: seven new templates were cut with a dark panel over half the icon, some of them picked first."""
+    half = A.copy()
+    half[16:, :26] = 12
+    again = np.clip(A.astype(int) + np.random.default_rng(9).integers(-9, 9, A.shape), 0, 255).astype(np.uint8)
+    assert [i is half for i in uncovered([half, again], [], A)] == [False]
+    assert uncovered([half], [again], A) == []                     # the whole one is known already
+    assert len(uncovered([again, A], [half], A)) == 2
+    assert len(uncovered([again, half], [], None)) == 1            # no official art: the most typical icon comes first
+    assert len(uncovered([half], [], A)) == 1                      # better than nothing

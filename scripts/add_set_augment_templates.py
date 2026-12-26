@@ -37,6 +37,7 @@ from src.vision.augment_art import render
 from src.vision.augments import AugmentReader, expected_counts
 
 CLASH = 0.90         # another augment's template this alike to a new icon is the same picture
+WHOLE = 0.85         # icons of one augment are 0.87+ alike when whole, 0.57-0.80 when a panel covers part of one
 ART_MARGIN = 0.05    # the official art must fit one name this much better than the other to decide
 
 
@@ -89,6 +90,22 @@ def merge(templates: dict[str, tuple[str, np.ndarray]], new: dict[str, list[np.n
     return out, dropped, refused
 
 
+def uncovered(icons: list[np.ndarray], known: list[np.ndarray], art: np.ndarray | None) -> list[np.ndarray]:
+    """The icons not partly under a panel: those like the one (of them and the known templates) nearest the official art."""
+    every = [*icons, *known]
+    if art is not None:
+        every.sort(key=lambda i: -float((_windows(i) @ _vec(art, trim=2)).max()))
+    best = _vec(every[0], trim=2)
+    return [i for i in icons if float((_windows(i) @ best).max()) >= WHOLE]
+
+
+def spread(rows: list[dict], folder: Path, n: int) -> list[dict]:
+    """Up to n of the rows, evenly spread, whose frame is still on disk (a finished VOD keeps ~25 a game)."""
+    there = {p.name for p in folder.glob("frame_*.jpg")}
+    rows = [r for r in rows if frame_name(r["frame"]) in there]
+    return [rows[i] for i in np.unique(np.linspace(0, len(rows) - 1, min(n, len(rows))).astype(int))] if rows else []
+
+
 def collect(vods: list[str], per_game: int = 12) -> dict[str, list[dict]]:
     """name -> its icons on own-board planning frames of the games that name their augments."""
     reader, crops = AugmentReader(), defaultdict(list)
@@ -103,14 +120,14 @@ def collect(vods: list[str], per_game: int = 12) -> dict[str, list[dict]]:
             names = rows[-1]["augments"][:typed]                 # a 4th the overlay leaves out is the icons' own guess
             own = [r for r in rows if r.get("home_board") and r.get("planning") and len(r.get("augments") or []) == len(rows[-1]["augments"])]
             per_slot = defaultdict(list)
-            for i in np.unique(np.linspace(0, len(own) - 1, min(per_game, len(own))).astype(int)) if own else []:
-                frame = cv2.imread(str(paths.FRAMES / vod / game / frame_name(own[i]["frame"])))
+            for row in spread(own, paths.FRAMES / vod / game, per_game):
+                frame = cv2.imread(str(paths.FRAMES / vod / game / frame_name(row["frame"])))
                 if frame is None:
                     continue
-                icons = reader.icons(frame, expected_counts(own[i].get("stage"), own[i].get("round_num")))
+                icons = reader.icons(frame, expected_counts(row.get("stage"), row.get("round_num")))
                 if len(icons) == len(rows[-1]["augments"]):
                     for k, icon in enumerate(icons):
-                        per_slot[k].append((own[i]["frame"], icon))
+                        per_slot[k].append((row["frame"], icon))
             for k, items in per_slot.items():
                 if k < len(names) and names[k] and not names[k].startswith("_"):
                     crops[GameData.augment_label(names[k])] += [{"vod": vod, "game": game, "slot": k, "icon": icon}
@@ -145,15 +162,22 @@ def main():
     args = parser.parse_args()
     crops, old = collect(args.vods), current()
     art = official_art(set(crops) | {n for n, _ in old.values()})
-    pick = lambda cs: [cs[i]["icon"] for i in medoids([c["icon"] for c in cs], 2)]
+    known = defaultdict(list)
+    for stem, (name, img) in old.items():
+        if not stem.startswith(ART):
+            known[name].append(img)
+
+    def picks(crops: dict[str, list[dict]]) -> dict[str, list[np.ndarray]]:
+        chosen = {n: [cs[i]["icon"] for i in medoids([c["icon"] for c in cs], 2)] for n, cs in crops.items()}
+        return {n: kept for n, icons in chosen.items() if (kept := uncovered(icons, known[n], art.get(n)))}
     right, slots, wrong = score(old, crops)
     print(f"before: {right} of {slots} slots right", wrong, flush=True)
     for vod in args.vods:                                       # held out: learnt from the other VODs only
         rest = {n: kept for n, cs in crops.items() if (kept := [c for c in cs if c["vod"] != vod])}
         test = {n: kept for n, cs in crops.items() if (kept := [c for c in cs if c["vod"] == vod])}
-        now = merge(old, {n: pick(cs) for n, cs in rest.items()}, art)[0]
+        now = merge(old, picks(rest), art)[0]
         print(f"  held out {vod}: %d -> %d of %d" % (score(old, test)[0], *score(now, test)[:2]))
-    out, dropped, refused = merge(old, {n: pick(cs) for n, cs in crops.items()}, art)
+    out, dropped, refused = merge(old, picks(crops), art)
     right, slots, wrong = score(out, crops)
     print(f"after: {right} of {slots} slots right", wrong)
     print(f"{len(crops)} augments from footage; dropped {[s for s in dropped if not s.startswith(ART)]}, "
