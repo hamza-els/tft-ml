@@ -39,6 +39,7 @@ PANELS = {
     "p10": ({"Superstar": 1, "K/DA": 13, "Prodigy": 2, "Juggernaut": 2, "Bodyguard": 1, "Encore": 1, "Renegade": 1, "Trickshot": 1, "True Damage": 1}, 0),
     "p11": ({"Hyperpop": 5, "Hype Man": 1, "Arcanist": 2, "Frontman": 2, "Choreographer": 1, "Hitmaker": 1, "Swiftstriker": 1, "Rock": 1}, 0),
     "p12": ({"True Damage": 5, "Emo": 1, "Freestyle": 1, "Hitmaker": 2, "Slayer": 2, "Heartsteel": 1, "Bodyguard": 1, "Juggernaut": 1, "Prodigy": 1}, 0),
+    "p13": ({"Rising Star": 1, "K/DA": 12, "Prodigy": 2, "Bodyguard": 2, "Juggernaut": 2, "Encore": 1, "Manager": 1, "Collab": 1, "True Damage": 1}, 0),
 }
 
 
@@ -48,9 +49,9 @@ def test_counts_of_active_and_inactive_traits_and_how_many_are_not_shown(panel, 
     assert panel.read(frame(name)) == {"traits": traits, "more": more, "unread": 0}
 
 
-@pytest.mark.parametrize("digit", (2, 4, 5))
+@pytest.mark.parametrize("digit", (4, 5))
 def test_a_count_without_a_picture_is_unread_not_the_nearest_one(panel, digit):
-    """There is no picture of 12, 14 or 15; made up from 13's "1" and the known digit they are 0.83-0.85 like 13."""
+    """There is no picture of 14 or 15; made up from 13's "1" and the known digit they are 0.83-0.85 like 13."""
     z = np.load(SET19 / "templates.npz")
     known, made = z["on"][list(z["on_n"]).index(digit)], z["on"][list(z["on_n"]).index(13)].copy()
     ink = np.flatnonzero(known.max(0) > 60)
