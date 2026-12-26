@@ -10,6 +10,7 @@ There is no clock: `planning` and `timer_fill` always say "start of planning".
 
 from __future__ import annotations
 
+import random
 from collections import Counter
 from dataclasses import dataclass, field
 
@@ -26,10 +27,14 @@ BENCH, HOLDS, XP_BUY, REROLL = 9, 3, 4, 2
 @dataclass
 class World:
     """shops[k]: the cards (name, price) or None per slot of the round's k-th shop, None for one nobody saw; choices: the
-    cards of his choices in order; outside: shop number -> what came in it (Round.give)."""
+    cards of his choices in order; outside: shop number -> what came in it (Round.give).
+    more: level -> shops seen at that level elsewhere, dealt where his recording has none (`seed` picks them); without it an
+    empty shop, which looks like one bought empty."""
     shops: list = field(default_factory=list)
     choices: list = field(default_factory=list)
     outside: dict = field(default_factory=dict)
+    more: dict = field(default_factory=dict)
+    seed: int = 0
 
 
 def _held(u: dict) -> list[str]:
@@ -190,11 +195,19 @@ class Round:
         self.shop += 1
         self._done.clear()
         cards = self.world.shops[self.shop] if self.shop < len(self.world.shops) else None
-        self.beyond += cards is None
+        if cards is None:
+            self.beyond += 1
+            cards = self._dealt()
         cards = [*(cards or []), *[None] * 5][:5]
         self.row["shop_slots"] = [c and c[0] for c in cards]
         self.row["shop_prices"] = [c and c[1] for c in cards]
         self._open(self.shop)
+
+    def _dealt(self) -> list | None:
+        more, level = self.world.more, int(self.row.get("level") or 1)
+        if not more:
+            return None
+        return random.Random(f"{self.world.seed}/{self.shop}").choice(more[min(more, key=lambda n: (abs(n - level), n))])
 
     def _open(self, shop: int) -> None:
         if shop not in self._given:

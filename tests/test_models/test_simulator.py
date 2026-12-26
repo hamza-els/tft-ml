@@ -170,3 +170,26 @@ def test_what_comes_from_outside(game):
 def test_the_clock_is_hidden(game):
     r = at(game, planning=False, timer_fill=0.1, item_in_hand="Chain Vest")
     assert r.row["planning"] is True and r.row["timer_fill"] == 1.0 and r.row["bench_items"] == ["Chain Vest"] and r.row["item_in_hand"] is None
+
+
+def test_past_his_last_shop_one_seen_at_the_same_level_is_dealt(game):
+    more = {3: [[("Jax", 2)] * 5], 7: [[("Zac", 4)] * 5]}
+    r = at(game, World(shops=[[("Vi", 2)]], more=more), **shop(("Vi", 2)))
+    r.do(("reroll",))
+    assert r.row["shop_slots"] == ["Jax"] * 5 and r.row["shop_prices"] == [2] * 5 and r.beyond == 1       # level 3, still counted
+    assert r.do(("buy", "Jax")) and more[3] == [[("Jax", 2)] * 5]                                          # the stock isn't touched
+
+
+def test_a_level_without_a_dealt_shop_takes_the_nearest(game):
+    r = at(game, World(more={5: [[("Jax", 2)] * 5], 9: [[("Zac", 4)] * 5]}))
+    r.do(("reroll",))
+    assert r.row["shop_slots"] == ["Jax"] * 5
+
+
+def test_the_same_round_deals_the_same_shops_again(game):
+    more = {3: [[(n, 2)] * 5 for n in ("Jax", "Vi", "Zac", "Akali", "Sona")]}
+    runs = []
+    for seed in (1, 1, 2):
+        r = at(game, World(more=more, seed=seed), gold=60)
+        runs.append([r.do(("reroll",)) and r.row["shop_slots"][0] for _ in range(8)])
+    assert runs[0] == runs[1] != runs[2] and len(set(runs[0])) > 1

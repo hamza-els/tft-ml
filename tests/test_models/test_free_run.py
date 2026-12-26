@@ -3,8 +3,9 @@ import numpy as np
 import pytest
 
 from src.models.next_action.examples import KINDS, Encoder
-from src.models.next_action.free_run import play, score
+from src.models.next_action.free_run import dealt_shops, play, score
 from src.models.next_action.replay import his_rounds
+from src.models.next_action.simulator import World
 from src.state.game_data import load_game_data
 
 
@@ -71,3 +72,19 @@ def test_playing_stops_after_so_many_choices(game):
     rs = his_rounds([row(1, gold=400), row(2, gold=400)], [], game)
     ran = play(rs, likes("reroll"), Encoder(game, clock=False), game, most=7)
     assert ran[0]["capped"] and len(ran[0]["keys"]) == 7 and ran[0]["round"].over
+
+
+def test_playing_deals_shops_past_his_last(game):
+    rs = rounds(game)
+    ran = play(rs, likes("reroll", "end"), Encoder(game, clock=False), game, more={4: [[("Jax", 2)] * 5]})
+    assert ran[0]["keys"].count(("reroll",)) == 10 and ran[0]["round"].beyond == 10
+    assert ran[0]["round"].row["shop_slots"] == ["Jax"] * 5 and not rs[0]["world"].more                    # his own round stays as it was
+    assert score(rs, ran, game)["beyond"] == 10
+
+
+def test_dealt_shops_are_whole_ones_he_rolled_to_by_level():
+    full, half = [("Vi", 5)] * 5, [("Jax", 2), None, None, None, None]
+    def rnd(level, shops, *keys):
+        return {"start": {"level": level}, "world": World(shops=shops), "steps": [{"key": k} for k in keys]}
+    got = dealt_shops([rnd(4, [half, full, half, None]), rnd(6, [full, full]), rnd(6, [None, full], ("buy_xp",))])
+    assert got == {4: [full], 6: [full]}                  # not a round's first shop (it can be bought from already), nor where the level may have risen
