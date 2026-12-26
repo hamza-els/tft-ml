@@ -487,18 +487,26 @@ def own_span(rows: list[dict]) -> tuple[int, int, str | None]:
 
     cuts = []
 
-    def first_change(get, changed, update, label):
+    def holds(get, i, test):
+        """Most of the next LASTING readings from row i on pass the test."""
+        after = [x for x in (get(r) for r in own[i:]) if x is not None][:LASTING]
+        return sum(map(test, after)) >= 0.6 * len(after)
+
+    def first_change(get, changed, update, label, rise_lasts=False):
         """The first settled reading that `changed` from the reference, where the change lasts
         (most of the next LASTING readings agree); a passing misread is skipped, not taken as
-        the new reference (--ppQShtXow/game_08 read level 5 three frames running at level 8)."""
+        the new reference (--ppQShtXow/game_08 read level 5 three frames running at level 8).
+        rise_lasts: a higher value must last too before it is the reference (level 4 read as 8 on
+        five frames running cut v2954337946/game_02 at 2-5)."""
         ref, seq = None, _settled(own, get)
         for k, (i, v) in enumerate(seq):
             if ref is not None and changed(v, ref):
-                after = [x for x in (get(r) for r in own[i:]) if x is not None][:LASTING]
-                if sum(changed(x, ref) for x in after) >= 0.6 * len(after):
+                if holds(get, i, lambda x: changed(x, ref)):
                     prev = max((j for j, w in seq[:k] if not changed(w, ref)), default=i - 1)
                     cuts.append((prev + 1, label(ref, v)))
                     return
+                continue
+            if rise_lasts and (ref is None or v > ref) and not holds(get, i, lambda x: x >= v):
                 continue
             ref = update(ref, v)
 
@@ -508,7 +516,7 @@ def own_span(rows: list[dict]) -> tuple[int, int, str | None]:
                  lambda hi, v: v if hi is None else max(hi, v), lambda a, b: f"stage {a / 10:.1f} -> {b / 10:.1f}")
     first_change(lambda r: r.get("level") if r.get("level") and r["level"] <= 10 else None,
                  lambda v, hi: v < hi, lambda hi, v: v if hi is None else max(hi, v),
-                 lambda a, b: f"level {a:.0f} -> {b:.0f}")
+                 lambda a, b: f"level {a:.0f} -> {b:.0f}", rise_lasts=True)
     if not cuts:
         return start, len(rows), None
     end, reason = min(cuts)

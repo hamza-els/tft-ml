@@ -247,6 +247,17 @@ def test_own_span_is_not_ended_by_a_low_misread_his_own_hp_follows():
     assert own_span(rows)[1] == 145
 
 
+def test_own_span_is_not_ended_by_a_high_misread_of_his_level():
+    from src.state.sequence import own_span
+    # v2954337946/game_02 at 2-5 and 2-6: "Lvl. 4" read as 8 on up to five frames running, the game was cut there
+    rows = _framed(_hud(40, 2, 5, 96, 4) + _hud(5, 2, 5, 96, 8) + _hud(20, 2, 6, 96, 4) + _hud(4, 2, 6, 96, 8)
+                   + _hud(40, 3, 1, 90, 5) + _hud(40, 4, 1, 62, 7))
+    assert own_span(rows) == (0, len(rows), None)
+    # a level he really reached still counts: another player's lower one ends the game
+    rows = _framed(_hud(40, 4, 1, 20, 7) + _hud(40, 4, 5, 9, 8) + _hud(40, 4, 6, 9, 6))
+    assert own_span(rows)[:2] == (0, 80)
+
+
 def test_own_span_keeps_a_normal_game():
     from src.state.sequence import own_span
     rows = _framed(_hud(20, 1, 1, 100, 1) + _hud(20, 2, 1, 90, 4) + _hud(20, 3, 2, 70, 6)
