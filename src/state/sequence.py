@@ -462,7 +462,7 @@ def own_span(rows: list[dict]) -> tuple[int, int, str | None]:
     Start: after the last reset to stage 1 (a folder can begin with the previous
     game's last frames: stage 6-5 then 1-1, HP back to 100).
     End: before the HUD stops being his, the first of (settled readings only)
-      - HP 15+ above his lowest HP so far (another player's HUD; heals are a few HP a round),
+      - HP 15+ above his lowest HP so far (another player's HUD; heals are a few HP a round), or any HP after 0,
       - the stage going back a whole stage (a replay or another game; a round or two back is OCR),
       - the round going back at all and never reaching his last one again (a replay he watches after his game),
       - the level going down (levels 1-10 only: a misread 326 is not a level).
@@ -511,7 +511,7 @@ def own_span(rows: list[dict]) -> tuple[int, int, str | None]:
                 continue
             ref = update(ref, v)
 
-    first_change(lambda r: r.get("hp"), lambda v, low: v >= low + HP_JUMP,
+    first_change(lambda r: r.get("hp"), lambda v, low: v >= low + (HP_JUMP if low else 1),
                  lambda low, v: v if low is None else min(low, v), lambda a, b: f"HP {a:.0f} -> {b:.0f}")
     first_change(_round, lambda v, hi: v <= hi - STAGE_BACK,
                  lambda hi, v: v if hi is None else max(hi, v), lambda a, b: f"stage {a / 10:.1f} -> {b / 10:.1f}",

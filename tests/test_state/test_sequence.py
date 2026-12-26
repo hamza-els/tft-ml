@@ -237,6 +237,16 @@ def test_own_span_drops_the_previous_games_tail():
     assert (start, end) == (10, len(rows)) and reason is None
 
 
+def test_own_span_ends_at_zero_hp():
+    from src.state.sequence import own_span
+    # v2951624825/game_16: out at 5-7, then he shows an older game's 6-5 at 12 HP
+    rows = _framed(_hud(40, 5, 6, 8, 9) + _hud(4, 5, 7, 0, 9) + _hud(40, 6, 5, 12, 9))
+    assert own_span(rows)[:2] == (0, 44)
+    # 0 read for a moment in the middle of a game is a misread
+    rows = _framed(_hud(40, 5, 6, 8, 9) + _hud(4, 5, 7, 0, 9) + _hud(40, 5, 7, 8, 9) + _hud(40, 6, 1, 8, 9))
+    assert own_span(rows) == (0, len(rows), None)
+
+
 def test_own_span_is_not_ended_by_a_low_misread_his_own_hp_follows():
     from src.state.sequence import own_span
     # 11q1c-qgT18/game_04 at 3-4: a unit's info panel over the player list read as HP 76, then 97 again
