@@ -500,14 +500,15 @@ def readers_that_fit(ram: float, commit: float | None, jobs: int) -> int:
     return max(1, min(jobs, *fit))
 
 
+def room_for_reader(running: int, ram: float, commit: float | None) -> bool:
+    """Whether one more reading worker fits in what is free now (GB); with none running one always starts."""
+    return running == 0 or all(free is None or free >= each + spare
+                               for free, each, spare in zip((ram, commit), READER_GB, SPARE_GB))
 
-def readers_while_decoding(read_jobs: int) -> tuple[int, str]:
-    """
-    Reading workers that fit next to the decoders, from free RAM and free commit (page file)
-    before decoding starts (readers_that_fit). RAM is 15.6 GB and VS Code,
-    browsers and Claude sessions take ~10 GB; the page file is on C:, and running out of
-    commit is what killed a run on 2026-11-19 ("paging file is too small").
-    """
+
+
+def free_memory() -> tuple[float, float | None]:
+    """Free RAM and free commit (page file; None: unknown), in GB."""
     import psutil
     phys = psutil.virtual_memory().available / 1e9
     commit = None
@@ -526,6 +527,17 @@ def readers_while_decoding(read_jobs: int) -> tuple[int, str]:
             commit = ms.ullAvailPageFile / 1e9
     except (AttributeError, OSError):
         pass
+    return phys, commit
+
+
+def readers_while_decoding(read_jobs: int) -> tuple[int, str]:
+    """
+    Reading workers that fit next to the decoders, from free RAM and free commit (page file)
+    before decoding starts (readers_that_fit). RAM is 15.6 GB and VS Code,
+    browsers and Claude sessions take ~10 GB; the page file is on C:, and running out of
+    commit is what killed a run on 2026-11-19 ("paging file is too small").
+    """
+    phys, commit = free_memory()
     n = readers_that_fit(phys, commit, read_jobs)
     why = f"{phys:.1f} GB RAM free" + (f", {commit:.1f} GB commit free" if commit is not None else "")
     return n, why
@@ -584,10 +596,12 @@ def stream_extract(video: str, out_dir: str, workers: int = 3, log=print, states
         else:
             waiting: list[str] = []
             running: dict = {}             # future -> run folder
+            started = 0                    # reading workers there are: an idle one takes no new memory
             while True:
                 decoding = not all(f.done() for f in dfuts)
                 if not decoding and t_decode is None:
                     t_decode = time.time() - t1
+                    decode_pool.shutdown(wait=False)        # its idle workers hold ~2 GB of commit
                 while True:
                     try:
                         waiting.append(done_q.get_nowait())
@@ -604,9 +618,11 @@ def stream_extract(video: str, out_dir: str, workers: int = 3, log=print, states
                         reads[name] = e
                         log(f"  reading {name} FAILED: {e!r} (the step scripts will read it)")
                 limit = read_jobs_decoding if decoding else read_jobs
-                while waiting and len(running) < limit:
+                while waiting and len(running) < limit and (
+                        len(running) < started or room_for_reader(len(running), *free_memory())):
                     folder = waiting.pop(0)
                     running[read_pool.submit(read_run, folder, str(sdir))] = folder
+                    started = max(started, len(running))
                 if not decoding and not waiting and not running:
                     break
                 time.sleep(1.0)

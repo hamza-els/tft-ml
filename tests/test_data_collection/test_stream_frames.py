@@ -180,3 +180,56 @@ def test_a_games_bench_fit_gets_the_games_name_too(tmp_path):
     se._name_reading(tmp_path, "s00_run_01", "game_00")
     se._drop_unnamed(tmp_path)
     assert {p.name: p.read_text() for p in tmp_path.iterdir()} == {"game_00.jsonl": ".jsonl", "game_00.bench.json": ".bench.json"}
+
+
+@pytest.mark.parametrize("running, ram, commit, may", [
+    (0, 0.5, 0.4, True),           # one always reads, or the pass would never end
+    (2, 4.0, 3.6, False),          # 2026-12-26 02:38: the third reader left 0.4 GB of commit free
+    (2, 4.0, 5.1, True),
+    (2, 2.0, 9.0, False),          # RAM short
+    (1, 4.0, None, True),          # commit unknown
+])
+def test_another_reader_starts_only_with_room_for_it(running, ram, commit, may):
+    assert se.room_for_reader(running, ram, commit) is may
+
+
+@pytest.mark.parametrize("commit, most", [(20.0, 3), (4.0, 1)])
+def test_every_game_is_read_with_as_many_readers_as_fit(tmp_path, monkeypatch, commit, most):
+    """The loop around decoding and reading, with threads for its processes and stand-ins for both jobs."""
+    import queue
+    import threading
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    from types import SimpleNamespace
+    lock, now, seen = threading.Lock(), [0], []
+
+    def decode(video, a, b, out, tag, done):
+        runs = []
+        for k in range(3):
+            folder = Path(out) / f"{tag}_run_{k:02d}"
+            folder.mkdir()
+            start = int(a) + 10_000 * k
+            runs.append({"start": start, "end": start + 5_000, "lo": 0, "hi": 1, "folder": str(folder), "kept": 1, "board_kept": 0})
+            done.put(str(folder))
+        return runs
+
+    def read(folder, states):
+        with lock:
+            now[0] += 1
+            seen.append(now[0])
+        time.sleep(1.5)
+        with lock:
+            now[0] -= 1
+        (Path(states) / f"{Path(folder).name}.jsonl").write_text("{}")
+        return {"states_s": 1, "overlay_s": 1, "units_s": 1, "overlay": {}}
+    monkeypatch.setattr(se, "ProcessPoolExecutor", lambda max_workers, initializer: ThreadPoolExecutor(max_workers))
+    monkeypatch.setattr(se.multiprocessing, "Manager", lambda: SimpleNamespace(Queue=queue.Queue, shutdown=lambda: None))
+    monkeypatch.setattr(se, "probe", lambda video, workers: ([], 100.0))
+    monkeypatch.setattr(se, "decode_ranges", lambda samples, duration: [(0, 40_000), (40_000, 80_000)])
+    monkeypatch.setattr(se, "stream_range", decode)
+    monkeypatch.setattr(se, "read_run", read)
+    monkeypatch.setattr(se, "free_memory", lambda: (10.0, commit))
+    got = se.stream_extract("v.mp4", str(tmp_path / "f"), log=lambda *_: None, states_dir=str(tmp_path / "s"), read_jobs=3)
+    assert got["read"] and len(got["games"]) == 6
+    assert sorted(p.name for p in (tmp_path / "s").glob("game_??.jsonl")) == [f"game_{i:02d}.jsonl" for i in range(6)]
+    assert max(seen) == most
