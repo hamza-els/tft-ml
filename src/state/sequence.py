@@ -357,14 +357,20 @@ def _typed_slots(typed: list, icons: list) -> list[int]:
     The bar slot of each name of a typed list. The overlay lists the augments picked; one granted by
     another (a Destiny, Blind Box) sits between them in the bar and isn't on it, so a list shorter
     than the bar goes where most of its names match the icons, in order (the level aside); from the
-    left when nothing speaks against it.
+    left when nothing speaks against it. A list longer than the bar (one line read as two names)
+    loses the names that fit worst: they get a slot past the bar.
     """
-    if not 0 < len(typed) < len(icons):
+    if not typed or not icons or len(typed) == len(icons):
         return list(range(len(typed)))
     from src.state.game_data import load_game_data
     base = load_game_data().augment_base
     want = [base(canonical_augment(n)) if n else None for n in typed]
     have = [base(n) if n else None for n in icons]
+    if len(typed) > len(icons):
+        keep = max(combinations(range(len(typed)), len(icons)),       # of equals the one with the level right too, then the leftmost
+                   key=lambda at: (sum(h is not None and h == want[i] for i, h in zip(at, have)),
+                                   sum(n is not None and n == typed[i] for i, n in zip(at, icons))))
+        return [keep.index(i) if i in keep else len(icons) for i in range(len(typed))]
     return list(max(combinations(range(len(icons)), len(typed)),       # the first of equals: leftmost
                     key=lambda at: sum(w is not None and w == have[k] for w, k in zip(want, at))))
 

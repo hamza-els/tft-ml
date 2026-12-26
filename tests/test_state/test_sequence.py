@@ -342,6 +342,14 @@ def _typed(icons, names, **label):
     return _col(clean_game(rows, {"augments": names, "tiers": [], "typed": True, **label}), "augments")[-1]
 
 
+def test_a_typed_list_with_a_name_too_many_is_lined_up_by_the_icons():
+    # v2951624825/game_09: one line of the overlay came out as two names, every later one slid a slot (2026-12-26)
+    bar = ["Pandora's Items III", "Dummify", "Booster Pack"]
+    assert _typed(bar, ["Pandora's Items", "Pandora's Items III", "Dummify", "Booster Pack"]) == bar
+    # nothing speaks against the left: a last icon that was never read stays out, as before
+    assert _typed(bar[:2], bar) == bar[:2]
+
+
 def test_a_typed_list_leaves_out_an_augment_granted_by_another():
     # 9UQXNhcp0Xc/game_02: the overlay lists the 3 picked, the bar shows 4, the granted one in the middle;
     # lined up from the left the last name came twice and the granted one was lost (2026-12-24)
