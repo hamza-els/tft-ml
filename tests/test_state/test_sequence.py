@@ -258,11 +258,31 @@ def test_own_span_is_not_ended_by_a_high_misread_of_his_level():
     assert own_span(rows)[:2] == (0, 80)
 
 
+def test_own_span_is_not_ended_by_a_high_misread_of_the_stage():
+    from src.state.sequence import own_span
+    # v2951624825/game_00: 2-5 read as 3-5 on seven frames running, then 2-5 again and on to 6-5; it was cut at 2-5
+    rows = _framed(_hud(40, 2, 4, 83, 4) + _hud(8, 2, 5, 83, 4) + _hud(7, 3, 5, 83, 4) + _hud(40, 2, 5, 83, 4)
+                   + _hud(40, 3, 1, 76, 5) + _hud(40, 4, 1, 45, 7) + _hud(40, 6, 5, 12, 9))
+    assert own_span(rows) == (0, len(rows), None)
+    # the same right at the round's start
+    rows = _framed(_hud(40, 2, 4, 83, 4) + _hud(7, 3, 5, 83, 4) + _hud(40, 2, 5, 83, 4) + _hud(40, 3, 1, 76, 5))
+    assert own_span(rows) == (0, len(rows), None)
+    # his last round read too high for a moment: he goes on playing it, that is no replay
+    rows = _framed(_hud(40, 6, 2, 19, 9) + _hud(20, 6, 3, 12, 9) + _hud(6, 6, 5, 12, 9) + _hud(40, 6, 3, 12, 9))
+    assert own_span(rows) == (0, len(rows), None)
+    # another game a stage back after a round he really reached still ends it
+    rows = _framed(_hud(40, 5, 1, 20, 8) + _hud(40, 5, 5, 9, 8) + _hud(40, 3, 2, 9, 8))
+    assert own_span(rows)[:2] == (0, 80)
+
+
 def test_own_span_ends_where_an_earlier_round_is_replayed():
     from src.state.sequence import own_span
     # v2968286197/game_03: out at 4-6 with 6 HP, then a replay of 4-5 (18 HP) and 4-1 to the end of the footage
     rows = _framed(_hud(40, 4, 5, 18, 8) + _hud(40, 4, 6, 6, 8) + _hud(25, 4, 5, 18, 8) + _hud(25, 4, 1, 18, 6))
     assert own_span(rows)[:2] == (0, 80)
+    # out within seconds of the last round's start (y9MEXIgsZhw/game_03, 6-3): a short last round is still his
+    rows = _framed(_hud(40, 6, 2, 9, 9) + _hud(6, 6, 3, 9, 9) + _hud(40, 6, 2, 12, 9))
+    assert own_span(rows)[:2] == (0, 46)
     # a round read wrong for as long, but the game goes on after it: OCR
     rows = _framed(_hud(40, 6, 5, 19, 9) + _hud(30, 6, 3, 19, 9) + _hud(20, 6, 5, 19, 9) + _hud(20, 6, 6, 9, 9))
     assert own_span(rows) == (0, len(rows), None)

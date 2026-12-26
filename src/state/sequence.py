@@ -36,7 +36,7 @@ import json
 import re
 from collections import Counter
 from functools import lru_cache
-from itertools import combinations
+from itertools import combinations, groupby
 from pathlib import Path
 
 from src.state.events import bought_by_row
@@ -498,7 +498,7 @@ def own_span(rows: list[dict]) -> tuple[int, int, str | None]:
         (most of the next LASTING readings agree); a passing misread is skipped, not taken as
         the new reference (--ppQShtXow/game_08 read level 5 three frames running at level 8).
         rise_lasts: a higher value must last too before it is the reference (level 4 read as 8 on
-        five frames running cut v2954337946/game_02 at 2-5)."""
+        five frames running cut v2954337946/game_02 at 2-5, 2-5 read as 3-5 on seven v2951624825/game_00)."""
         ref, seq = None, _settled(own, get)
         for k, (i, v) in enumerate(seq):
             if ref is not None and changed(v, ref):
@@ -514,11 +514,21 @@ def own_span(rows: list[dict]) -> tuple[int, int, str | None]:
     first_change(lambda r: r.get("hp"), lambda v, low: v >= low + HP_JUMP,
                  lambda low, v: v if low is None else min(low, v), lambda a, b: f"HP {a:.0f} -> {b:.0f}")
     first_change(_round, lambda v, hi: v <= hi - STAGE_BACK,
-                 lambda hi, v: v if hi is None else max(hi, v), lambda a, b: f"stage {a / 10:.1f} -> {b / 10:.1f}")
+                 lambda hi, v: v if hi is None else max(hi, v), lambda a, b: f"stage {a / 10:.1f} -> {b / 10:.1f}",
+                 rise_lasts=True)
     first_change(lambda r: r.get("level") if r.get("level") and r["level"] <= 10 else None,
                  lambda v, hi: v < hi, lambda hi, v: v if hi is None else max(hi, v),
                  lambda a, b: f"level {a:.0f} -> {b:.0f}", rise_lasts=True)
-    seen = _settled(own, _round)
+    runs = [list(g) for _, g in groupby(((i, v) for i, v in enumerate(map(_round, own)) if v is not None), key=lambda x: x[1])]
+    # A few readings of a round that isn't the next one, while the round before them goes on, or the next one comes, after
+    # them: misread (6-3, 6-5 x6, 6-3). The next one is real: out at 6-3, then a replay of 6-2 (y9MEXIgsZhw/game_03).
+    misread = set()
+    for k in range(1, len(runs) - 1):
+        before, v, after = (runs[j][0][1] for j in (k - 1, k, k + 1))
+        following = (before + 1, (before // 10 + 1) * 10 + 1)              # 2-5 -> 2-6, or 3-1
+        if len(runs[k]) < LASTING // 2 and v not in following and after in (before, *following):
+            misread.add(k)
+    seen = [x for k, run in enumerate(runs) if k not in misread for x in run[SETTLE - 1:]]
     if seen:
         top = max(v for _, v in seen)
         last = max(i for i, v in seen if v == top)
