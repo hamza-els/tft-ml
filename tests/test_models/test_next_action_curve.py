@@ -1,0 +1,28 @@
+"""How the data-size test splits its games (scripts/next_action_curve.py)."""
+
+from scripts.next_action_curve import draw, runs, spread
+
+GAMES = [f"vod{i // 6}__game_{i % 6:02d}" for i in range(60)]
+
+
+def test_a_draw_has_the_size_asked_for_and_no_game_in_both_parts():
+    train, val = draw(GAMES, 50, seed=0)
+    assert len(train) == 45 and len(val) == 5 and not set(train) & set(val)
+    assert len(draw(GAMES, 10, seed=0)[1]) == 2
+
+
+def test_the_same_draw_comes_out_twice_and_another_seed_gives_other_games():
+    assert draw(GAMES, 25, seed=1) == draw(GAMES, 25, seed=1)
+    assert set(sum(draw(GAMES, 25, seed=1), [])) != set(sum(draw(GAMES, 25, seed=2), []))
+
+
+def test_sizes_beyond_the_games_there_are_become_all_of_them_once():
+    sizes = [s for s, _ in runs((25, 50, 100, 150), total=60)]
+    assert sorted(set(sizes)) == [25, 50, 60] and sizes.count(60) == 3 and sizes.count(25) == 6
+
+
+def test_the_spread_is_zero_when_every_game_scores_the_same_and_grows_with_their_differences():
+    same = [{"n": 100, "action": 0.5}] * 10
+    apart = [{"n": 100, "action": a} for a in (0.3, 0.7) * 5]
+    assert spread(same, "action") == 0
+    assert 0.04 < spread(apart, "action") < 0.09
