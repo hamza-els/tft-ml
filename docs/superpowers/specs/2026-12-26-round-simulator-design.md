@@ -1,0 +1,64 @@
+# Round simulator and free-run score
+
+Asked for by Hamza, 2026-12-26: let the model play a whole round by itself and compare what stands at its end with
+what he had. Stopping is then really tested, order stops mattering, and it says more about playing than how often one
+guess is right. First as a score; as a training signal (reinforcement learning, starting from the trained model) only
+after he has seen the score. Not in it: fights, other players, a whole game in one go (every round starts from his real state).
+
+## Approaches
+
+1. **Rules on the cleaned row (chosen).** The state is a cleaned row (a dict), an action changes a copy of it. The model's
+   encoder reads it as it is, and replaying his actions checks simulator and readings in one go.
+2. A full TFT engine with shared pool and fights: far more work, and nothing in the score needs it.
+3. No simulator, comparing sets of guessed actions: that is today's `window` score; it never tests stopping or follow-ups.
+
+## Step 1: "end" and the clock
+
+- "end" is right on the state his last action of the round leaves, no longer only on the round's last frame (timer ~0,
+  98% of them mid-fight, so the clock gave the answer away). Rounds without an action: the round's first state.
+- The encoder gets a setting that hides `timer` and `planning`. The simulator has no clock.
+- Models are trained again on these examples. Their first-guess numbers can't be compared with the ones before.
+
+## Step 2: the simulator (`src/models/next_action/simulator.py`)
+
+`Round(start row, world)`; `options()`; `do(key)`; `state` (a row); `over`. Keys are those of `windows.key`.
+**World**, from his recording: his shops of this round in order, his open choices, and what came from outside, each in the
+shop it came in.
+
+| Action | What happens |
+|---|---|
+| buy | the slot's price is paid, the slot empties, the unit goes to the first free bench slot; bench full: only when it completes a star-up |
+| star-up | three alike of one star become one, where a copy on the board stood, else the first; items are kept, more than three go to the column |
+| sell | `sell_value`; its items go to the column |
+| to_board / to_bench | over the team size by one is allowed for a swap; then only to_bench or selling from the board, until it fits |
+| equip | the item leaves the column; two components become their recipe; at most three items |
+| pick | an item goes to the column, an augment to the augments |
+| reroll | free ones first, else 2 gold; **his next shop**; beyond his last one an empty shop, counted as "beyond" |
+| buy_xp | 4 XP for `xp_cost`; levels from the XP table seen on footage (2, 6, 10, 20, 36, 60, 68 for levels 2-8 up) |
+| end | the round is over; outside events not yet given are given now |
+
+Hexes, bench order, taking items off and consumables are not chosen by the model, as before. What he did of these is
+an outside event in both replay and free run, when it can still be done. No choice twice in a loop: an action that undoes one
+of the same shop isn't offered again; 60 actions at most. How often either limit is hit is reported.
+
+**Check: replaying his own actions** must give his real end of the round (last row of the round): board, all units with
+stars, items on units, gold, level. Reported per part, with the causes of the misses. A miss is a misread action, a
+missing rule or an outside event nobody saw. Rules are tuned on training games only. The replay's score is the ceiling
+the free run is read against. Rounds without an own-board planning frame are left out and counted.
+
+## Step 3: the score (`scoring.free_run`)
+
+On the 34 held-out games, always taking the likeliest action. What counts is the **change** in the round (end minus start),
+since doing nothing already gets much of the board right (in 12 training games the board of 122 of 296 rounds was the same
+at start and end):
+
+- board change: F1 of units (name, star) that came on and went off; the same for all units owned, and for items on units;
+- rounds he left alone: the share the model leaves alone too;
+- gold left (mean difference), level equal, rerolls (difference);
+- beside it: do nothing, the simple rules, his own replay.
+
+An equally good but different board counts as wrong: this measures playing like him, not playing well.
+
+## Tests
+
+Hand-made rows, one per rule in the table, then the replay on real games. Every bug found gets a test that fails first.
