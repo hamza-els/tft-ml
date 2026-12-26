@@ -44,3 +44,12 @@ def test_icon_names_of_another_set_are_not_used():
     assert G18.has_icon("Fae Emblem__2") and not G19.has_icon("Fae Emblem__2")
     assert G19.has_icon("Bloodthirster__2") and G19.has_icon("Reforger~2") and G19.has_icon("Jazz Emblem")
     assert G19.has_icon("item_031") and G19.has_icon("uitem_004")          # not named yet: kept
+
+
+def test_a_costly_name_on_a_half_covered_shop_card_is_no_other_mode():
+    """v2947419635/game_05: Olaf's card while he bought it read as Locke (4-cost) on 5 stage-1 frames; no price, no whole card."""
+    def rows(kind, price):
+        return [{"frame": f, "stage": 1, "round_num": 3, "shop_slots": ["Locke", None, "Varus", "Yunara", "Neeko"],
+                 "shop_kinds": [kind, "champion", "champion", "champion", "champion"], "shop_prices": [price, 1, 1, 1, 1]} for f in range(5)]
+    assert special_mode(rows(None, None), G19) == (None, "")
+    assert special_mode(rows("champion", 4), G19)[0] == "choncc"                  # the card itself, seen whole
