@@ -117,7 +117,8 @@ class Transformer(nn.Module):
         self.norm, self.screen_norm = nn.LayerNorm(width), nn.LayerNorm(width)
         self.out = nn.Sequential(nn.LayerNorm(3 * width), nn.Linear(3 * width, 2 * width), nn.GELU(), nn.Dropout(drop), nn.Linear(2 * width, 1))
 
-    def forward(self, b):
+    def encode(self, b):
+        """What is on the screen after looking at itself (the state first, then the tokens), and where there is nothing."""
         state = self.state(b["state"])[:, None]
         parts, pads = [state, self.names.tokens(b["tok"])], [torch.zeros_like(b["tok_pad"][:, :1]), b["tok_pad"]]
         if self.past:
@@ -125,7 +126,10 @@ class Transformer(nn.Module):
             parts.append(self.names.action(b["past"]) + self.when(torch.arange(n, device=state.device)) + self.names.group.weight[GROUPS - 1])
             pads.append(b["past_pad"])
         pad = torch.cat(pads, 1)
-        seen = self.screen_norm(self.screen(torch.cat(parts, 1), src_key_padding_mask=pad))
+        return self.screen_norm(self.screen(torch.cat(parts, 1), src_key_padding_mask=pad)), pad
+
+    def forward(self, b):
+        seen, pad = self.encode(b)
         cand = self.names.action(b["cand_id"]) + self.cand(b["cand"])
         looked = self.look(self.norm(cand), seen, seen, key_padding_mask=pad, need_weights=False)[0]
         return self.out(torch.cat([cand, looked, seen[:, :1].expand_as(cand)], -1)).squeeze(-1)

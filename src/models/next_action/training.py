@@ -10,6 +10,8 @@ import torch
 
 from src.models.next_action.models import Linear, collate, loss_of
 
+ENCODER = ("names.", "state.", "screen.", "screen_norm.")       # the transformer's parts that pretraining teaches (pretrain.py)
+
 
 @torch.no_grad()
 def mean_loss(model, examples: list[dict], device: str, batch: int = 512) -> float:
@@ -29,13 +31,18 @@ def lr_factor(step: int, total: int, warmup: int) -> float:
 
 
 def fit(model, train: list[dict], val: list[dict], epochs: int = 40, patience: int = 5, batch: int = 128, device: str = "cuda",
-        seed: int = 0, log=None, lr: float | None = None, decay: bool = False):
+        seed: int = 0, log=None, lr: float | None = None, decay: bool = False, slow: float = 1.0):
     """
     Stops once the validation loss hasn't improved for `patience` epochs, and returns the best epoch's model, with that
     epoch and its loss in model.best. decay: 5% of all steps as warm-up, then a cosine to 0 at the last epoch.
+    slow: the encoder's learning rate as a share of the rest's, for one that was pretrained.
     """
     model = model.to(device)
-    opt = torch.optim.AdamW(model.parameters(), lr=lr or (2e-2 if isinstance(model, Linear) else 1e-3), weight_decay=0.01)
+    lr = lr or (2e-2 if isinstance(model, Linear) else 1e-3)
+    parts = [{"params": list(model.parameters())}] if slow == 1 else [
+        {"params": [p for n, p in model.named_parameters() if n.startswith(ENCODER)], "lr": lr * slow},
+        {"params": [p for n, p in model.named_parameters() if not n.startswith(ENCODER)]}]
+    opt = torch.optim.AdamW(parts, lr=lr, weight_decay=0.01)
     total = epochs * math.ceil(len(train) / batch)
     plan = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: lr_factor(s, total, max(1, total // 20)) if decay else 1.0)
     rng, best, kept, since = np.random.default_rng(seed), float("inf"), None, 0
