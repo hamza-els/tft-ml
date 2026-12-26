@@ -28,6 +28,7 @@ COUNT = {"on": (53, 30, (-13, 14)), "off": (59, 13, (3, 22))}     # x, width, ro
 ICON = (6, 42, (-23, 24))
 MORE = (17, 33, (485, 535))
 NAME_MIN, COUNT_MIN, MORE_MIN = 0.8, 0.8, 0.94    # "3" and "5" of the "N+" sign are 0.90 alike
+HIGH, HIGH_MIN = 7, 0.92                      # counts above 7 (K/DA adds up stars): 9, 10, 11, 13 have pictures and score 0.95+, a 12 is 0.83 like 13
 FAINT_MIN, FAINT_LEAD = 0.5, 0.1              # an inactive trait's small digit over a bright arena: only 1 or 2, one clearly better
 RING_MIN, BLANK_MIN = 0.45, 0.6               # an icon's ring: 0.7-1.0, an empty row under 0.3
 
@@ -99,8 +100,9 @@ class TraitPanel:
         digits, pictures = self.count[kind]
         d = (_norm(cut[None]) @ pictures.T)[0]
         first, second = np.sort(d)[::-1][:2]
-        sure = first >= COUNT_MIN or kind == "off" and first >= FAINT_MIN and first - second >= FAINT_LEAD
-        return int(digits[d.argmax()]) if sure else None
+        n = int(digits[d.argmax()])
+        sure = first >= (HIGH_MIN if n > HIGH else COUNT_MIN) or kind == "off" and first >= FAINT_MIN and first - second >= FAINT_LEAD
+        return n if sure else None
 
     @staticmethod
     def _cut(t: np.ndarray, row: int, box: tuple, dx: int) -> np.ndarray:
