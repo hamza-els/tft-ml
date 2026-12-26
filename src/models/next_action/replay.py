@@ -10,9 +10,11 @@ from __future__ import annotations
 from collections import Counter
 
 from src.models.next_action.simulator import Round, World
-from src.models.next_action.windows import key
+from src.models.next_action.windows import CARD_GONE, key
 
 ORDER = ("give", "sell", "buy", "to_board", "to_bench", "equip", "pick", "buy_xp", "reroll")      # tried in this order when one frame holds several
+PURSE = ("buy", "sell", "reroll", "buy_xp", "income")
+WAIT = 12                                                  # half seconds something that isn't possible yet waits for what makes it possible
 CREDIT = 1000                                              # a sale's gold can be read after what it paid for
 
 
@@ -35,14 +37,51 @@ def _outside(a: dict) -> list[dict]:
 
 
 def _shop(rows: list[dict]) -> list | None:
-    """A shop's cards (name, price) per slot, each from the first row that shows it."""
+    """
+    A shop's cards (name, price) per slot, each from the first row that shows it. A row with two or more other names is
+    another shop (the round before's was still there): only what comes from there on counts.
+    """
     cards: list = [None] * 5
     for r in rows:
         prices = r.get("shop_prices") or [None] * 5
+        if sum(bool(n and c and n != c[0]) for n, c in zip(r.get("shop_slots") or [], cards)) >= 2:
+            cards = [None] * 5
         for i, name in enumerate((r.get("shop_slots") or [])[:5]):
             if name and cards[i] is None:
                 cards[i] = (name, prices[i])
     return cards if any(cards) else None
+
+
+def _with_cards(acts: list[dict], turns: list, shops: list) -> list[dict]:
+    """
+    The actions with every purchase in the shop its card was in: one read just after a reroll belongs to the shop before;
+    a card no row showed is put into its shop.
+    """
+    out = []
+    for a in acts:
+        if a["kind"] == "buy" and a.get("name"):
+            k = sum(t < a["frame"] for t in turns)
+
+            def there(i: int) -> int:
+                bought = sum(b["kind"] == "buy" and b.get("name") == a["name"] and sum(t < b["frame"] for t in turns) == i for b in out)
+                return sum(c is not None and c[0] == a["name"] for c in shops[i] or []) - bought
+            if there(k) <= 0:
+                if k and a["frame"] - turns[k - 1] <= CARD_GONE and there(k - 1) > 0:
+                    a = {**a, "frame": turns[k - 1]}
+                else:
+                    shops[k] = shops[k] or [None] * 5
+                    free = [i for i, c in enumerate(shops[k]) if c is None]
+                    slot = a.get("slot")
+                    shops[k][slot if slot is not None and (slot in free or not free) else (free or [0])[0]] = (a["name"], a.get("cost"))
+        out.append(a)
+    return sorted(out, key=lambda a: a["frame"])
+
+
+def _purse(rows: list[dict], acts: list[dict], start: dict) -> dict:
+    """Gold, level and XP on the last row before he first spends or earns: at an augment choice the first row still has the round before's."""
+    spent = next((a["frame"] for a in acts if a["kind"] in PURSE and a.get("source") != "round"), float("inf"))
+    r = next((r for r in reversed(rows) if start["frame"] <= r["frame"] < spent and r.get("gold") is not None), start)
+    return {k: r.get(k) for k in ("gold", "level", "xp_current", "xp_needed")}
 
 
 def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
@@ -62,10 +101,19 @@ def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
         start, last, end = seen[0], seen[-1], mine[-1]["frame"]
         acts = sorted((a for a in actions if a.get("confirmed") and start["frame"] < a["frame"] <= end), key=lambda a: a["frame"])
         turns = [a["frame"] for a in acts if a["kind"] == "reroll"]
-        edges = [start["frame"], *turns, float("inf")]
+        before = [a for a in actions if a.get("confirmed") and mine[0]["frame"] <= a["frame"] <= start["frame"]]
+        since = max([a["frame"] for a in before if a["kind"] == "reroll"], default=mine[0]["frame"])
+        edges = [since, *turns, float("inf")]
         shops = [_shop([r for r in mine if a <= r["frame"] < b]) for a, b in zip(edges, edges[1:])]
+        for a in before:
+            if a["kind"] == "buy" and a["frame"] > since and shops[0]:
+                i = next((i for i, c in enumerate(shops[0]) if c and c[0] == a.get("name")), None)
+                if i is not None:
+                    shops[0][i] = None
+        acts = _with_cards(acts, turns, shops)
         first = [*(shops[0] or []), *[None] * 5][:5]
-        start = {**start, "shop_slots": [c and c[0] for c in first], "shop_prices": [c and c[1] for c in first]}
+        start = {**start, **_purse(mine, acts, start), "shop_slots": [c and c[0] for c in first], "shop_prices": [c and c[1] for c in first],
+                 "free_rerolls": sum(a["kind"] == "reroll" and bool(a.get("free")) for a in acts)}
         steps, choices = [], []
         for a in acts:
             shop, k = sum(t < a["frame"] for t in turns), key(a)
@@ -86,6 +134,10 @@ def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
     return out
 
 
+def _told(step: dict) -> tuple:
+    return step.get("key") or ("give", step["give"])
+
+
 def replay(rnd: dict, game, until: float | None = None, found: list | None = None) -> tuple[Round, list]:
     """
     His round done again up to a frame (rnd["last"] by default), and his actions that weren't possible.
@@ -94,21 +146,24 @@ def replay(rnd: dict, game, until: float | None = None, found: list | None = Non
     until = rnd["last"]["frame"] if until is None else until
     r = Round(rnd["start"], game, World(shops=rnd["world"].shops, choices=rnd["world"].choices))
     r.row["gold"] += CREDIT
-    missed, steps = [], [s for s in rnd["steps"] if s["frame"] <= until]
+    missed, waiting, steps = [], [], [s for s in rnd["steps"] if s["frame"] <= until]
     for frame in sorted({s["frame"] for s in steps}):
-        left = sorted((s for s in steps if s["frame"] == frame), key=lambda s: ORDER.index("give" if "give" in s else s["key"][0]))
+        missed += [_told(s) for s in waiting if frame - s["frame"] > WAIT]
+        left = sorted([s for s in waiting if frame - s["frame"] <= WAIT] + [s for s in steps if s["frame"] == frame],
+                      key=lambda s: ORDER.index("give" if "give" in s else s["key"][0]))
         while left:
             done = next((s for s in left if (r.give(s["give"]) if "give" in s else r.do(s["key"]))), None)
             if done is None and found is not None:
-                k = next((s for s in left if s.get("key", ("",))[0] == "equip" and s["key"][1] not in r.row["bench_items"]), None)
-                if k and r.owns(k["key"][2]):
+                k = next((s for s in left if s.get("key", ("",))[0] == "equip" and s["key"][1] not in r.row["bench_items"] and r.owns(s["key"][2])), None)
+                if k:
                     found.append({"frame": k["frame"], "shop": k["shop"], "give": {"item": k["key"][1]}})
                     r.give(found[-1]["give"])
                     continue
             if done is None:
-                missed += [s.get("key") or ("give", s["give"]) for s in left]
                 break
             left.remove(done)
+        waiting = left
+    missed += [_told(s) for s in waiting]
     r.row["gold"] -= CREDIT
     return r, missed
 

@@ -79,6 +79,7 @@ LAG_S = 8                      # ... within this many seconds (2026-12-04: 4 s /
                                # can lag a buy 4 s+ mid-fight; unexplained stretches 527 -> 448 on 79 games,
                                # confirmed buys +73, sells +72, while rerolls, gains and "vanished" fell)
 MAX_ROLLS_PER_TURN = 3         # rerolls per shop change seen (fast rolling: several between two frames)
+SEEN_TWICE = 4                 # half seconds between a purchase's gold and its card leaving the shop
 MAX_GOLD = 300                 # gold above this is a misread (digits from beside the number)
 SPIKE = 15                     # a gold reading this far from both neighbours that agree with each other
 
@@ -819,6 +820,30 @@ def trait_witness(actions: list[dict], rows: list[dict], game) -> Counter:
     return stats
 
 
+def once(actions: list[dict], rows: list[dict]) -> list[dict]:
+    """
+    The actions without purchases booked twice: the gold falls and the unit lands a row or two before the card leaves the
+    shop, and the card's going was then a second purchase, paid for with income made up to fit (2026-12-26: ~210 of 14,207).
+    Only where the shop held one such card, no second unit was seen, and exactly the card's price was made up.
+    """
+    shop = {r["frame"]: r.get("shop_slots") or [] for r in rows}
+    drop: set[int] = set()
+    for i, b in enumerate(actions):
+        if b["kind"] != "buy" or not b.get("unit_unseen") or b.get("slot") is None or not b.get("cost"):
+            continue
+        made_up = next((x for x in actions if x["kind"] == "income" and x.get("stretch") == b.get("stretch") and not x.get("source")
+                        and x["gold"] == b["cost"] and id(x) not in drop), None)
+        first = next((a for a in reversed(actions[:i]) if a["kind"] == "buy" and a.get("name") == b["name"] and id(a) not in drop
+                      and b["frame"] - a["frame"] <= SEEN_TWICE), None)
+        if made_up is None or first is None or shop.get(first["state_frame"], []).count(b["name"]) != 1:
+            continue
+        if any(x["kind"] == "reroll" and first["frame"] <= x["frame"] <= b["state_frame"] for x in actions):
+            continue
+        first.setdefault("slot", b["slot"])
+        drop |= {id(b), id(made_up)}
+    return [a for a in actions if id(a) not in drop]
+
+
 def derive_actions(rows: list[dict], game, debug: list | None = None, seen: dict | None = None) -> tuple[list[dict], dict]:
     """
     One game's cleaned rows (frame order) -> (actions, stats). Each action:
@@ -840,6 +865,14 @@ def derive_actions(rows: list[dict], game, debug: list | None = None, seen: dict
         if doubt(a) < doubt(actions):
             actions, stats, put_back = a, s, put_back + [pair]
     stats["put_back"] = len(put_back)
+    kept = once(actions, rows)
+    ids = {id(a) for a in kept}
+    for a in actions:
+        if id(a) not in ids:
+            stats[a["kind"]] -= 1
+            stats[a["kind"] + "_confirmed"] -= bool(a["confirmed"])
+            stats["bought_twice"] = stats.get("bought_twice", 0) + (a["kind"] == "buy")
+    actions = kept
     stats.update(trait_witness(actions, rows, game))
     for a in actions:
         a.pop("unit_state_frame", None)

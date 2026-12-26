@@ -1,3 +1,4 @@
+from src.state import actions
 """The player's actions from cleaned states (src/state/actions.py)."""
 
 import sys
@@ -1488,3 +1489,33 @@ def test_an_item_put_on_is_an_action_too():
     assert [(a["kind"], a["item"], a["name"], a["state_frame"], a["frame"]) for a in actions] == [
         ("equip", "Recurve Bow", "Yorick", 12, 13)]
     assert proven(actions[0]) and stats["equip"] == stats["equip_confirmed"] == 1
+
+
+def _twice(**second):
+    """One Ekko in the shop: his gold falls a row before his card goes, and the card is booked again with income made up for it."""
+    rows = [{"frame": 1, "shop_slots": ["Garen", "Ekko"]}, {"frame": 1.5, "shop_slots": ["Garen", "Ekko"]}, {"frame": 2, "shop_slots": ["Garen", None]}]
+    first = {"kind": "buy", "name": "Ekko", "to": ["s", 3], "state_frame": 1, "frame": 1.5, "cost": 3, "confirmed": True, "stretch": 7}
+    again = {"kind": "buy", "name": "Ekko", "slot": 1, "state_frame": 1.5, "frame": 2, "unit_unseen": True, "cost": 3, "confirmed": True, "stretch": 8, **second}
+    return rows, [first, again, {"kind": "income", "gold": 3, "state_frame": 1.5, "frame": 2, "confirmed": True, "stretch": 8}]
+
+
+def test_a_purchase_seen_twice_counts_once():
+    rows, acts = _twice()
+    got = actions.once(acts, rows)
+    assert [(a["kind"], a["frame"]) for a in got] == [("buy", 1.5)] and got[0]["slot"] == 1
+
+
+def test_a_second_purchase_stays():
+    rows, acts = _twice()
+    rows[0]["shop_slots"] = ["Ekko", "Ekko"]                                    # there were two of him
+    assert len(actions.once(acts, rows)) == 3
+    rows, acts = _twice()
+    assert len(actions.once(acts[:2], rows)) == 2                               # the gold fell a second time: nothing was made up
+    rows, acts = _twice(unit_unseen=False)
+    assert len(actions.once(acts, rows)) == 3                                   # a second unit was seen
+    rows, acts = _twice()
+    acts[2]["source"] = "win"
+    assert len(actions.once(acts, rows)) == 3
+    rows, acts = _twice()
+    acts.insert(1, {"kind": "reroll", "state_frame": 1.5, "frame": 1.5, "confirmed": True, "stretch": 8})
+    assert len(actions.once(acts, rows)) == 4                                   # another shop

@@ -84,3 +84,75 @@ def test_a_swap_that_puts_him_on_the_bench_first(game):
 
 def test_rounds_he_never_looked_at_his_board_in_are_left_out(game):
     assert his_rounds([row(1, home_board=False), row(2, planning=False)], [], game) == []
+
+
+def test_gold_and_xp_are_those_before_the_first_thing_that_changes_them(game):
+    # the cards of an augment choice hide the bottom bar: gold and XP are still those before the round's income
+    rows = [row(1, gold=40, xp_current=6), row(5, gold=52, xp_current=8), row(6, gold=52, xp_current=8), row(7, gold=48, level=5, xp_current=2, xp_needed=20)]
+    acts = [act("income", 2, gold=12, source="round"), act("pick_augment", 5, name="Cursed Crown", options=["Cursed Crown", "Silver Spoon"]), act("buy_xp", 7)]
+    got, = his_rounds(rows, acts, game)
+    assert (got["start"]["frame"], got["start"]["gold"], got["start"]["xp_current"]) == (1, 52, 8)
+    r, missed = replay(got, game)
+    assert missed == [] and compare(r.row, got["last"])["gold"] == 0 and compare(r.row, got["last"])["level"]
+
+
+def test_a_card_bought_before_any_row_showed_it_is_in_the_shop(game):
+    rows = [row(1, shop_slots=[None, "Jax", None, None, None], shop_prices=[None, 2, None, None, None]),
+            row(2, gold=15, bench=[unit("Vi")], shop_slots=[None, "Jax", None, None, None], shop_prices=[None, 2, None, None, None])]
+    got, = his_rounds(rows, [act("buy", 2, name="Vi", slot=3, cost=5)], game)
+    assert got["world"].shops[0][3] == ("Vi", 5) and got["start"]["shop_slots"][3] == "Vi"
+
+
+def test_a_card_seen_before_his_board_was_is_there_unless_he_bought_it(game):
+    rows = [row(1, planning=False), row(3, shop_slots=[None] * 5, shop_prices=[None] * 5, bench=[unit("Vi")])]
+    got, = his_rounds(rows, [act("buy", 2, name="Vi", slot=0, cost=5)], game)
+    assert got["world"].shops[0] == [None, ("Jax", 2), None, None, None] and got["steps"] == []
+
+
+def test_a_purchase_read_just_after_the_reroll_was_from_the_shop_before(game):
+    rows = [row(1), row(3, gold=18, shop_slots=["Zac"] + [None] * 4, shop_prices=[1] + [None] * 4), row(4, gold=13, bench=[unit("Vi")], shop_slots=["Zac"] + [None] * 4)]
+    got, = his_rounds(rows, [act("reroll", 3), act("buy", 4, name="Vi", slot=0, cost=5)], game)
+    assert sorted((s["frame"], s["shop"], s["key"][0]) for s in got["steps"]) == [(3, 0, "buy"), (3, 0, "reroll")]       # done in the first shop
+    r, missed = replay(got, game)
+    assert missed == [] and r.row["gold"] == 13
+
+
+def test_a_free_reroll_costs_nothing(game):
+    got, = his_rounds([row(1, free_rerolls=None), row(3)], [act("reroll", 3, free=True)], game)
+    r, missed = replay(got, game)
+    assert missed == [] and r.row["gold"] == 20 and got["start"]["free_rerolls"] == 1
+
+
+def test_the_shop_of_the_round_before_is_not_mixed_in(game):
+    old, new = ["Zac", "Bard", "Olaf", "Sett", "Zoe"], ["Vi", "Jax", None, "Annie", "Jinx"]
+    rows = [row(1, shop_slots=old, shop_prices=[1] * 5), row(2, shop_slots=new, shop_prices=[5, 2, None, 2, 3]), row(3, shop_slots=new, shop_prices=[5, 2, None, 2, 3])]
+    got, = his_rounds(rows, [], game)
+    assert [c and c[0] for c in got["world"].shops[0]] == new
+
+
+def test_a_misread_card_starts_no_new_shop(game):
+    a, b = ["Zac", "Bard", "Olaf", "Sett", "Zoe"], ["Zac", "Bard", None, "Zed", None]
+    got, = his_rounds([row(1, shop_slots=a, shop_prices=[1] * 5), row(2, shop_slots=b, shop_prices=[1] * 5)], [], game)
+    assert [c and c[0] for c in got["world"].shops[0]] == a
+
+
+def test_a_card_nobody_saw_takes_its_slot_in_a_full_shop(game):
+    cards = dict(shop_slots=["Zac", "Bard", "Olaf", "Sett", "Zoe"], shop_prices=[1] * 5)
+    got, = his_rounds([row(1, **cards), row(2, gold=15, bench=[unit("Vi")], **cards)], [act("buy", 2, name="Vi", slot=2, cost=5)], game)
+    r, missed = replay(got, game)
+    assert missed == [] and r.row["shop_slots"] == ["Zac", "Bard", None, "Sett", "Zoe"]
+
+
+def test_what_needed_a_sale_read_a_moment_later_waits_for_it(game):
+    full = [unit(n, slot=i) for i, n in enumerate(["Jax", "Sett", "Zoe", "Annie", "Jinx", "Nasus", "Neeko", "Lillia", "Kennen"])]
+    end = row(4, gold=16, bench=[*full[1:], unit("Vi")], shop_slots=[None, "Jax", None, None, None])
+    got, = his_rounds([row(1, bench=full), end], [act("buy", 2, name="Vi", slot=0, cost=5), act("sell", 3, name="Jax", star=1, value=1)], game)
+    r, missed = replay(got, game)
+    assert missed == [] and compare(r.row, got["last"])["units"]
+
+
+def test_waiting_ends(game):
+    acts = [act("sell", 2, name="Zac", star=1, value=1), act("gain", 60, name="Zac")]
+    got, = his_rounds([row(1), row(70)], acts, game)
+    r, missed = replay(got, game)
+    assert missed == [("sell", "Zac", 1)] and len(r.row["bench"]) == 1
