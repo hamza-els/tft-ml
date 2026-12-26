@@ -258,6 +258,19 @@ def test_own_span_is_not_ended_by_a_high_misread_of_his_level():
     assert own_span(rows)[:2] == (0, 80)
 
 
+def test_own_span_ends_where_an_earlier_round_is_replayed():
+    from src.state.sequence import own_span
+    # v2968286197/game_03: out at 4-6 with 6 HP, then a replay of 4-5 (18 HP) and 4-1 to the end of the footage
+    rows = _framed(_hud(40, 4, 5, 18, 8) + _hud(40, 4, 6, 6, 8) + _hud(25, 4, 5, 18, 8) + _hud(25, 4, 1, 18, 6))
+    assert own_span(rows)[:2] == (0, 80)
+    # a round read wrong for as long, but the game goes on after it: OCR
+    rows = _framed(_hud(40, 6, 5, 19, 9) + _hud(30, 6, 3, 19, 9) + _hud(20, 6, 5, 19, 9) + _hud(20, 6, 6, 9, 9))
+    assert own_span(rows) == (0, len(rows), None)
+    # or it ends a few frames later: too little to tell
+    rows = _framed(_hud(40, 6, 5, 19, 9) + _hud(6, 6, 3, 19, 9))
+    assert own_span(rows) == (0, len(rows), None)
+
+
 def test_own_span_keeps_a_normal_game():
     from src.state.sequence import own_span
     rows = _framed(_hud(20, 1, 1, 100, 1) + _hud(20, 2, 1, 90, 4) + _hud(20, 3, 2, 70, 6)

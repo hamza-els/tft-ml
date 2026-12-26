@@ -464,6 +464,7 @@ def own_span(rows: list[dict]) -> tuple[int, int, str | None]:
     End: before the HUD stops being his, the first of (settled readings only)
       - HP 15+ above his lowest HP so far (another player's HUD; heals are a few HP a round),
       - the stage going back a whole stage (a replay or another game; a round or two back is OCR),
+      - the round going back at all and never reaching his last one again (a replay he watches after his game),
       - the level going down (levels 1-10 only: a misread 326 is not a level).
     A change must last (most of the next LASTING readings): a misread can settle for 3 frames.
     The cut is after his last settled reading of that value before the change.
@@ -517,6 +518,13 @@ def own_span(rows: list[dict]) -> tuple[int, int, str | None]:
     first_change(lambda r: r.get("level") if r.get("level") and r["level"] <= 10 else None,
                  lambda v, hi: v < hi, lambda hi, v: v if hi is None else max(hi, v),
                  lambda a, b: f"level {a:.0f} -> {b:.0f}", rise_lasts=True)
+    seen = _settled(own, _round)
+    if seen:
+        top = max(v for _, v in seen)
+        last = max(i for i, v in seen if v == top)
+        after = [v for v in map(_round, own[last + 1:]) if v is not None]
+        if len(after) >= LASTING and max(after) < top:
+            cuts.append((last + 1, f"round {top / 10:.1f} not reached again"))
     if not cuts:
         return start, len(rows), None
     end, reason = min(cuts)
