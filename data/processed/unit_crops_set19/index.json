@@ -199102,5 +199102,2365 @@
 "stage": 6.0,
 "round": 3.0,
 "where": "board"
+},
+"v2968040497__game_00__f001576_5__h02.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_00\\frame_001576_5.jpg",
+"window": [
+718,
+351,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_00__f003035_5__h05.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_00\\frame_003035_5.jpg",
+"window": [
+1076,
+343,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_00__f003036__h04.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_00\\frame_003036.jpg",
+"window": [
+958,
+348,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_00__f003036_5__s3.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_00\\frame_003036_5.jpg",
+"window": [
+702,
+675,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_00__f003037_5__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_00\\frame_003037_5.jpg",
+"window": [
+838,
+330,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_00__f003037_5__s8.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_00\\frame_003037_5.jpg",
+"window": [
+1306,
+697,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_00__f003038_5__s2.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_00\\frame_003038_5.jpg",
+"window": [
+582,
+695,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_00__f003801__h02.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_00\\frame_003801.jpg",
+"window": [
+718,
+330,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_00__f003918__s8.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_00\\frame_003918.jpg",
+"window": [
+1314,
+711,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_00__f004437_5__s2.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_00\\frame_004437_5.jpg",
+"window": [
+580,
+700,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_01__f007177_5__s7.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_01\\frame_007177_5.jpg",
+"window": [
+1178,
+718,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_01__f007867__s0.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_01\\frame_007867.jpg",
+"window": [
+332,
+686,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_01__f007867__s8.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_01\\frame_007867.jpg",
+"window": [
+1306,
+679,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_01__f007867_5__h02.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_01\\frame_007867_5.jpg",
+"window": [
+714,
+297,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_01__f007867_5__s1.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_01\\frame_007867_5.jpg",
+"window": [
+466,
+683,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_01__f007870_5__h21.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_01\\frame_007870_5.jpg",
+"window": [
+578,
+480,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_01__f007871__h20.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_01\\frame_007871.jpg",
+"window": [
+450,
+466,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_01__f007871__h22.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_01\\frame_007871.jpg",
+"window": [
+706,
+490,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_01__f007871__h30.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_01\\frame_007871.jpg",
+"window": [
+500,
+562,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_01__f007871__h31.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_01\\frame_007871.jpg",
+"window": [
+638,
+566,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_01__f007871__s2.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_01\\frame_007871.jpg",
+"window": [
+580,
+690,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_01__f007879__s7.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_01\\frame_007879.jpg",
+"window": [
+1186,
+679,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_02__f009519__s8.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_02\\frame_009519.jpg",
+"window": [
+1306,
+678,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_02__f011617__s2.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_02\\frame_011617.jpg",
+"window": [
+580,
+672,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_02__f012001__h02.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_02\\frame_012001.jpg",
+"window": [
+714,
+297,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_02__f012001__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_02\\frame_012001.jpg",
+"window": [
+838,
+342,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_02__f012001__h22.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_02\\frame_012001.jpg",
+"window": [
+712,
+493,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_02__f012001__s7.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_02\\frame_012001.jpg",
+"window": [
+1186,
+701,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_02__f012001_5__h04.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_02\\frame_012001_5.jpg",
+"window": [
+958,
+342,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_02__f012002__h33.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_02\\frame_012002.jpg",
+"window": [
+908,
+539,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_02__f012002__s5.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_02\\frame_012002.jpg",
+"window": [
+944,
+693,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_02__f012002_5__h31.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_02\\frame_012002_5.jpg",
+"window": [
+630,
+520,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_02__f012002_5__s2.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_02\\frame_012002_5.jpg",
+"window": [
+582,
+686,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_02__f012004__h30.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_02\\frame_012004.jpg",
+"window": [
+500,
+548,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_03__f013724__h11.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_013724.jpg",
+"window": [
+650,
+400,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_03__f014725_5__h11.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_014725_5.jpg",
+"window": [
+732,
+406,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_03__f015071__h20.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_015071.jpg",
+"window": [
+444,
+496,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_03__f015233_5__h20.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_015233_5.jpg",
+"window": [
+442,
+485,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_03__f015237__h11.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_015237.jpg",
+"window": [
+654,
+408,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_03__f015237_5__h30.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_015237_5.jpg",
+"window": [
+498,
+535,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_03__f015238_5__h10.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_015238_5.jpg",
+"window": [
+520,
+395,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_03__f015238_5__h31.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_015238_5.jpg",
+"window": [
+630,
+573,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_03__f015241__h32.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_015241.jpg",
+"window": [
+764,
+582,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_03__f015255_5__s8.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_015255_5.jpg",
+"window": [
+1314,
+711,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_03__f015261__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_015261.jpg",
+"window": [
+842,
+335,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_03__f015508_5__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_015508_5.jpg",
+"window": [
+838,
+309,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_03__f016014__h13.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016014.jpg",
+"window": [
+902,
+420,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_03__f016270_5__s8.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016270_5.jpg",
+"window": [
+1306,
+690,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_03__f016999__h12.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016999.jpg",
+"window": [
+778,
+392,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_03__f017248_5__h12.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_017248_5.jpg",
+"window": [
+778,
+392,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_04__f018109__h31.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_018109.jpg",
+"window": [
+630,
+556,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_04__f018742__h35.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_018742.jpg",
+"window": [
+1164,
+556,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_04__f018751__h24.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_018751.jpg",
+"window": [
+962,
+492,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_04__f019185__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_019185.jpg",
+"window": [
+836,
+307,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_04__f019508_5__h04.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_019508_5.jpg",
+"window": [
+958,
+307,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_04__f019529__h36.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_019529.jpg",
+"window": [
+1298,
+544,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_04__f019534__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_019534.jpg",
+"window": [
+842,
+360,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_04__f019647_5__h36.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_019647_5.jpg",
+"window": [
+1260,
+537,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_04__f019656__h34.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_019656.jpg",
+"window": [
+1038,
+543,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_04__f019660__h33.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_019660.jpg",
+"window": [
+898,
+567,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_04__f019871_5__h23.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_019871_5.jpg",
+"window": [
+834,
+515,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_04__f019872__h13.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_019872.jpg",
+"window": [
+898,
+405,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_04__f019872_5__h33.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_019872_5.jpg",
+"window": [
+898,
+567,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_04__f019873__h36.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_019873.jpg",
+"window": [
+1296,
+539,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_04__f019893__h04.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_019893.jpg",
+"window": [
+956,
+370,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_04__f020001__h02.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_020001.jpg",
+"window": [
+720,
+372,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_04__f020076_5__h02.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_020076_5.jpg",
+"window": [
+720,
+372,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_04__f020410__h14.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_020410.jpg",
+"window": [
+1024,
+342,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_04__f020560_5__h02.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_020560_5.jpg",
+"window": [
+722,
+360,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_04__f021224_5__h12.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_021224_5.jpg",
+"window": [
+774,
+385,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_05__f023734_5__h04.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_05\\frame_023734_5.jpg",
+"window": [
+956,
+343,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_05__f023734_5__h23.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_05\\frame_023734_5.jpg",
+"window": [
+834,
+474,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_05__f023735__h24.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_05\\frame_023735.jpg",
+"window": [
+962,
+489,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_05__f024678__h22.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_05\\frame_024678.jpg",
+"window": [
+702,
+464,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_06__f027459_5__s3.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_06\\frame_027459_5.jpg",
+"window": [
+702,
+696,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_06__f027460_5__h35.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_06\\frame_027460_5.jpg",
+"window": [
+1164,
+547,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_06__f027460_5__s4.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_06\\frame_027460_5.jpg",
+"window": [
+818,
+698,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_06__f027461__h36.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_06\\frame_027461.jpg",
+"window": [
+1286,
+576,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_06__f027461__s1.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_06\\frame_027461.jpg",
+"window": [
+456,
+687,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_06__f027461_5__s0.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_06\\frame_027461_5.jpg",
+"window": [
+336,
+700,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_06__f027461_5__s8.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_06\\frame_027461_5.jpg",
+"window": [
+1306,
+705,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_06__f027463__h04.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_06\\frame_027463.jpg",
+"window": [
+956,
+324,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_06__f027463__s2.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_06\\frame_027463.jpg",
+"window": [
+584,
+695,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_06__f027463_5__s5.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_06\\frame_027463_5.jpg",
+"window": [
+944,
+699,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_06__f027465__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_06\\frame_027465.jpg",
+"window": [
+838,
+351,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_06__f027466__h13.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_06\\frame_027466.jpg",
+"window": [
+898,
+414,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_06__f027472__h02.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_06\\frame_027472.jpg",
+"window": [
+716,
+335,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_06__f027748_5__s7.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_06\\frame_027748_5.jpg",
+"window": [
+1186,
+691,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_06__f028731__s4.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_06\\frame_028731.jpg",
+"window": [
+824,
+710,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_06__f028773__h32.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_06\\frame_028773.jpg",
+"window": [
+766,
+573,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_06__f029225_5__h12.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_06\\frame_029225_5.jpg",
+"window": [
+772,
+392,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_06__f029701__h12.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_06\\frame_029701.jpg",
+"window": [
+772,
+392,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_06__f030062__h06.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_06\\frame_030062.jpg",
+"window": [
+1198,
+311,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_06__f030143_5__h06.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_06\\frame_030143_5.jpg",
+"window": [
+1198,
+311,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_06__f030149_5__h15.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_06\\frame_030149_5.jpg",
+"window": [
+1158,
+325,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_07__f031439__h14.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_031439.jpg",
+"window": [
+1024,
+396,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_07__f031999__h34.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_031999.jpg",
+"window": [
+1030,
+574,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_07__f032000_5__h35.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_032000_5.jpg",
+"window": [
+1162,
+578,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_07__f032002_5__h14.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_032002_5.jpg",
+"window": [
+1024,
+396,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_07__f032002_5__h36.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_032002_5.jpg",
+"window": [
+1296,
+550,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_07__f032009_5__h04.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_032009_5.jpg",
+"window": [
+958,
+303,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_07__f032220__h36.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_032220.jpg",
+"window": [
+1296,
+550,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_07__f032220_5__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_032220_5.jpg",
+"window": [
+838,
+303,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_07__f032221_5__h32.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_032221_5.jpg",
+"window": [
+762,
+581,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_07__f032221_5__h33.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_032221_5.jpg",
+"window": [
+898,
+578,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_07__f032221_5__h35.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_032221_5.jpg",
+"window": [
+1170,
+574,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_07__f032223_5__s1.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_032223_5.jpg",
+"window": [
+456,
+687,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_07__f032223_5__s4.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_032223_5.jpg",
+"window": [
+824,
+674,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_07__f032223_5__s7.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_032223_5.jpg",
+"window": [
+1188,
+700,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_07__f032507__h04.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_032507.jpg",
+"window": [
+988,
+303,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_07__f032584__h23.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_032584.jpg",
+"window": [
+830,
+486,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_07__f034318__s1.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_034318.jpg",
+"window": [
+458,
+672,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_07__f034354_5__h21.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_034354_5.jpg",
+"window": [
+578,
+483,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_07__f034357__h13.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_034357.jpg",
+"window": [
+898,
+400,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_07__f034357_5__h01.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_034357_5.jpg",
+"window": [
+600,
+336,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_08__f035720__h21.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_035720.jpg",
+"window": [
+578,
+499,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_08__f036187__h16.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_036187.jpg",
+"window": [
+1270,
+403,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_08__f036190_5__h36.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_036190_5.jpg",
+"window": [
+1298,
+587,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_08__f036192_5__s0.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_036192_5.jpg",
+"window": [
+338,
+682,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_08__f037338_5__s7.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037338_5.jpg",
+"window": [
+1186,
+672,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_08__f037363_5__h12.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037363_5.jpg",
+"window": [
+772,
+396,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_08__f037474_5__h12.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037474_5.jpg",
+"window": [
+772,
+374,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_08__f037474_5__s2.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037474_5.jpg",
+"window": [
+594,
+672,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_08__f037482_5__s2.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037482_5.jpg",
+"window": [
+594,
+672,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_08__f037490_5__s2.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037490_5.jpg",
+"window": [
+594,
+672,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_08__f037498_5__s2.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037498_5.jpg",
+"window": [
+594,
+672,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_08__f037506__h32.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037506.jpg",
+"window": [
+766,
+576,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_08__f037506_5__s2.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037506_5.jpg",
+"window": [
+594,
+672,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_08__f037507_5__h11.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037507_5.jpg",
+"window": [
+650,
+414,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_08__f037508__h33.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037508.jpg",
+"window": [
+898,
+582,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_08__f037514_5__s2.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037514_5.jpg",
+"window": [
+594,
+672,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_08__f037522_5__s2.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037522_5.jpg",
+"window": [
+594,
+672,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_08__f037539__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037539.jpg",
+"window": [
+836,
+290,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_08__f037643__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037643.jpg",
+"window": [
+836,
+290,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_08__f037673__h04.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037673.jpg",
+"window": [
+958,
+290,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_08__f037708_5__s0.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037708_5.jpg",
+"window": [
+332,
+636,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_08__f037804__h04.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037804.jpg",
+"window": [
+958,
+290,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_08__f037832__h25.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037832.jpg",
+"window": [
+1090,
+490,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_08__f037844_5__h36.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037844_5.jpg",
+"window": [
+1298,
+542,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_08__f037877_5__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037877_5.jpg",
+"window": [
+836,
+290,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_08__f037964_5__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037964_5.jpg",
+"window": [
+836,
+290,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_08__f038209_5__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_038209_5.jpg",
+"window": [
+836,
+290,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_02__f012104_5__s2.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_02\\frame_012104_5.jpg",
+"window": [
+574,
+653,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_03__f013715_5__h11.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_013715_5.jpg",
+"window": [
+650,
+400,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_03__f015400_5__s0.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_015400_5.jpg",
+"window": [
+334,
+681,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_03__f015493__h23.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_015493.jpg",
+"window": [
+838,
+499,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_03__f015507__s0.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_015507.jpg",
+"window": [
+334,
+681,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_03__f015672__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_015672.jpg",
+"window": [
+842,
+347,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_03__f015680__h11.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_015680.jpg",
+"window": [
+648,
+381,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_03__f015801__s4.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_015801.jpg",
+"window": [
+824,
+690,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_03__f015820_5__h13.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_015820_5.jpg",
+"window": [
+902,
+420,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_03__f015823__h02.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_015823.jpg",
+"window": [
+718,
+309,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_03__f015833_5__s2.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_015833_5.jpg",
+"window": [
+582,
+690,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_03__f015858__s2.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_015858.jpg",
+"window": [
+582,
+690,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_03__f016024_5__s8.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016024_5.jpg",
+"window": [
+1306,
+690,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_03__f016032_5__h02.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016032_5.jpg",
+"window": [
+718,
+309,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_03__f016039__h13.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016039.jpg",
+"window": [
+902,
+420,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_03__f016057__s8.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016057.jpg",
+"window": [
+1306,
+690,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_03__f016159_5__s8.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016159_5.jpg",
+"window": [
+1306,
+690,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_03__f016179_5__h02.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016179_5.jpg",
+"window": [
+718,
+309,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_03__f016187_5__h13.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016187_5.jpg",
+"window": [
+902,
+420,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_03__f016187_5__s8.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016187_5.jpg",
+"window": [
+1306,
+690,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_03__f016302__s8.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016302.jpg",
+"window": [
+1306,
+690,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_03__f016380__h04.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016380.jpg",
+"window": [
+958,
+309,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_03__f016380__s8.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016380.jpg",
+"window": [
+1306,
+690,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_03__f016393__h12.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016393.jpg",
+"window": [
+776,
+420,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_03__f016502_5__s8.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016502_5.jpg",
+"window": [
+1306,
+690,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_03__f016526_5__s8.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016526_5.jpg",
+"window": [
+1306,
+690,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_03__f016542_5__h04.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016542_5.jpg",
+"window": [
+958,
+300,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_03__f016553__h12.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016553.jpg",
+"window": [
+776,
+398,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_03__f016558_5__s8.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016558_5.jpg",
+"window": [
+1306,
+690,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_03__f016698__h04.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016698.jpg",
+"window": [
+958,
+300,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_03__f016703__h12.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016703.jpg",
+"window": [
+774,
+368,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_03__f016892__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016892.jpg",
+"window": [
+842,
+312,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_03__f016892__h11.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_016892.jpg",
+"window": [
+648,
+372,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_03__f017135__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_017135.jpg",
+"window": [
+842,
+312,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_03__f017135__h04.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_017135.jpg",
+"window": [
+958,
+300,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_03__f017251_5__h04.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_017251_5.jpg",
+"window": [
+958,
+300,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_03__f017255_5__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_03\\frame_017255_5.jpg",
+"window": [
+842,
+312,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_04__f018056__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_018056.jpg",
+"window": [
+838,
+356,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_04__f019530_5__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_019530_5.jpg",
+"window": [
+842,
+360,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_04__f019886__h14.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_019886.jpg",
+"window": [
+1022,
+405,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_04__f020034_5__h15.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_020034_5.jpg",
+"window": [
+1148,
+382,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_04__f020175__h15.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_020175.jpg",
+"window": [
+1148,
+382,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_04__f020311_5__h15.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_020311_5.jpg",
+"window": [
+1148,
+382,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_04__f020417_5__h15.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_020417_5.jpg",
+"window": [
+1148,
+382,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_04__f020544_5__h15.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_020544_5.jpg",
+"window": [
+1148,
+382,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_04__f020724__h15.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_020724.jpg",
+"window": [
+1148,
+382,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_04__f020860__h15.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_020860.jpg",
+"window": [
+1148,
+382,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_04__f021014_5__h15.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_021014_5.jpg",
+"window": [
+1148,
+382,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_04__f021185__h21.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_021185.jpg",
+"window": [
+574,
+459,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_04__f021239_5__h22.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_021239_5.jpg",
+"window": [
+702,
+417,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_04__f021248__h21.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_04\\frame_021248.jpg",
+"window": [
+574,
+459,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_07__f031436_5__h36.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_031436_5.jpg",
+"window": [
+1296,
+578,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_07__f031994__s2.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_031994.jpg",
+"window": [
+580,
+672,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_07__f032001__h35.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_032001.jpg",
+"window": [
+1162,
+578,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_07__f032240__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_032240.jpg",
+"window": [
+838,
+303,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_07__f032497_5__h04.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_032497_5.jpg",
+"window": [
+958,
+303,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_07__f032589__h34.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_032589.jpg",
+"window": [
+1030,
+578,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_07__f032627__h04.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_032627.jpg",
+"window": [
+958,
+303,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_07__f032827__s2.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_032827.jpg",
+"window": [
+580,
+672,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_07__f033145_5__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_033145_5.jpg",
+"window": [
+838,
+294,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_07__f033478__s1.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_033478.jpg",
+"window": [
+458,
+672,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_07__f033665__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_033665.jpg",
+"window": [
+838,
+294,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_07__f033965_5__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_033965_5.jpg",
+"window": [
+838,
+294,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_07__f034239__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_034239.jpg",
+"window": [
+838,
+294,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_07__f034349__h01.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_034349.jpg",
+"window": [
+600,
+344,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_07__f034357__h01.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_034357.jpg",
+"window": [
+600,
+336,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_07__f034357_5__h13.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_034357_5.jpg",
+"window": [
+898,
+400,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_07__f034368_5__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_034368_5.jpg",
+"window": [
+838,
+294,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_07__f034621_5__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_07\\frame_034621_5.jpg",
+"window": [
+838,
+294,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_08__f035943_5__s6.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_035943_5.jpg",
+"window": [
+1066,
+694,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_08__f035995__h25.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_035995.jpg",
+"window": [
+1092,
+493,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_08__f036178_5__h36.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_036178_5.jpg",
+"window": [
+1300,
+576,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_08__f036312_5__h25.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_036312_5.jpg",
+"window": [
+1092,
+493,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_08__f036510_5__h35.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_036510_5.jpg",
+"window": [
+1166,
+576,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_08__f036675_5__h25.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_036675_5.jpg",
+"window": [
+1092,
+493,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_08__f036816_5__h25.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_036816_5.jpg",
+"window": [
+1092,
+493,
+132,
+176
+],
+"where": "board"
+},
+"v2968040497__game_08__f036974__s1.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_036974.jpg",
+"window": [
+460,
+694,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_08__f037032_5__h34.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037032_5.jpg",
+"window": [
+1032,
+576,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_08__f037158_5__h34.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037158_5.jpg",
+"window": [
+1032,
+576,
+132,
+192
+],
+"where": "board"
+},
+"v2968040497__game_08__f037315_5__s0.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037315_5.jpg",
+"window": [
+338,
+694,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_08__f037367__s0.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037367.jpg",
+"window": [
+338,
+694,
+140,
+156
+],
+"where": "bench"
+},
+"v2968040497__game_08__f037476__h12.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037476.jpg",
+"window": [
+772,
+374,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_08__f037534_5__h12.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037534_5.jpg",
+"window": [
+770,
+362,
+132,
+174
+],
+"where": "board"
+},
+"v2968040497__game_08__f037538__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037538.jpg",
+"window": [
+836,
+263,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_08__f037620_5__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037620_5.jpg",
+"window": [
+836,
+290,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_08__f037664__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037664.jpg",
+"window": [
+836,
+290,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_08__f037872__h02.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037872.jpg",
+"window": [
+730,
+275,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_08__f037880__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037880.jpg",
+"window": [
+836,
+290,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_08__f037963__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_037963.jpg",
+"window": [
+836,
+290,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_08__f038004_5__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_038004_5.jpg",
+"window": [
+836,
+290,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_08__f038016_5__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_038016_5.jpg",
+"window": [
+838,
+290,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_08__f038194_5__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_038194_5.jpg",
+"window": [
+836,
+290,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_08__f038204_5__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_038204_5.jpg",
+"window": [
+836,
+290,
+132,
+178
+],
+"where": "board"
+},
+"v2968040497__game_08__f038213_5__h03.jpg": {
+"frame_path": "C:\\Users\\hamza\\tft_data\\set19\\links\\v2968040497\\game_08\\frame_038213_5.jpg",
+"window": [
+836,
+290,
+132,
+178
+],
+"where": "board"
 }
 }
