@@ -1,0 +1,86 @@
+"""His own round played again on the simulator (src/models/next_action/replay.py)."""
+import pytest
+
+from src.models.next_action.replay import compare, his_rounds, replay
+from src.state.game_data import load_game_data
+
+
+@pytest.fixture(scope="module")
+def game():
+    return load_game_data("TFTSet19")
+
+
+def unit(name, star=1, items=(), **at):
+    return {"name": name, "star": star, "items": list(items), "p": 0.95, **at}
+
+
+def row(frame, **kw):
+    return {"frame": frame, "stage": 3, "round_num": 2, "gold": 20, "hp": 80, "level": 4, "xp_current": 0, "xp_needed": 10, "streak": 2, "other_hp": [],
+            "planning": True, "home_board": True, "timer_fill": 0.5, "free_rerolls": 0, "augments": [], "item_in_hand": None, "bench_items": [],
+            "shop_slots": ["Vi", "Jax", None, None, None], "shop_prices": [5, 2, None, None, None], "board": [], "bench": [], **kw}
+
+
+def act(kind, frame, **kw):
+    return {"kind": kind, "state_frame": frame - 1, "frame": frame, "confirmed": True, **kw}
+
+
+def test_a_round_starts_at_his_first_look_and_ends_at_his_last(game):
+    rows = [row(1, planning=False), row(2), row(3, gold=15, bench=[unit("Vi")], shop_slots=[None, "Jax", None, None, None]), row(4, planning=False, gold=15)]
+    got, = his_rounds(rows, [act("buy", 3, name="Vi", cost=5)], game)
+    assert got["round"] == (3, 2) and got["start"]["frame"] == 2 and got["last"]["frame"] == 3
+    r, missed = replay(got, game)
+    assert missed == [] and compare(r.row, got["last"]) == {"board": True, "units": True, "items": True, "gold": 0, "level": True}
+
+
+def test_a_shop_is_put_together_from_all_its_rows(game):
+    # the card he bought is gone on later rows, another was covered on the first; the reroll's row starts the next shop
+    rows = [row(1, shop_slots=["Vi", None, None, None, None], shop_prices=[5, None, None, None, None]),
+            row(2, shop_slots=[None, "Jax", None, None, None], shop_prices=[None, 2, None, None, None]),
+            row(3, gold=18, shop_slots=["Zac", None, None, None, None], shop_prices=[1, None, None, None, None])]
+    got, = his_rounds(rows, [act("reroll", 3)], game)
+    assert got["world"].shops == [[("Vi", 5), ("Jax", 2), None, None, None], [("Zac", 1), None, None, None, None]]
+    assert got["start"]["shop_slots"][:2] == ["Vi", "Jax"]
+
+
+def test_two_rerolls_between_two_rows_leave_one_shop_nobody_saw(game):
+    rows = [row(1), row(2, gold=16, shop_slots=["Zac"] + [None] * 4, shop_prices=[1] + [None] * 4)]
+    got, = his_rounds(rows, [act("reroll", 2), act("reroll", 2)], game)
+    assert got["world"].shops[1] is None and got["world"].shops[2][0] == ("Zac", 1)
+
+
+def test_what_he_did_not_choose_comes_with_its_shop(game):
+    rows = [row(1), row(2, gold=18), row(5, gold=19, bench=[unit("Bard")])]
+    acts = [act("reroll", 2), act("income", 3, gold=1, source="win"), act("gain", 4, name="Bard"), act("income", 1, gold=9, source="round")]
+    got, = his_rounds(rows, acts, game)
+    assert got["world"].outside == {1: [{"gold": 1}, {"unit": ("Bard", 1)}]}
+    r, missed = replay(got, game)
+    assert missed == [] and compare(r.row, got["last"])["units"] and r.row["gold"] == 19
+
+
+def test_an_item_from_nowhere_came_from_outside(game):
+    # loot isn't among the actions: what he puts on without having it must have come in
+    rows = [row(1, board=[unit("Vi", hex=[0, 1])]), row(2, board=[unit("Vi", 1, ["Red Buff"], hex=[0, 1])])]
+    got, = his_rounds(rows, [act("equip", 2, item="Red Buff", name="Vi")], game)
+    assert got["world"].outside == {0: [{"item": "Red Buff"}]}
+    r, missed = replay(got, game)
+    assert missed == [] and compare(r.row, got["last"])["items"]
+
+
+def test_what_cannot_be_done_is_told(game):
+    got, = his_rounds([row(1), row(2)], [act("sell", 2, name="Zac", star=1, value=1)], game)
+    _, missed = replay(got, game)
+    assert missed == [("sell", "Zac", 1)]
+
+
+def test_a_swap_that_puts_him_on_the_bench_first(game):
+    board = [unit(n, hex=[0, i]) for i, n in enumerate(["Vi", "Zac", "Bard", "Olaf"])]
+    full = [unit(n, slot=i) for i, n in enumerate(["Jax", "Sett", "Zoe", "Annie", "Jinx", "Nasus", "Neeko", "Lillia", "Kennen"])]
+    end = row(2, board=[unit("Jax", hex=[0, 0]), *board[1:]], bench=[unit("Vi", slot=0), *full[1:]])
+    acts = [act("to_bench", 2, name="Vi", star=1, swap=True), act("to_board", 2, name="Jax", star=1, swap=True)]
+    got, = his_rounds([row(1, board=board, bench=full), end], acts, game)
+    r, missed = replay(got, game)                   # with a full bench only the other order is possible
+    assert missed == [] and compare(r.row, got["last"])["board"]
+
+
+def test_rounds_he_never_looked_at_his_board_in_are_left_out(game):
+    assert his_rounds([row(1, home_board=False), row(2, planning=False)], [], game) == []
