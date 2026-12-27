@@ -93,9 +93,15 @@ def test_three_cards_bought_at_once_stay_three_buys():
 def test_unit_out_of_view_for_a_while_never_left():
     # kLX5YxRApcc/game_02 12273-12291: a 2-star Rakan unread for some seconds, gold standing still
     board = [("Azir", 2, (3, 3))]
-    rows = _p((10, 12), 20, board=board) + _p(range(14, 44, 2), 20) + _p((44, 46), 20, board=[("Azir", 2, (3, 4))])
+    rows = _p((10, 12), 20, board=board) + _p(range(14, 30, 2), 20) + _p((30, 32), 20, board=[("Azir", 2, (3, 4))])
     actions, stats = derive_actions(rows, GAME)
     assert _kinds(actions) == [("move_board", "Azir")] and stats["put_back"] == 1
+
+
+def test_unit_missing_for_longer_was_gone():
+    board = [("Azir", 2, (3, 3))]
+    rows = _p((10, 12), 20, board=board) + _p(range(14, 44, 2), 20) + _p((44, 46), 20, board=[("Azir", 2, (3, 4))])
+    assert derive_actions(rows, GAME)[1]["put_back"] == 0
 
 
 def test_unit_sold_and_another_bought_later_stays_so():

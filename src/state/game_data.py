@@ -73,6 +73,7 @@ class GameData:
         self.set_name: str = raw["set"]
         # Bundles ("2 Reforgers") fold into their item; loot rewards ("10 gold") are no items.
         self.items, self.item_aliases = fold_item_bundles(items or {})
+        self._any_case = {n.lower(): n for n in self.items}      # "Radiant Hand of Justice", but "Hand Of Justice"
         self._unslashed = {n.replace("/", "-"): n for n in self.items if "/" in n}
         self.augments: dict = augments or {}         # name -> {api_names, tiers} (fetch_augment_icons.py)
 
@@ -212,9 +213,17 @@ class GameData:
 
     def item_base(self, name: str | None) -> tuple[str | None, bool]:
         """(base item, radiant): "Radiant Warmog's Armor" -> ("Warmog's Armor", True)."""
-        if name and name.startswith("Radiant ") and name[len("Radiant "):] in self.items:
-            return name[len("Radiant "):], True
+        if name and name.startswith("Radiant "):
+            plain = name[len("Radiant "):]
+            base = plain if plain in self.items else self._any_case.get(plain.lower())
+            if base:
+                return base, True
         return name, False
+
+    def radiant_of(self, name: str | None) -> str | None:
+        """An item's Radiant version as the set data writes it, None without one."""
+        full = f"Radiant {name}"
+        return full if full in self.items else self._any_case.get(full.lower())
 
     @staticmethod
     def augment_base(name: str | None) -> str | None:

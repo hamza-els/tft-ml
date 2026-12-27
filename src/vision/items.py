@@ -107,7 +107,7 @@ class ItemColumnReader:
         game = game or load_game_data()               # templates of other sets' items are not used
         self.items = game.items
         self.aliases = game.item_aliases
-        self.icon_name = game.icon_name
+        self.icon_name, self.item_base, self.radiant_of = game.icon_name, game.item_base, game.radiant_of
         self.seen = _TemplateSet(self.icon_size, int(cfg["match_margin"]))
         self.seen.load(self.seen_dir, keep=game.has_icon)
         self.official = _TemplateSet(self.icon_size, int(cfg["match_margin"]))
@@ -249,9 +249,9 @@ class ItemColumnReader:
             base = self.aliases[base]
             if base is None:
                 return None
-        plain = base.removeprefix("Radiant ")          # the template's own word on it doesn't count
-        if f"Radiant {plain}" in self.items and plain in self.items:
-            base = f"Radiant {plain}" if self.radiant(icon) else plain
+        plain = self.item_base(base)[0]                # the template's own word on it doesn't count
+        if plain in self.items and self.radiant_of(plain):
+            base = self.radiant_of(plain) if self.radiant(icon) else plain
         return base + (f"~{tag}" if tag else "")
 
     def radiant(self, icon: np.ndarray) -> bool:

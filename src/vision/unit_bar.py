@@ -398,7 +398,7 @@ class UnitItemReader:
         for f in folders:
             for path in f.glob("*.png"):
                 name, img = self.game.icon_name(path.stem), cv2.imread(str(path))
-                if img is not None and f"Radiant {name}" in self.game.items:
+                if img is not None and self.game.radiant_of(name):
                     padded = cv2.copyMakeBorder(img, _MODEL_PAD, _MODEL_PAD, _MODEL_PAD, _MODEL_PAD, cv2.BORDER_CONSTANT)
                     self.gold[name] = max(self.gold.get(name, 0.0), gold_frame(padded, _MODEL_PAD, _CFG["item_size"]))
         self.emblems: list[str] = []
@@ -533,7 +533,7 @@ class UnitItemReader:
         if patch.shape[:2] != (h + 2 * p, w + 2 * p):
             return name
         needed = max(_CFG["gold_frame_min"], self.gold[name] + _CFG["gold_frame_over"])
-        return f"Radiant {name}" if gold_frame(patch, p, w) >= needed else name
+        return self.game.radiant_of(name) if gold_frame(patch, p, w) >= needed else name
 
     def _slots(self, frame: np.ndarray, bar: Bar, model_says: list[str | None], shifted: dict | None = None) -> list[dict]:
         out = self._matched(frame, bar, model_says, shifted)
