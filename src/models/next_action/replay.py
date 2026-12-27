@@ -11,6 +11,7 @@ from collections import Counter
 
 from src.models.next_action.simulator import Round, World
 from src.models.next_action.windows import CARD_GONE, key
+from src.state.units import sell_panel
 
 ORDER = ("give", "sell", "buy", "to_board", "to_bench", "equip", "pick", "buy_xp", "reroll")      # tried in this order when one frame holds several
 PURSE = ("buy", "sell", "reroll", "buy_xp", "income")
@@ -84,6 +85,13 @@ def _purse(rows: list[dict], acts: list[dict], start: dict) -> dict:
     return {k: r.get(k) for k in ("gold", "level", "xp_current", "xp_needed")}
 
 
+STOOD = 4                       # half seconds: a picture that stood this long needs no second one to agree
+
+
+def _same_units(a: dict, b: dict) -> bool:
+    return _units(a["board"] + a["bench"]) == _units(b["board"] + b["bench"])
+
+
 def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
     """
     Per round he can be followed in: {"round", "start": the row it begins with, "last": the last row that shows his board
@@ -98,7 +106,12 @@ def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
         seen = [r for r in mine if r.get("planning") and r.get("home_board") and r.get("gold") is not None]
         if rd is None or not seen:
             continue
-        start, last, end = seen[0], seen[-1], mine[-1]["frame"]
+        seen = [r for r in seen if not sell_panel(r)] or seen                      # a unit in his hand stands nowhere
+        seen = [r for r in seen if not r.get("choice")] or seen                    # the augment cards cover his units
+        after = {id(r): q["frame"] for r, q in zip(mine, mine[1:])}
+        sure = [r for k, r in enumerate(seen) if after.get(id(r), 0) - r["frame"] >= STOOD
+                or any(_same_units(r, q) for q in seen[max(0, k - 1):k] + seen[k + 1:k + 2])] or seen
+        start, last, end = sure[0], sure[-1], mine[-1]["frame"]
         acts = sorted((a for a in actions if a.get("confirmed") and start["frame"] < a["frame"] <= end), key=lambda a: a["frame"])
         turns = [a["frame"] for a in acts if a["kind"] == "reroll"]
         before = [a for a in actions if a.get("confirmed") and mine[0]["frame"] <= a["frame"] <= start["frame"]]

@@ -65,6 +65,7 @@ from scipy.optimize import linear_sum_assignment
 
 from src.state.economy import STUDY, WIN_GOLD, is_fight, is_next, is_pve, round_income, round_xp, win_rows, xp_cost
 from src.state.equips import equip_actions
+from src.state.ledger import balance
 from src.state.picks import pick_actions
 from src.state.events import purchases, read_shops
 from src.state.trait_fit import fitter
@@ -103,6 +104,16 @@ USUAL_PRICES = {sell_value(cost, star) for cost in range(1, 6) for star in (1, 2
 
 def _pos(u: dict) -> tuple:
     return ("h", int(u["hex"][0]), int(u["hex"][1])) if u.get("hex") is not None else ("s", int(u["slot"]))
+
+
+def _not_units(game) -> set:
+    skip = NOT_UNITS | set(game.extra_units)
+    try:
+        from src.vision.bench import BENCH_OBJECTS
+        skip |= set(BENCH_OBJECTS)
+    except Exception:
+        pass
+    return skip
 
 
 def _snapshot(row: dict, skip: set) -> tuple:
@@ -499,6 +510,7 @@ def unasked_shops(rows: list[dict], shops: list, gold: list, button: list) -> se
     return out
 
 
+LEDGER = True                  # balance each champion's copies at the end (ledger.py)
 FIGHT_BENCH = True             # use the bench read by slot during fights (fight_snaps)
 MOVES = ("move_board", "move_bench", "to_board", "to_bench")
 CARRY = 20                     # frames (10 s): how long a unit may hang from the cursor before it is sold
@@ -844,6 +856,37 @@ def once(actions: list[dict], rows: list[dict]) -> list[dict]:
     return [a for a in actions if id(a) not in drop]
 
 
+def placed(actions: list[dict]) -> list[dict]:
+    """
+    The moves nobody saw: a unit always lands on the bench, so one first seen on the board after its purchase (or gain) was
+    put there, and so was a star-up none of whose copies stood on the board. One that did merges where that copy stood:
+    seen on the bench it was taken off.
+    """
+    out = []
+    for a in actions:
+        to = a.get("to")
+        if a["kind"] not in ("buy", "gain", "star_up") or not to or not a.get("name"):
+            continue
+        kind = "to_board" if to[0] == "h" else None
+        if a["kind"] == "star_up":
+            stood = any(p[0] == "h" for p in a.get("from") or ())
+            kind = None if stood == (to[0] == "h") else "to_board" if to[0] == "h" else "to_bench"
+        if kind:
+            out.append({"kind": kind, "name": a["name"], "star": a.get("star") or 1, "from": None, "to": list(to), "state_frame": a["state_frame"],
+                        "frame": a.get("unit_frame", a["frame"]), "confirmed": a["confirmed"], "stretch": a.get("stretch"), "check": a.get("check"),
+                        "source": "landed", **({"traits": a["traits"]} if "traits" in a else {})})
+    return out
+
+
+PUT_BACK_S = 10.0                # a unit clearly missing for longer than this was gone, not out of view
+
+
+def _missing_s(rows: list[dict], f0: float, f1: float) -> float:
+    """Seconds of his own board in planning between two frames, a picture that stood counted for 2 s at most."""
+    return sum(min(2.0, (q["frame"] - r["frame"]) / 2) for r, q in zip(rows, rows[1:])
+               if f0 < r["frame"] < f1 and r.get("planning") and r.get("home_board") and not sell_panel(r))
+
+
 def derive_actions(rows: list[dict], game, debug: list | None = None, seen: dict | None = None) -> tuple[list[dict], dict]:
     """
     One game's cleaned rows (frame order) -> (actions, stats). Each action:
@@ -857,7 +900,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None, seen: dict
     actions, stats = _derive(rows, game, debug)
     put_back, tried = [], set()
     while True:
-        pair = next((p for p in _hidden_pairs(actions) if p not in tried), None)
+        pair = next((p for p in _hidden_pairs(actions) if p not in tried and _missing_s(rows, p[3], p[4]) <= PUT_BACK_S), None)
         if pair is None:
             break
         tried.add(pair)
@@ -865,6 +908,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None, seen: dict
         if doubt(a) < doubt(actions):
             actions, stats, put_back = a, s, put_back + [pair]
     stats["put_back"] = len(put_back)
+    snaps = stats.pop("snaps")
     kept = once(actions, rows)
     ids = {id(a) for a in kept}
     for a in actions:
@@ -873,7 +917,14 @@ def derive_actions(rows: list[dict], game, debug: list | None = None, seen: dict
             stats[a["kind"] + "_confirmed"] -= bool(a["confirmed"])
             stats["bought_twice"] = stats.get("bought_twice", 0) + (a["kind"] == "buy")
     actions = kept
+    if LEDGER:
+        actions, fixed = balance(actions, rows, snaps, game, sell_value)
+        stats.update({f"ledger_{k}": v for k, v in fixed.items()})
     stats.update(trait_witness(actions, rows, game))
+    moved = placed(actions)
+    for a in moved:
+        stats[a["kind"]] += 1
+        stats[a["kind"] + "_confirmed"] += bool(a["confirmed"])
     for a in actions:
         a.pop("unit_state_frame", None)
     items, item_stats = equip_actions(rows, game)
@@ -884,19 +935,14 @@ def derive_actions(rows: list[dict], game, debug: list | None = None, seen: dict
         stats[a["kind"] + "_confirmed"] += a["confirmed"]
     picks, pick_stats = pick_actions(rows, seen or {}, game)
     stats.update(pick_stats)
-    items += [dict(a, stretch=None) for a in picks]
+    items = moved + items + [dict(a, stretch=None) for a in picks]
     actions = sorted(actions + items, key=lambda a: a["frame"])      # each list is in order already: ties keep theirs
     return actions, stats
 
 
 def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = ()) -> tuple[list[dict], dict]:
     """One pass of derive_actions; put_back: units to keep in the sets between two frames (_hidden_pairs)."""
-    skip = NOT_UNITS | set(game.extra_units)
-    try:
-        from src.vision.bench import BENCH_OBJECTS
-        skip |= set(BENCH_OBJECTS)
-    except Exception:
-        pass
+    skip = _not_units(game)
     stats = Counter()
     n = len(rows)
     # only his own board's planning frames are evidence: a unit in the hand (the sell panel replaces
@@ -1882,4 +1928,5 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
             stats[f"{e['kind']}_confirmed"] += 1
     stats["stretches"] = len(status_of)
     stats["settled_sets"] = len(settled)
+    stats["snaps"] = snaps
     return actions, stats

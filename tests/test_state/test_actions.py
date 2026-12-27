@@ -985,8 +985,8 @@ def test_loot_unit_sold_at_once_is_a_sale_by_the_sell_panels_price():
             dict(_held(13, 28, 3, keep + [("Azir", None, 5)], planning=False), bench_read=True),
             _fight_row(14, 31, keep), _fight_row(15, 31, keep), _fight_row(16, 31, keep)]
     actions, _ = derive_actions(rows, GAME)
-    assert [(a["kind"], a.get("name"), a.get("value")) for a in actions] == [("sell", "Azir", 3)]
-    assert proven(actions[0]) and actions[0]["frame"] == 14
+    assert [(a["kind"], a.get("name"), a.get("value")) for a in actions] == [("gain", "Azir", None), ("sell", "Azir", 3)]
+    assert proven(actions[1]) and actions[1]["frame"] == 14
 
 
 def test_sale_of_a_unit_never_read_is_logged_without_a_name():
@@ -1010,8 +1010,8 @@ def test_sale_of_a_unit_no_cleaned_row_shows_is_named_by_the_slot_it_was_taken_f
             _fight_row(14, 31, keep), _fight_row(15, 31, keep), _fight_row(16, 31, keep)]
     actions, _ = derive_actions(rows, GAME)
     assert [(a["kind"], a.get("name"), a.get("star"), a.get("value"), a.get("from")) for a in actions] == [
-        ("sell", "Azir", 1, 3, ["s", 5])]
-    assert proven(actions[0])
+        ("gain", "Azir", 1, None, None), ("sell", "Azir", 1, 3, ["s", 5])]
+    assert proven(actions[1])
 
 
 def test_the_unit_in_the_hand_must_be_worth_the_printed_price():
@@ -1450,7 +1450,7 @@ def test_traits_that_never_moved_speak_against_a_buy():
     for r in rows:
         r["traits_raw"] = rows[0]["traits_raw"]
     actions, _ = derive_actions(rows, game)
-    assert [a["traits"] for a in actions if a.get("name") == "Bard"] == ["against"]
+    assert [(a["kind"], a["traits"]) for a in actions if a.get("name") == "Bard"] == [("gain", "against"), ("to_board", "against")]
 
 
 def test_a_sale_the_gold_leaves_open_is_proven_by_the_traits():
@@ -1519,3 +1519,42 @@ def test_a_second_purchase_stays():
     rows, acts = _twice()
     acts.insert(1, {"kind": "reroll", "state_frame": 1.5, "frame": 1.5, "confirmed": True, "stretch": 8})
     assert len(actions.once(acts, rows)) == 4                                   # another shop
+
+
+# a unit always lands on the bench: seen on the board at once, he put it there (truth research, 2026-12-26)
+
+def _moves(actions):
+    return [(a["kind"], a["name"], a.get("star"), a["frame"]) for a in actions if a["kind"] in ("to_board", "to_bench")]
+
+
+def test_unit_bought_and_first_seen_on_the_board_was_put_there():
+    shop = [None] + SHOP_A[1:]
+    rows = [_row(10, 20, SHOP_A), _row(11, 20, SHOP_A), _row(12, 19, shop, board=[("Yorick", 1, (3, 3))]), _row(13, 19, shop, board=[("Yorick", 1, (3, 3))])]
+    actions, stats = derive_actions(rows, GAME)
+    assert _kinds(actions) == [("buy", "Yorick"), ("to_board", "Yorick")]
+    assert actions[1]["to"] == ["h", 3, 3] and actions[1]["star"] == 1 and actions[1]["confirmed"] and proven(actions[1])
+    assert stats["to_board"] == stats["to_board_confirmed"] == 1
+
+
+def test_star_up_of_bench_copies_first_seen_on_the_board_was_put_there():
+    shop = [None] + SHOP_A[1:]
+    two = [("Yorick", 1, 0), ("Yorick", 1, 1)]
+    rows = [_row(10, 20, SHOP_A, bench=two), _row(11, 20, SHOP_A, bench=two),
+            _row(12, 19, shop, board=[("Yorick", 2, (3, 3))]), _row(13, 19, shop, board=[("Yorick", 2, (3, 3))])]
+    actions, _ = derive_actions(rows, GAME)
+    assert _kinds(actions) == [("buy", "Yorick"), ("star_up", "Yorick"), ("to_board", "Yorick")] and actions[2]["star"] == 2
+
+
+def test_star_up_over_a_board_copy_stands_there_by_itself():
+    shop = [None] + SHOP_A[1:]
+    rows = [_row(10, 20, SHOP_A, bench=[("Yorick", 1, 0)], board=[("Yorick", 1, (3, 3))]), _row(11, 20, SHOP_A, bench=[("Yorick", 1, 0)], board=[("Yorick", 1, (3, 3))]),
+            _row(12, 19, shop, board=[("Yorick", 2, (3, 3))]), _row(13, 19, shop, board=[("Yorick", 2, (3, 3))])]
+    assert _moves(derive_actions(rows, GAME)[0]) == []
+    rows[2:] = [_row(f, 19, shop, bench=[("Yorick", 2, 0)]) for f in (12, 13)]                       # on the bench instead: taken off
+    assert _moves(derive_actions(rows, GAME)[0]) == [("to_bench", "Yorick", 2, 12)]
+
+
+def test_unit_clearly_missing_for_long_is_not_put_back():
+    """v2947419635/game_10 43700: two Varus sold a round before were put into 10+ s of pictures without them when new ones came."""
+    actions, stats = derive_actions(_hidden([("Azir", 1, 3), ("Karma", 1, 8)], gap=30), GAME)
+    assert not stats["put_back"] and {a["kind"] for a in actions} >= {"gain"}

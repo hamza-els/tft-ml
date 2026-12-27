@@ -27,7 +27,8 @@ def row(frame, **kw):
 def rounds(game, **kw):
     acts = [{"kind": "buy", "name": "Vi", "cost": 5, "state_frame": 1, "frame": 2, "confirmed": True},
             {"kind": "to_board", "name": "Vi", "star": 1, "state_frame": 2, "frame": 3, "confirmed": True}]
-    return his_rounds([row(1), row(2, gold=15, bench=[unit("Vi")]), row(3, gold=15, board=[unit("Vi", hex=[0, 1])])], acts, game)
+    on = {"gold": 15, "board": [unit("Vi", hex=[0, 1])]}
+    return his_rounds([row(0.5), row(1), row(2, gold=15, bench=[unit("Vi")]), row(3, **on), row(4, **on)], acts, game)
 
 
 def likes(*wanted):

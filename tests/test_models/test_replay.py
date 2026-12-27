@@ -49,7 +49,7 @@ def test_two_rerolls_between_two_rows_leave_one_shop_nobody_saw(game):
 
 
 def test_what_he_did_not_choose_comes_with_its_shop(game):
-    rows = [row(1), row(2, gold=18), row(5, gold=19, bench=[unit("Bard")])]
+    rows = [row(1), row(2, gold=18), row(5, gold=19, bench=[unit("Bard")]), row(6, gold=19, bench=[unit("Bard")])]
     acts = [act("reroll", 2), act("income", 3, gold=1, source="win"), act("gain", 4, name="Bard"), act("income", 1, gold=9, source="round")]
     got, = his_rounds(rows, acts, game)
     assert got["world"].outside == {1: [{"gold": 1}, {"unit": ("Bard", 1)}]}
@@ -156,3 +156,34 @@ def test_waiting_ends(game):
     got, = his_rounds([row(1), row(70)], acts, game)
     r, missed = replay(got, game)
     assert missed == [("sell", "Zac", 1)] and len(r.row["bench"]) == 1
+
+
+def test_a_row_with_a_unit_in_his_hand_is_no_start_and_no_end(game):
+    # the sell panel shows while he holds one, and the unit he holds is on no bench slot (11q1c-qgT18/game_00 1269: Kennen)
+    panel = dict(shop_visible=True, shop_slots=[None] * 5, shop_prices=[None] * 5)
+    kennen = [unit("Kennen", slot=6)]
+    rows = [row(1, **panel), row(2, bench=kennen), row(3, bench=kennen), row(4, **panel)]
+    got, = his_rounds(rows, [], game)
+    assert (got["start"]["frame"], got["last"]["frame"]) == (2, 3)
+    assert his_rounds([row(1, **panel)], [], game)[0]["start"]["frame"] == 1                  # nothing better in that round
+
+
+def test_a_round_starts_and_ends_on_a_board_two_pictures_agree_on(game):
+    """v2953440803/game_06 31381: one picture through the augment cards read Gragas as Kennen."""
+    vi, jax = {"bench": [unit("Vi")]}, {"bench": [unit("Jax")]}
+    got, = his_rounds([row(1, **jax), row(2, **vi), row(3, **vi), row(4, **vi), row(5, **jax)], [], game)
+    assert (got["start"]["frame"], got["last"]["frame"]) == (2, 4)
+    got, = his_rounds([row(1, **jax), row(2, **vi)], [], game)                                 # no two agree: first and last as before
+    assert (got["start"]["frame"], got["last"]["frame"]) == (1, 2)
+
+
+def test_a_board_behind_the_augment_cards_is_no_start(game):
+    vi, jax = {"bench": [unit("Vi")]}, {"bench": [unit("Jax")], "choice": {"kind": "augment"}}
+    got, = his_rounds([row(1, **jax), row(2, **jax), row(3, **vi), row(4, **vi)], [], game)
+    assert got["start"]["frame"] == 3
+
+
+def test_a_picture_that_stood_for_two_seconds_needs_no_second_one(game):
+    vi, jax = {"bench": [unit("Vi")]}, {"bench": [unit("Jax")]}
+    got, = his_rounds([row(1, **jax), row(5, **vi), row(6, **vi)], [], game)
+    assert got["start"]["frame"] == 1
