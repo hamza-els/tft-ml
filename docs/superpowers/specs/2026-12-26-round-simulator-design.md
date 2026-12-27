@@ -77,3 +77,12 @@ Hand-made rows, one per rule in the table, then the replay on real games. Every 
 - **Worth going on** if the held-out board score rises in all three runs by more than runs differ among themselves; else dropped.
 - Not in it: learning to win (no fights, no placement), a second network that guesses the reward.
 - **Result (same night): dropped.** Held-out board score 33.6 -> 29.9%, down in all three runs; it stops overspending but does too little. Numbers in CLAUDE.md.
+
+### Second try (Hamza, 2026-12-26 night): a reward that is the score
+
+- Board: the score pools all changes, F = 2 x right / (made + his). Its slope per round is `2 x right - F x (made + his)`, F being
+  what the drawn tries score at the moment; divided by the changes of a usual round (his, twice). Large rounds weigh what they weigh in the score.
+- Gold: off for every gold away from what he had left, more or less.
+- Chosen on validation games, all three runs: how much a gold counts (0.02 or 0.005), by board F1 minus that times the mean distance in gold;
+  then one look at the held-out games. They have been looked at once for the first reward, so they are a little less untouched.
+- Worth going on: as before, the held-out board score up in all three runs by more than runs differ.
