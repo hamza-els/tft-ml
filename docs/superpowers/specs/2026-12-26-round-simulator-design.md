@@ -86,3 +86,4 @@ Hand-made rows, one per rule in the table, then the replay on real games. Every 
 - Chosen on validation games, all three runs: how much a gold counts (0.02 or 0.005), by board F1 minus that times the mean distance in gold;
   then one look at the held-out games. They have been looked at once for the first reward, so they are a little less untouched.
 - Worth going on: as before, the held-out board score up in all three runs by more than runs differ.
+- **Result (same night): kept.** Held-out board score 33.6 -> 39.6%, up in all three runs. Items got slightly worse, as the reward doesn't see them. Numbers in CLAUDE.md.
