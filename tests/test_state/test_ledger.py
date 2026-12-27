@@ -78,3 +78,20 @@ def test_course_ignores_a_screen_that_disagrees_for_a_moment():
 def test_course_corrects_what_the_screens_show_for_good():
     path, struck, made = course([(1, 1, 2.0)] * 5 + [(0, 0, 2.0)] * 5, [])
     assert path == [1] * 5 + [0] * 5 and not struck and made == [(5, -1)]
+
+
+def test_a_change_the_screens_show_counts_though_the_gold_was_never_settled(game):
+    rows, snaps = _game_rows([{"Jax": 1}] * 6 + [{}] * 6)
+    sale = _act("sell", 6, name="Jax", star=1, value=None, check="open")
+    sale["confirmed"] = False
+    out, stats = balance([sale], rows, snaps, game, sell_value)
+    assert _kinds(out) == [("sell", "Jax")] and out[0]["confirmed"] and out[0]["check"] == "books" and stats["by_books"] == 1
+
+
+def test_a_purchase_the_shop_rules_out_goes_with_the_sale_that_paid_for_it(game):
+    """Jax read as another unit of his price for a while: sold and bought back, the gold closes, no card."""
+    c = game.cost("Jax")
+    rows, snaps = _game_rows([{"Jax": 1}] * 12)
+    acts = [_act("sell", 4, name="Jax", star=1, value=c), _act("buy", 6, name="Jax", cost=c, no_card=True)]
+    out, _ = balance(acts, rows, snaps, game, sell_value)
+    assert out == []

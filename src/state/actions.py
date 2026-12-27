@@ -746,7 +746,7 @@ def free_left(counts: list[int | None]) -> list[bool]:
 
 def proven(a: dict) -> bool:
     """The gold around this action adds up exactly, without assumed income (and a sale's unit is known)."""
-    return bool(a["confirmed"]) and not (a["kind"] == "sell" and a.get("name") is None) and a["check"] in ("confirmed", "confirmed_fixed", "linked")
+    return bool(a["confirmed"]) and not a.get("no_card") and not (a["kind"] == "sell" and a.get("name") is None) and a["check"] in ("confirmed", "confirmed_fixed", "linked")
 
 
 def doubt(actions: list[dict]) -> int:
@@ -761,8 +761,11 @@ def _hidden_pairs(actions: list[dict]) -> list[tuple]:
     [(name, star, spot, state frame it was last seen on, frame it is back on)], closest pairs first.
     """
     out = []
-    gone = [a for a in actions if a["kind"] in ("sell", "vanished") and not (a["kind"] == "sell" and proven(a))]
     back = [a for a in actions if a["kind"] in ("buy", "gain") and a.get("slot") is None and a.get("to")]
+    # a sale and a purchase of one unit close the gold between them: that proves neither when the shop never had its card
+    unsold = {(y["name"], tuple(y["to"])) for y in back if y.get("no_card")}
+    gone = [a for a in actions if a["kind"] == "vanished" or a["kind"] == "sell" and (
+        not proven(a) or a.get("from") and (a.get("name"), tuple(a["from"])) in unsold)]
     for x in (x for x in gone if x["from"] is not None):
         for y in back:
             start = x.get("unit_state_frame", x["state_frame"])
@@ -1803,7 +1806,8 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
         if y.get("slot") is not None or "_srow" not in y:
             return False
         before, after = shops[y["_srow"]], shops[y["_row"]]
-        return before is not None and before == after and y["name"] in before
+        return (before is not None and before == after and y["name"] in before
+                or never_offered(rows, shops, y["name"], y["_srow"], y["_row"]))
 
     for ev in events_by_stretch.values():
         gone = [e for e in ev if e["kind"] in ("vanished", "sell")]
@@ -1869,6 +1873,8 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
                 if e["kind"] == "buy":
                     e.setdefault("cost", game.cost(e["name"]) * WEIGHT[e.get("star", 1)])
             e["check"] = "linked" if e.pop("linked", False) else st
+            if e["kind"] == "buy" and e.get("slot") is None and "_srow" in e and never_offered(rows, shops, e["name"], e["_srow"], e["_row"]):
+                e["no_card"] = True                         # the gold may close, but the shop never had its card
             actions.append(e)
     # a sale without a name (the sell panel's price, then that gold) and a unit of that price gone without gold
     # shortly before, or over that time: carried to the panel, one sale. Units on the board aren't sold in a fight

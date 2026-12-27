@@ -1558,3 +1558,33 @@ def test_unit_clearly_missing_for_long_is_not_put_back():
     """v2947419635/game_10 43700: two Varus sold a round before were put into 10+ s of pictures without them when new ones came."""
     actions, stats = derive_actions(_hidden([("Azir", 1, 3), ("Karma", 1, 8)], gap=30), GAME)
     assert not stats["put_back"] and {a["kind"] for a in actions} >= {"gain"}
+
+
+def _open(row):
+    """The shop bar with every slot's kind read."""
+    return dict(row, shop_kinds=["champion" if n else "empty" for n in row["shop_slots"]])
+
+
+def test_three_units_out_of_view_were_not_sold_and_bought_back():
+    # 11q1c-qgT18/game_00 3811: the bench hidden for 6 s at 0 gold; sales and purchases close the gold, but the shop held none of them
+    shop = ["Diana", "Rakan", "Akali", "Shen", "Karma"]
+    bench = [("Azir", 1, 0), ("Varus", 1, 1), ("Soraka", 1, 2)]
+    rows = [_open(_row(10 + k, 0, shop, bench=bench)) for k in range(3)] + [_open(_row(f, 0, shop)) for f in (13, 19)]
+    rows += [_open(_row(25.5 + k, 0, shop, bench=bench)) for k in range(3)]
+    actions, _ = derive_actions(rows, GAME)
+    assert actions == []
+
+
+def test_a_bench_unit_read_as_another_of_its_price_is_a_reread_when_the_shop_never_had_it():
+    # K9afoFFDdHk/game_01 10017.5: Ziggs on slot 8 read as Kennen for five seconds, no Kennen left in the shop
+    a, b = next((a, b) for a in GAME.champions for b in GAME.champions if a < b and GAME.cost(a) == GAME.cost(b) == 1)
+    shop = ["Diana", "Rakan", "Akali", "Shen", "Karma"]
+    shop = [n if n not in (a, b) else "Azir" for n in shop]
+    rows = [_open(_row(10 + k, 5, shop, bench=[(a, 1, 8)])) for k in range(3)] + [_open(_row(13 + k, 5, shop, bench=[(b, 1, 8)])) for k in range(3)]
+    actions, _ = derive_actions(rows, GAME)
+    assert {x["kind"] for x in actions} <= {"reread"}
+    # its card in the shop and gone after: sold and bought
+    with_card = [b, *shop[1:]]
+    rows = [_open(_row(10 + k, 5, with_card, bench=[(a, 1, 8)])) for k in range(3)] + [_open(_row(13 + k, 5, [None, *shop[1:]], bench=[(b, 1, 8)])) for k in range(3)]
+    actions, _ = derive_actions(rows, GAME)
+    assert sorted(x["kind"] for x in actions) == ["buy", "sell"]

@@ -11,6 +11,7 @@ from collections import Counter
 
 from src.models.next_action.simulator import Round, World
 from src.models.next_action.windows import CARD_GONE, key
+from src.state.actions import _not_units
 from src.state.units import sell_panel
 
 ORDER = ("give", "sell", "buy", "to_board", "to_bench", "equip", "pick", "buy_xp", "reroll")      # tried in this order when one frame holds several
@@ -72,8 +73,12 @@ def _with_cards(acts: list[dict], turns: list, shops: list) -> list[dict]:
                 else:
                     shops[k] = shops[k] or [None] * 5
                     free = [i for i, c in enumerate(shops[k]) if c is None]
+                    if not free:                                           # over a card he leaves, never over one he buys
+                        his = {b.get("name") for b in acts if b["kind"] == "buy" and sum(t < b["frame"] for t in turns) == k}
+                        free = [i for i, c in enumerate(shops[k]) if c[0] not in his]
                     slot = a.get("slot")
-                    shops[k][slot if slot is not None and (slot in free or not free) else (free or [0])[0]] = (a["name"], a.get("cost"))
+                    if free:
+                        shops[k][slot if slot in free else free[0]] = (a["name"], a.get("cost"))
         out.append(a)
     return sorted(out, key=lambda a: a["frame"])
 
@@ -136,7 +141,7 @@ def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
                     choices.append(list(a.get("options") or [k[1]]))
             else:
                 steps += [{"frame": a["frame"], "shop": shop, "give": g} for g in _outside(a)]
-        got = {"round": rd, "start": start, "last": last, "end": end, "steps": steps, "world": World(shops=shops, choices=choices)}
+        got = {"round": rd, "start": start, "last": {**last, "not_his": sorted(_not_units(game))}, "end": end, "steps": steps, "world": World(shops=shops, choices=choices)}
         found: list = []
         replay(got, game, until=float("inf"), found=found)
         got["steps"] = sorted(steps + found, key=lambda s: s["frame"])
@@ -181,8 +186,8 @@ def replay(rnd: dict, game, until: float | None = None, found: list | None = Non
     return r, missed
 
 
-def _units(units) -> Counter:
-    return Counter((u["name"], int(u.get("star") or 1)) for u in units or [] if u.get("name"))
+def _units(units, skip=()) -> Counter:
+    return Counter((u["name"], int(u.get("star") or 1)) for u in units or [] if u.get("name") and u["name"] not in skip)
 
 
 def _items(row: dict) -> Counter:
@@ -191,8 +196,9 @@ def _items(row: dict) -> Counter:
 
 def compare(row: dict, real: dict) -> dict:
     """What agrees: the board, all units with their stars, the items on them, the level; and the gold too much (+) or too little."""
-    return {"board": _units(row["board"]) == _units(real["board"]),
-            "units": _units(row["board"] + row["bench"]) == _units((real.get("board") or []) + (real.get("bench") or [])),
+    skip = real.get("not_his") or ()
+    return {"board": _units(row["board"], skip) == _units(real["board"], skip),
+            "units": _units(row["board"] + row["bench"], skip) == _units((real.get("board") or []) + (real.get("bench") or []), skip),
             "items": _items(row) == _items(real),
             "gold": None if real.get("gold") is None else row["gold"] - real["gold"],
             "level": real.get("level") is None or int(row["level"]) == int(real["level"])}

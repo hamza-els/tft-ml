@@ -18,10 +18,11 @@ WEIGHT = {1: 1, 2: 3, 3: 9, 4: 27}
 COMES, GOES = ("buy", "gain"), ("sell", "vanished")
 NEW = 5.0                       # a correction that brings or takes copies nobody saw come or go, in seconds of disagreeing screens
 PAID = 2.5                      # ... when made-up gold of just its price came in (a sale) or it takes over a struck-out one's name
-STRIKE = {"gain": 1.0, "vanished": 1.0, "loose": 1.5, "made_up": 1.5, "proven": 12.0}
+STRIKE = {"gain": 1.0, "vanished": 1.0, "loose": 1.5, "made_up": 1.5, "no_card": 0.5, "sold_back": 1.0, "proven": 12.0}
 FIGHT = 0.3                     # ... and this much of it in a fight, where only the bench is read
 LOOK = 2.0                      # a screen counts for as long as it stood, at most this many seconds
 NEAR = 16                       # half seconds between a sale and the unit that really went
+PAIR = 40                       # half seconds between a sale and a purchase of the same price that cancel out
 LOOT = 40                       # half seconds after a PvE round in which its loot is still being sold
 
 
@@ -126,9 +127,15 @@ def balance(actions: list[dict], rows: list[dict], snaps: list, game, sell_value
             by[a["name"]].append(a)
     names = set(by) | {n for c in look if c for n in c[0]}
 
+    never = [a for a in actions if a["kind"] == "buy" and a.get("no_card")]
+
     def strike_cost(a: dict) -> float:
         if a["kind"] in ("gain", "vanished"):
             return STRIKE[a["kind"]]
+        if a.get("no_card"):                                             # the shop never held its card
+            return STRIKE["no_card"]
+        if a["kind"] == "sell" and any(b.get("cost") == a.get("value") and abs(b["frame"] - a["frame"]) <= PAIR for b in never):
+            return STRIKE["sold_back"]
         if a["kind"] == "buy" and any(left[id(x)] >= (a.get("cost") or 99) for x in income.get(a.get("stretch"), ())):
             return STRIKE["made_up"]
         return STRIKE["loose"] if not a.get("confirmed") else STRIKE["proven"] if a["kind"] == "buy" else 4.0
@@ -145,7 +152,13 @@ def balance(actions: list[dict], rows: list[dict], snaps: list, game, sell_value
         made += [{"name": name, "row": i, "change": d} for i, d in new]
 
     gone, add = set(), []
-    for a in struck:
+    for b in (b for b in struck if b.get("no_card") and b.get("confirmed")):                 # the gold closed between the two: neither happened
+        a = min((a for a in struck if a["kind"] == "sell" and a.get("confirmed") and id(a) not in gone and a.get("value") == b.get("cost")
+                 and abs(a["frame"] - b["frame"]) <= PAIR), key=lambda a: abs(a["frame"] - b["frame"]), default=None)
+        if a is not None:
+            gone |= {id(a), id(b)}
+            stats["struck_pair"] += 1
+    for a in (a for a in struck if id(a) not in gone):
         if a["kind"] in ("gain", "vanished", "buy") or not a.get("confirmed"):
             if a["kind"] == "buy" and a.get("confirmed"):
                 x = next((x for x in income.get(a.get("stretch"), ()) if left[id(x)] >= (a.get("cost") or 99)), None)
@@ -189,10 +202,13 @@ def balance(actions: list[dict], rows: list[dict], snaps: list, game, sell_value
         add.append({"kind": "gain", "name": a["name"], "star": a.get("star") or 1, "to": None, "state_frame": a["state_frame"], "frame": a["frame"],
                     "source": "loot" if loot else "ledger", "check": "ledger", "confirmed": True, "stretch": None})
         stats["loot" if loot else "made_gain"] += 1
-    out = []
+    out, kept = [], {id(a) for x in by.values() for a in x} - {id(a) for a in struck}
     for a in actions:
         if id(a) in gone or left.get(id(a), 1) == 0:
             continue
+        if id(a) in kept and not a.get("confirmed"):                     # the gold left it open, the screens before and after don't
+            a = {**a, "confirmed": True, "check": "books"}
+            stats["by_books"] += 1
         out.append({**a, "gold": left[id(a)]} if id(a) in left and left[id(a)] != a["gold"] else a)
     # what came is listed before what went on the same frame
     return sorted(out + add, key=lambda a: (a["frame"], a.get("source") not in ("loot", "ledger") or a["kind"] != "gain")), stats

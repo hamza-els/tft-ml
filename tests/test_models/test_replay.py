@@ -187,3 +187,22 @@ def test_a_picture_that_stood_for_two_seconds_needs_no_second_one(game):
     vi, jax = {"bench": [unit("Vi")]}, {"bench": [unit("Jax")]}
     got, = his_rounds([row(1, **jax), row(5, **vi), row(6, **vi)], [], game)
     assert got["start"]["frame"] == 1
+
+
+def test_a_purchase_without_a_card_never_takes_the_place_of_one_he_buys(game):
+    """11q1c-qgT18/game_00 3805: Yuumi's card overwritten by a later "purchase" the shop never held."""
+    cards = {"shop_slots": ["Vi", "Jax", "Zoe", "Bard", "Lux"], "shop_prices": [5, 2, 1, 3, 2]}
+    rows = [row(1, **cards), row(5, **cards), row(9, **cards)]
+    got, = his_rounds(rows, [act("buy", 5, name="Vi", cost=5), act("buy", 9, name="Taliyah", cost=5)], game)
+    assert "Vi" in [c[0] for c in got["world"].shops[0]]
+    assert ("buy", "Vi") not in replay(got, game)[1]
+
+
+def test_what_the_game_puts_on_the_board_is_not_compared():
+    a = {**row(1), "board": [unit("Vi", hex=[0, 1])]}
+    idol = load_game_data("TFTSet19").extra_units
+    assert "Infernal Idol" in idol
+    b = {**a, "board": [*a["board"], unit("Infernal Idol", hex=[0, 3])]}
+    got, = his_rounds([a, {**a, "frame": 5}, {**b, "frame": 9}, {**b, "frame": 14}], [], load_game_data("TFTSet19"))
+    c = compare(replay(got, load_game_data("TFTSet19"))[0].row, got["last"])
+    assert c["board"] and c["units"]
