@@ -99,6 +99,9 @@ worse where he left it alone, 81 -> 76%), and items fell.
 - Chosen on validation games, mean of the last three checks: board F1 + perfect boards + 0.5 x (units + items) - 0.005 x distance in gold.
 - Kept if on the held-out games perfect boards rise in all three runs and the mean board F1 doesn't fall. Third look at those games for this method.
 
+Result: dropped by the rule. Perfect boards rose in all three runs (42.8 -> 46.1%), the mean board F1 fell (39.6 -> 36.8%). The second reward's model stays, so
+the data-size test below uses the second reward, and its row C is that model.
+
 ### How much do more games help? (Hamza, 2026-12-26 night; `~/tft_data/set19/datasize.py`)
 
 Everything from scratch on fewer games, as the model in use already copied from all of them. Three runs per row; the first 40 / 80 of each seed's training games,
