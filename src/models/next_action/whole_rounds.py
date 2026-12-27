@@ -17,37 +17,50 @@ from src.models.next_action.models import collate, loss_of, scores_of
 from src.models.next_action.replay import replay
 from src.models.next_action.simulator import Round
 
-GOLD = 0.02             # off the reward for each gold more or less than he had left
+WEIGHTS = (1.0, 0.5, 0.5)       # what board, all units and items count (free_run.PARTS)
+QUIET = 0.2                     # off the reward for touching the board in a round he left it alone
+GOLD = 0.005                    # off the reward for each gold more or less than he had left
 
 
 def with_goal(rounds: list[dict], game) -> list[dict]:
-    """The rounds with what his own actions make of them in the simulator: {"before": his board at the start, "change", "gold"}."""
+    """The rounds with what his own actions make of them in the simulator: {"before": {part: at the start}, "change": {part: ...}, "gold"}."""
     out = []
     for r in rounds:
-        before, his = PARTS["board"](Round(r["start"], game, r["world"]).row), replay(r, game, until=float("inf"))[0].row
-        out.append({**r, "goal": {"before": before, "change": _change(before, PARTS["board"](his)), "gold": his["gold"]}})
+        start, his = Round(r["start"], game, r["world"]).row, replay(r, game, until=float("inf"))[0].row
+        before = {part: of(start) for part, of in PARTS.items()}
+        out.append({**r, "goal": {"before": before, "change": {part: _change(before[part], of(his)) for part, of in PARTS.items()}, "gold": his["gold"]}})
     return out
 
 
 def counts(rnd: dict, ran: dict) -> np.ndarray:
-    """Board changes in a played round: [as he made them, made, his], and the gold left over compared with his."""
-    goal, row = rnd["goal"], ran["round"].row
-    mine = _change(goal["before"], PARTS["board"](row))
-    return np.array([sum((mine & goal["change"]).values()), sum(mine.values()), sum(goal["change"].values()), row["gold"] - goal["gold"]], float)
+    """Changes in a played round, for board, all units and items: [as he made them, made, his]; last the gold left over compared with his."""
+    goal, row, out = rnd["goal"], ran["round"].row, []
+    for part, of in PARTS.items():
+        mine, his = _change(goal["before"][part], of(row)), goal["change"][part]
+        out += [sum((mine & his).values()), sum(mine.values()), sum(his.values())]
+    return np.array([*out, row["gold"] - goal["gold"]], float)
 
 
-def pooled(c: np.ndarray) -> float:
-    """F1 of all these rounds' changes together, as free_run.score has it."""
-    right, made, his = np.asarray(c).reshape(-1, 4)[:, :3].sum(0)
-    return float(2 * right / (made + his)) if made + his else 1.0
+def _by_part(c: np.ndarray) -> np.ndarray:
+    """(..., part, right / made / his)"""
+    return c[..., :-1].reshape(*c.shape[:-1], len(PARTS), 3)
 
 
-def rewards(c: np.ndarray, f: float, size: float, gold: float = GOLD) -> np.ndarray:
+def pooled(c: np.ndarray) -> np.ndarray:
+    """Per part the F1 of all these rounds' changes together, as free_run.score has it."""
+    right, made, his = _by_part(np.asarray(c)).reshape(-1, len(PARTS), 3).sum(0).T
+    return np.where(made + his > 0, 2 * right / np.maximum(made + his, 1), 1.0)
+
+
+def rewards(c: np.ndarray, f: np.ndarray, size: np.ndarray, parts=WEIGHTS, quiet: float = QUIET, gold: float = GOLD) -> np.ndarray:
     """
-    What each round does for the pooled score when that stands at f (its slope), over `size` = the changes of a usual round,
-    minus `gold` for each gold away from his. A mean of the rounds' own scores made quiet rounds weigh as much as large ones.
+    What each round does for the pooled scores when those stand at f (their slope), each over `size` = the changes of a usual
+    round and times its weight in `parts`; minus `gold` for each gold away from his, minus `quiet` once for touching a board
+    he left alone. A mean of the rounds' own scores made quiet rounds weigh as much as large ones.
     """
-    return (2 * c[..., 0] - f * (c[..., 1] + c[..., 2])) / size - gold * np.abs(c[..., 3])
+    p = _by_part(c)
+    slope = (2 * p[..., 0] - f * (p[..., 1] + p[..., 2])) / size
+    return slope @ np.asarray(parts, float) - gold * np.abs(c[..., -1]) - quiet * ((p[..., 0, 1] > 0) & (p[..., 0, 2] == 0))
 
 
 def advantages(worth: np.ndarray) -> np.ndarray:
@@ -95,7 +108,7 @@ def copying_push(model, examples: list[dict], share: float, batch: int = 128) ->
 
 
 def learn(model, rounds: list[dict], examples: list[dict], enc, game, more: dict | None = None, updates: int = 100, per: int = 32, n: int = 8,
-          lr: float = 3e-4, copy: float = 0.3, gold: float = GOLD, copy_batch: int = 512, seed: int = 0, device: str = "cuda", check=None, every: int = 20, log=None) -> dict:
+          lr: float = 3e-4, copy: float = 0.3, parts=WEIGHTS, quiet: float = QUIET, gold: float = GOLD, copy_batch: int = 512, seed: int = 0, device: str = "cuda", check=None, every: int = 20, log=None) -> dict:
     """
     rounds: with_goal(...). Each update: `per` rounds, n tries each, beside `copy` times the copying loss on `copy_batch` examples.
     check: model -> a number, asked before the first update and after every `every`; the model that does best there is kept.
@@ -104,7 +117,7 @@ def learn(model, rounds: list[dict], examples: list[dict], enc, game, more: dict
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.0)
     rng, waiting, told = np.random.default_rng(seed), [], {"reward": [], "board": [], "gold": [], "rolls": [], "check": []}
     best, kept, f = -float("inf"), None, None
-    size = max(1.0, 2 * float(np.mean([sum(r["goal"]["change"].values()) for r in rounds])))
+    size = np.maximum(1.0, [2 * np.mean([sum(r["goal"]["change"][part].values()) for r in rounds]) for part in PARTS])
     for step in range(updates + 1):
         if check and (step % every == 0 or step == updates):
             now = float(check(model))
@@ -119,7 +132,7 @@ def learn(model, rounds: list[dict], examples: list[dict], enc, game, more: dict
         got = tries(now, lambda E: scores_of(model, E, batch=1024), enc, game, n, rng, more=more)      # scores_of turns dropout off
         c = np.array([[counts(r, o) for o in g] for r, g in zip(now, got)])
         f = pooled(c) if f is None else 0.9 * f + 0.1 * pooled(c)
-        worth = rewards(c, f, size, gold)
+        worth = rewards(c, f, size, parts, quiet, gold)
         opt.zero_grad(set_to_none=True)
         model.eval()
         tries_loss(model, [o for g in got for o in g], advantages(worth).ravel(), backward=True)
@@ -129,8 +142,8 @@ def learn(model, rounds: list[dict], examples: list[dict], enc, game, more: dict
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
         told["reward"].append(float(worth.mean()))
-        told["board"].append(pooled(c))
-        told["gold"].append(float(c[..., 3].mean()))
+        told["board"].append(float(pooled(c)[0]))
+        told["gold"].append(float(c[..., -1].mean()))
         told["rolls"].append(float(np.mean([o["keys"].count(("reroll",)) for g in got for o in g])))
         if log and step % every == every - 1:
             log(f"update {step + 1}: drawn board {np.mean(told['board'][-every:]):.3f}, gold {np.mean(told['gold'][-every:]):+.1f}, rolls {np.mean(told['rolls'][-every:]):.2f}" + (f", check {told['check'][-1]}" if check else ""))

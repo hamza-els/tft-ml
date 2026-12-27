@@ -87,3 +87,14 @@ Hand-made rows, one per rule in the table, then the replay on real games. Every 
   then one look at the held-out games. They have been looked at once for the first reward, so they are a little less untouched.
 - Worth going on: as before, the held-out board score up in all three runs by more than runs differ.
 - **Result (same night): kept.** Held-out board score 33.6 -> 39.6%, up in all three runs. Items got slightly worse, as the reward doesn't see them. Numbers in CLAUDE.md.
+
+### Third try (Hamza, 2026-12-26 night): items, bench and quiet rounds
+
+The second reward lifted the board F1 (33.6 -> 39.6%) but not the share of perfect boards (43.5 -> 42.8%: better where he changed something, 11.5 -> 14.5%,
+worse where he left it alone, 81 -> 76%), and items fell.
+
+- Reward: the slopes of three pooled scores, board + 0.5 x all units + 0.5 x items, each over the changes of a usual round; minus 0.005 for each gold
+  away from his; minus a flat `quiet` for touching the board in a round he left it alone (0.2 or 0.5).
+- From the second round's weights (same validation games per seed), 300 updates.
+- Chosen on validation games, mean of the last three checks: board F1 + perfect boards + 0.5 x (units + items) - 0.005 x distance in gold.
+- Kept if on the held-out games perfect boards rise in all three runs and the mean board F1 doesn't fall. Third look at those games for this method.
