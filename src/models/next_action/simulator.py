@@ -218,7 +218,8 @@ class Round:
     def give(self, event: dict) -> bool:
         """
         Something that wasn't his choice: gold, xp, unit (name, star), item, augment; gone (name, star): a unit away;
-        off (item, name): an item back in the column; take_item: one gone from the column. False when it isn't there.
+        off (item, name): an item back in the column; lost (item, name): one gone from the unit for good;
+        on (item, name): one on the unit that was never in the column; take_item: one gone from the column. False when it isn't there.
         """
         r = self.row
         for what, v in event.items():
@@ -237,12 +238,19 @@ class Round:
                 if at is None:
                     return False
                 r[at[0]].pop(at[1])
-            elif what == "off":
+            elif what in ("off", "lost"):
                 u = next((u for u in r["board"] + r["bench"] if u["name"] == v[1] and v[0] in u["items"]), None)
                 if u is None:
                     return False
                 u["items"].remove(v[0])
-                r["bench_items"].append(v[0])
+                if what == "off":
+                    r["bench_items"].append(v[0])
+            elif what == "on":
+                same = [u for u in r["board"] + r["bench"] if u["name"] == v[1]]
+                u = max(same, key=lambda u: (int(u.get("star") or 1), len(u["items"])), default=None)
+                if u is None:
+                    return False
+                self._put_on(v[0], u)
             elif what == "take_item":
                 if v not in r["bench_items"]:
                     return False

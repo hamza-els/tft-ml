@@ -437,3 +437,54 @@ def test_a_round_trip_needs_an_item_that_stays_out_of_the_column(game):
                  *[([], {"Illaoi": [CLOAK]}, True)] * 2, *[([CLOAK], {"Illaoi": [CLOAK]}, True)] * 6)
     acts = equip_actions(rows, game)[0]
     assert not [a for a in acts if a["kind"] == "equip"]
+
+
+def test_a_reforger_takes_every_item_off_the_unit(game):
+    # 11q1c-qgT18/game_00 1607: three items gone from Swain, others in the column two seconds later
+    rows = _rows((["Reforger"], {"Swain": [BOW, "Bloodthirster"]}, True), ([], {"Swain": []}, True), ([], {"Swain": []}, True), ([VEST, "Red Buff"], {"Swain": []}, True))
+    acts, _ = equip_actions(rows, game)
+    off = [(a["item"], a["name"], a.get("via")) for a in acts if a["kind"] == "unequip"]
+    assert sorted(off) == [("Bloodthirster", "Swain", "reforged"), (BOW, "Swain", "reforged")]
+    assert all(a["confirmed"] and a["unit_frame"] == 103 for a in acts if a["kind"] == "unequip")
+
+
+def test_items_that_go_out_of_sight_were_not_taken_off(game):
+    rows = _rows(([BOW], {"Swain": [VEST]}, True), ([BOW], {"Swain": []}, True), ([BOW], {"Swain": []}, True))
+    assert [a for a in equip_actions(rows, game)[0] if a["kind"] == "unequip"] == []
+
+
+def test_a_removers_items_go_back_to_the_column(game):
+    # v2960754709/game_03 15916: Viego's emblem lands under a slot that can't be read
+    rows = _rows((["Item Remover"], {"Viego": ["Red Buff"]}, True), ([], {"Viego": []}, True), (["Item Remover", None], {"Viego": []}, True))
+    assert [(a["item"], a["via"]) for a in equip_actions(rows, game)[0] if a["kind"] == "unequip"] == [("Red Buff", "removed")]
+
+
+@pytest.mark.parametrize("before, after", [([VEST], ["Bramble Vest"]), (["Red Buff"], ["Red Buff"])])
+def test_an_item_built_in_or_held_again_was_not_taken_off(game, before, after):
+    # v2950395716/game_00 4378: the Chain Vest went into a Gargoyle Stoneplate; 4377: one row without the item
+    rows = _rows((["Reforger"], {"Ekko": before}, True))
+    rows += _rows(([], {"Ekko": after if after != before else []}, True), (["Reforger"], {"Ekko": after}, True), (["Reforger"], {"Ekko": after}, True))
+    for i, r in enumerate(rows):
+        r["frame"] = 100 + i
+    assert [a for a in equip_actions(rows, game)[0] if a.get("via") in ("reforged", "removed")] == []
+
+
+def test_the_remover_seen_in_the_hand_once(game):
+    # v2951624825/game_12 50646: the column shows it again on the next row, the item lies there for one row and is picked up
+    rows = _rows((["Item Remover"], {"Jinx": ["Red Buff"]}, True), (["Item Remover"], {"Jinx": []}, True), (["Item Remover"], {"Jinx": []}, True))
+    rows[2].update(bench_items=[], item_in_hand="Item Remover")
+    assert [(a["item"], a["via"]) for a in equip_actions(rows, game)[0] if a["kind"] == "unequip"] == [("Red Buff", "removed")]
+
+
+def test_thiefs_gloves_come_off(game):
+    # v2953440803/game_06 32466: K'Sante's gloves, with the two items they had made
+    rows = _rows((["Item Remover"], {"K'Sante": ["Edge of Night", "Blue Buff", "Thief's Gloves"]}, True),
+                 (["Item Remover"], {"K'Sante": []}, True), (["Item Remover", "Thief's Gloves"], {"K'Sante": []}, True))
+    acts, _ = equip_actions(rows, game)
+    assert [(a["kind"], a["item"], a["name"]) for a in acts] == [("unequip", "Thief's Gloves", "K'Sante")]
+
+
+def test_gloves_that_only_hide_for_a_moment_stay(game):
+    a, b = ["Edge of Night", "Blue Buff", "Thief's Gloves"], ["Edge of Night", "Blue Buff"]
+    rows = _rows(([], {"K'Sante": a}, True), ([], {"K'Sante": b}, True), ([], {"K'Sante": a}, True))
+    assert equip_actions(rows, game)[0] == []

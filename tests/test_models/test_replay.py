@@ -206,3 +206,63 @@ def test_what_the_game_puts_on_the_board_is_not_compared():
     got, = his_rounds([a, {**a, "frame": 5}, {**b, "frame": 9}, {**b, "frame": 14}], [], load_game_data("TFTSet19"))
     c = compare(replay(got, load_game_data("TFTSet19"))[0].row, got["last"])
     assert c["board"] and c["units"]
+
+
+def _held(*items):
+    return {"board": [unit("Vi", 1, list(items), hex=[0, 1])], "bench": [], "level": 4, "gold": 1}
+
+
+def test_what_thiefs_gloves_deal_is_not_his_choice():
+    assert compare(_held("Thief's Gloves", "Red Buff", "Void Staff"), _held("Thief's Gloves", "Blue Buff", "Giant Slayer"))["items"]
+    assert not compare(_held("Thief's Gloves"), _held("Red Buff"))["items"]
+
+
+def test_an_icon_that_could_not_be_read_can_be_any_item():
+    assert compare(_held("Red Buff", None), _held("Red Buff", "Void Staff"))["items"]
+    assert compare(_held("Red Buff", "Void Staff"), _held("Red Buff", None))["items"]
+    assert not compare(_held("Red Buff", None), _held("Red Buff", "Void Staff", "Blue Buff"))["items"]
+    assert not compare(_held("Red Buff", None), _held("Blue Buff"))["items"]
+
+
+def test_a_round_ends_on_a_picture_whose_items_another_agrees_on(game):
+    on, off = {"board": [unit("Vi", 1, ["Red Buff"], hex=[0, 1])]}, {"board": [unit("Vi", hex=[0, 1])]}
+    got, = his_rounds([row(1, **on), row(2, **on), row(3, **on), row(4, **off)], [], game)
+    assert got["last"]["frame"] == 3
+
+
+def test_an_item_counts_from_when_it_is_on_the_unit(game):
+    """It leaves the column when he picks it up and lands a second or two later: the round can end in between."""
+    a, b = {"board": [unit("Vi", hex=[0, 1])], "bench_items": ["Red Buff"]}, {"board": [unit("Vi", hex=[0, 1])]}
+    got, = his_rounds([row(1, **a), row(2, **a), row(6, **b), row(7, **b)], [act("equip", 6, item="Red Buff", name="Vi", unit_frame=9)], game)
+    assert compare(replay(got, game)[0].row, got["last"])["items"]
+
+
+def test_an_item_moved_from_one_unit_to_another(game):
+    a = {"board": [unit("Vi", 1, ["Red Buff"], hex=[0, 1]), unit("Jax", hex=[0, 2])]}
+    b = {"board": [unit("Vi", hex=[0, 1]), unit("Jax", 1, ["Red Buff"], hex=[0, 2])]}
+    got, = his_rounds([row(1, **a), row(2, **a), row(6, **b), row(7, **b)], [act("equip", 6, item="Red Buff", name="Jax", from_unit="Vi")], game)
+    assert compare(replay(got, game)[0].row, got["last"])["items"]
+
+
+def test_reforged_items_are_gone(game):
+    a, b = {"board": [unit("Vi", 1, ["Red Buff"], hex=[0, 1])]}, {"board": [unit("Vi", hex=[0, 1])]}
+    got, = his_rounds([row(1, **a), row(2, **a), row(6, **b), row(7, **b)], [act("unequip", 6, item="Red Buff", name="Vi", via="reforged")], game)
+    r, missed = replay(got, game)
+    assert missed == [] and compare(r.row, got["last"])["items"] and "Red Buff" not in r.row["bench_items"]
+
+
+def test_an_unreadable_icon_is_read_from_the_pictures_after(game):
+    a, b = {"board": [unit("Vi", 1, ["Red Buff", None], hex=[0, 1])]}, {"board": [unit("Vi", 1, ["Red Buff", "Blue Buff"], hex=[0, 1])]}
+    got, = his_rounds([row(1, **a), row(2, **a), row(4, **b), row(5, **b)], [], game)
+    assert sorted(got["start"]["board"][0]["items"], key=str) == ["Blue Buff", "Red Buff"]
+    got, = his_rounds([row(1, **a), row(2, **a), row(6, **b), row(7, **b)], [act("equip", 5, item="Blue Buff", name="Vi")], game)
+    assert got["start"]["board"][0]["items"] == ["Red Buff", None]      # he put something on: it may be that
+
+
+def test_an_item_that_came_onto_a_unit_from_nowhere_is_given(game):
+    """v2948418081/game_04 21966: a Bias Selector's item, never in the column. No choice the model could make."""
+    a, b = {"board": [unit("Vi", hex=[0, 1])]}, {"board": [unit("Vi", 1, ["Red Buff"], hex=[0, 1])]}
+    got, = his_rounds([row(1, **a), row(2, **a), row(6, **b), row(7, **b)],
+                      [act("equip", 6, item="Red Buff", name="Vi", confirmed=False, check="no_drop")], game)
+    assert [s.get("give") for s in got["steps"]] == [{"on": ("Red Buff", "Vi")}]
+    assert compare(replay(got, game)[0].row, got["last"])["items"]

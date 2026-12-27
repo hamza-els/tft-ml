@@ -48,6 +48,7 @@ LOOK_GAP = 10        # frames without a planning row: a fight (or a long look aw
 LOOKS = 12           # planning rows after (before) a moment in which the board must be seen the same twice
 CONSUMABLE = re.compile(r"Remover|Reforger|Duplicator|Mirrored Persona|Masterwork|Bias Selector|Record Contract"
                         r"|Anvil|Chest|Loaded Dice|Salvager|Scissors|Charm$")
+TAKES_OFF = re.compile("Reforger|Remover")
 HORN = "Bard's Horn of the Traveler"     # lies in the column while Bard is on the board without it, and leaves with him
 
 
@@ -238,7 +239,10 @@ class _Equips:
                 free = [set(self.bases(c)) & FREE_ITEM_HOLDERS for c in (old[1], items)]
                 if free[1] and not free[0]:        # Thief's Gloves went on: the items beside them are the gloves'
                     items = Counter(sorted(free[1])[:1])
-                if k and not free[0]:
+                gloves_off = bool(free[0]) and not items
+                if gloves_off:                     # the gloves themselves came off; the items they had made are gone
+                    old = (old[0], Counter(x for x in old[1] if self.base(x) in free[0]))
+                if k and (gloves_off or not free[0]):
                     made, lost = self.bases(items) - self.bases(old[1]), self.bases(old[1]) - self.bases(items)
                     if old[1]["?"] and sum(items.values()) <= sum(old[1].values()):
                         made = Counter()           # an icon that could not be read before
@@ -252,7 +256,7 @@ class _Equips:
                     losses += [{"name": name, "item": x, "since": old[0], "row": a} for x in lost.elements()]
                     off = old[1] - items
                     if off and not new_unit:
-                        offs.append({"name": name, "since": old[0], "row": a, "off": off})
+                        offs.append({"name": name, "since": old[0], "row": a, "off": off, "old": old[1], "items": items})
                 ever |= self.bases(items)
                 here = (b, items)
         return sorted(gains, key=lambda c: c["row"]), offs, losses, unread
@@ -514,13 +518,41 @@ class _Equips:
     def _emit_offs(self):
         for o in self.offs:
             hit = [b for b in self.backs if o["off"][b["item"]] and "by" not in b and self.near(b, o)]
-            for b in hit[:sum(o["off"].values())]:
-                self._off(b, self._unit(o["name"], o["since"], o["off"]), o)
+            hit = hit[:sum(o["off"].values())]
+            who = self._unit(o["name"], o["since"], o["off"])
+            for b in hit:
+                self._off(b, who, o)
+            self._taken_off(o, who, Counter(b["item"] for b in hit))
+
+    def _taken_off(self, o: dict, who: dict, listed: Counter):
+        """A Remover or a Reforger takes everything off a unit; what the column didn't show as itself went too: back into the
+        column unseen ("removed") or into other items ("reforged")."""
+        tools = [d["item"] for d in self.drops if TAKES_OFF.search(d["item"]) and self.near(d, o)]
+        tools += [t for r in self.rows[o["since"]:o["row"] + 1] if (t := r.get("item_in_hand")) and TAKES_OFF.search(t)]
+        if not tools:
+            return
+        via = "reforged" if any("Reforger" in t for t in tools) else "removed"
+        moved = Counter(l["item"] for l in self.losses if "by" in l and l["name"] == o["name"] and l["row"] == o["row"])
+        built = sum((self.parts(x) for x in (self.bases(o["items"]) - self.bases(o["old"])).elements()), Counter())
+        for x in (Counter(x for x in o["off"].elements() if x != "?") - listed).elements():
+            y = self.base(x)
+            if moved[y] or built[y]:               # straight to another unit, or a component that went into an item
+                (moved if moved[y] else built)[y] -= 1
+                continue
+            if any(self.holding(i).get(o["name"], Counter())[y] for i in self.after(o["row"]) if self.frame(i) <= self.frame(o["row"]) + MOVE):
+                continue                           # it was only out of sight
+            if self._rows_held(o["name"], y, o["since"]) <= HOVER and o["since"] - self.looks[0] >= HOVER:
+                continue                           # in the hand over the unit, never on it
+            self.out.append({"kind": "unequip", "item": x, "name": who["name"], "star": who["star"], "from": who["to"], "_row": o["row"],
+                             "state_frame": self.frame(o["since"]), "frame": self.frame(o["row"]), "unit_frame": self.frame(o["row"]),
+                             "confirmed": True, "check": "linked", "via": via})
+            self.stats[f"unequip_{via}"] += 1
 
     def _off(self, b: dict, who: dict, why: dict):
         b["by"] = why
         self.out.append({"kind": "unequip", "item": b["item"], "name": who["name"], "star": who["star"], "from": who["to"], "_row": b["row"],
-                         "state_frame": self.frame(b["before"]), "frame": self.frame(b["row"]), "confirmed": True, "check": "linked"})
+                         "state_frame": self.frame(b["before"]), "frame": self.frame(b["row"]), "confirmed": True, "check": "linked",
+                         **({"unit_frame": self.frame(why["row"])} if "row" in why else {})})
         self.stats["unequip_linked"] += 1
 
     def _round_trips(self):

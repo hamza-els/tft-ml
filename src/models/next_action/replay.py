@@ -31,8 +31,10 @@ def _outside(a: dict) -> list[dict]:
         return [{"unit": (name, int(a.get("star") or 1))}]
     if kind == "vanished" and name:
         return [{"gone": (name, int(a.get("star") or 1))}]
+    if kind == "equip" and a.get("item") and name:                     # a choice's or loot's item, never in the column
+        return [{"on": (a["item"], name)}]
     if kind == "unequip" and a.get("item") and name:
-        return [{"off": (a["item"], name)}]
+        return [{"lost" if a.get("via") == "reforged" else "off": (a["item"], name)}]
     if kind == "use_item" and a.get("item"):
         return [{"take_item": a["item"]}]
     return []
@@ -94,7 +96,8 @@ STOOD = 4                       # half seconds: a picture that stood this long n
 
 
 def _same_units(a: dict, b: dict) -> bool:
-    return _units(a["board"] + a["bench"]) == _units(b["board"] + b["bench"])
+    """The same units with the same items on them."""
+    return _units(a["board"] + a["bench"]) == _units(b["board"] + b["bench"]) and _items(a) == _items(b)
 
 
 def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
@@ -107,6 +110,8 @@ def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
         if r.get("stage") and r.get("round_num"):
             now = (int(r["stage"]), int(r["round_num"]))
         by.setdefault(now, []).append(r)
+    # an item leaves the column when he picks it up; the units show it from when it lands
+    actions = [{**a, "frame": a["unit_frame"]} if a["kind"] in ("equip", "unequip") and a.get("unit_frame") else a for a in actions]
     for rd, mine in by.items():
         seen = [r for r in mine if r.get("planning") and r.get("home_board") and r.get("gold") is not None]
         if rd is None or not seen:
@@ -117,7 +122,9 @@ def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
         sure = [r for k, r in enumerate(seen) if after.get(id(r), 0) - r["frame"] >= STOOD
                 or any(_same_units(r, q) for q in seen[max(0, k - 1):k] + seen[k + 1:k + 2])] or seen
         start, last, end = sure[0], sure[-1], mine[-1]["frame"]
-        acts = sorted((a for a in actions if a.get("confirmed") and start["frame"] < a["frame"] <= end), key=lambda a: a["frame"])
+        acts = sorted((a for a in actions if (a.get("confirmed") or a.get("check") == "no_drop") and start["frame"] < a["frame"] <= end),
+                      key=lambda a: a["frame"])
+        start = _with_icons(start, mine, [a for a in actions if a["kind"] in ("equip", "unequip") and a["frame"] <= end])
         turns = [a["frame"] for a in acts if a["kind"] == "reroll"]
         before = [a for a in actions if a.get("confirmed") and mine[0]["frame"] <= a["frame"] <= start["frame"]]
         since = max([a["frame"] for a in before if a["kind"] == "reroll"], default=mine[0]["frame"])
@@ -134,8 +141,10 @@ def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
                  "free_rerolls": sum(a["kind"] == "reroll" and bool(a.get("free")) for a in acts)}
         steps, choices = [], []
         for a in acts:
-            shop, k = sum(t < a["frame"] for t in turns), key(a)
+            shop, k = sum(t < a["frame"] for t in turns), key(a) if a.get("confirmed") else None
             if k:
+                if a.get("from_unit"):
+                    steps.append({"frame": a["frame"], "shop": shop, "give": {"off": (a["item"], a["from_unit"])}})
                 steps.append({"frame": a["frame"], "shop": shop, "key": k})
                 if k[0] == "pick":
                     choices.append(list(a.get("options") or [k[1]]))
@@ -150,6 +159,24 @@ def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
                 got["world"].outside.setdefault(s["shop"], []).append(s["give"])
         out.append(got)
     return out
+
+
+def _with_icons(start: dict, rows: list[dict], item_steps: list[dict]) -> dict:
+    """Icons that couldn't be read on the first picture, named from the nearest one that shows the unit's items whole."""
+    def named(u: dict) -> dict:
+        have = Counter(i for i in u.get("items") or [] if i)
+        if sum(have.values()) == len(u.get("items") or []):
+            return u
+        for r in sorted(rows, key=lambda r: abs(r["frame"] - start["frame"])):
+            a, b = sorted((r["frame"], start["frame"]))
+            if any(s.get("name") in (u["name"], None) and a - 4 <= s["frame"] <= b + 4 for s in item_steps):
+                break
+            for v in (r.get("board") or []) + (r.get("bench") or []) if r.get("planning") and r.get("home_board") else []:
+                its = v.get("items") or []
+                if v["name"] == u["name"] and len(its) == len(u["items"]) and all(its) and not have - Counter(its):
+                    return {**u, "items": list(its)}
+        return u
+    return {**start, **{k: [named(u) for u in start.get(k) or []] for k in ("board", "bench")}}
 
 
 def _told(step: dict) -> tuple:
@@ -190,8 +217,25 @@ def _units(units, skip=()) -> Counter:
     return Counter((u["name"], int(u.get("star") or 1)) for u in units or [] if u.get("name") and u["name"] not in skip)
 
 
+GLOVES = "Thief's Gloves"       # deals its holder two other items every round
+
+
 def _items(row: dict) -> Counter:
-    return Counter((i, u["name"]) for u in (row.get("board") or []) + (row.get("bench") or []) for i in u.get("items") or [] if i)
+    return Counter((i, u["name"]) for u in (row.get("board") or []) + (row.get("bench") or [])
+                   for i in ([GLOVES] if GLOVES in (u.get("items") or []) else u.get("items") or []) if i)
+
+
+def _unread(row: dict) -> Counter:
+    """Icons that couldn't be read, per champion."""
+    return Counter(u["name"] for u in (row.get("board") or []) + (row.get("bench") or [])
+                   if GLOVES not in (u.get("items") or []) for i in u.get("items") or [] if not i)
+
+
+def _same_items(a: dict, b: dict) -> bool:
+    """An icon that couldn't be read can be any item."""
+    x, y = _items(a), _items(b)
+    more, less = Counter(n for _, n in (x - y).elements()), Counter(n for _, n in (y - x).elements())
+    return not more - _unread(b) and not less - _unread(a)
 
 
 def compare(row: dict, real: dict) -> dict:
@@ -199,6 +243,6 @@ def compare(row: dict, real: dict) -> dict:
     skip = real.get("not_his") or ()
     return {"board": _units(row["board"], skip) == _units(real["board"], skip),
             "units": _units(row["board"] + row["bench"], skip) == _units((real.get("board") or []) + (real.get("bench") or []), skip),
-            "items": _items(row) == _items(real),
+            "items": _same_items(row, real),
             "gold": None if real.get("gold") is None else row["gold"] - real["gold"],
             "level": real.get("level") is None or int(row["level"]) == int(real["level"])}
