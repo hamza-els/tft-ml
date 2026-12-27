@@ -1608,3 +1608,47 @@ def test_a_bench_unit_read_as_another_of_its_price_is_a_reread_when_the_shop_nev
     rows = [_open(_row(10 + k, 5, with_card, bench=[(a, 1, 8)])) for k in range(3)] + [_open(_row(13 + k, 5, [None, *shop[1:]], bench=[(b, 1, 8)])) for k in range(3)]
     actions, _ = derive_actions(rows, GAME)
     assert sorted(x["kind"] for x in actions) == ["buy", "sell"]
+
+
+# --- moves with the unit out of sight in between (truth research, 2026-12-26) ---------------------------------------------
+
+def _looks(*steps):
+    """(frame, units on the board, units on the bench), two rows each."""
+    u = lambda names, at: [{"name": n, "star": 1, at: [0, k] if at == "hex" else k} for k, n in enumerate(names)]
+    return [{"frame": f + d, "planning": True, "home_board": True, "board": u(b, "hex"), "bench": u(w, "slot"), "shop_slots": ["Zoe"]}
+            for f, b, w in steps for d in (0, 0.5)]
+
+
+def test_a_unit_carried_out_of_sight_and_put_down_was_moved():
+    # v2960754709/game_03 15113: Viego leaves the bench, is on no picture for two seconds, then stands on the board
+    rows = _looks((10, ["Vi"], ["Viego"]), (12, ["Vi"], []), (16, ["Vi", "Viego"], []))
+    lost = {"kind": "reread", "name": "Viego", "to": ["h", 0, 1], "state_frame": 12.5, "frame": 16, "confirmed": False, "stretch": 1}
+    got = actions.carried([lost], rows)
+    assert [(a["kind"], a["name"], a["star"], a["state_frame"], a["frame"], a["to"], a["confirmed"]) for a in got] == [
+        ("to_board", "Viego", 1, 10.5, 16, ["h", 0, 1], True)]
+    assert [a["kind"] for a in actions.carried([], _looks((10, ["Vi"], []), (12, [], []), (14, [], ["Vi"])))] == ["to_bench"]
+
+
+def test_moves_already_known_and_new_units_are_not_moves_again():
+    rows = _looks((10, ["Vi"], ["Viego"]), (16, ["Vi", "Viego"], []))
+    move = {"kind": "to_board", "name": "Viego", "star": 1, "state_frame": 10.5, "frame": 16, "confirmed": True}
+    assert actions.carried([move], rows) == [move]
+    trade = [{"kind": k, "name": "Viego", "star": 1, "state_frame": 11, "frame": 14, "confirmed": True} for k in ("sell", "gain")]
+    assert actions.carried(trade, rows) == trade
+    assert actions.carried([], _looks((10, ["Vi"], []), (16, ["Vi", "Viego"], []))) == []
+    late = _looks((10, ["Vi"], ["Viego"]), (12, ["Vi"], []), (90, ["Vi", "Viego"], []))       # away for 39 s: not in his hand
+    assert actions.carried([], late) == []
+
+
+def test_more_moves_known_than_seen_adds_none():
+    rows = _looks((10, ["Vi"], []), (16, [], ["Vi"]))
+    moves = [{"kind": "to_bench", "name": "Vi", "star": 1, "state_frame": 11, "frame": f, "confirmed": True} for f in (12, 14)]
+    assert actions.carried(moves, rows) == moves
+
+
+def test_a_move_dated_after_the_picture_that_shows_it_is_the_same_move():
+    # v2948418081/game_04 21862: on the board from 21864.5, the step dated 21865.5
+    rows = _looks((10, [], ["Vi"]), (12, ["Vi"], []), (20, ["Vi"], []), (30, ["Vi"], []))
+    move = {"kind": "to_board", "name": "Vi", "star": 1, "state_frame": 10.5, "frame": 13, "confirmed": True}
+    assert actions.carried([move], rows) == [move]
+    assert [(a["state_frame"], a["frame"]) for a in actions.carried([], rows)] == [(10.5, 12)]

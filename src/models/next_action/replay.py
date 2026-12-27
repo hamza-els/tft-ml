@@ -30,7 +30,7 @@ def _outside(a: dict) -> list[dict]:
     if kind == "gain" and name:
         return [{"unit": (name, int(a.get("star") or 1))}]
     if kind == "vanished" and name:
-        return [{"gone": (name, int(a.get("star") or 1))}]
+        return [{"gone": (name, int(a.get("star") or 1), *(["board"] if (a.get("from") or "s")[0] == "h" else []))}]
     if kind == "equip" and a.get("item") and name:                     # a choice's or loot's item, never in the column
         return [{"on": (a["item"], name)}]
     if kind == "unequip" and a.get("item") and name:
@@ -145,6 +145,8 @@ def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
             if k:
                 if a.get("from_unit"):
                     steps.append({"frame": a["frame"], "shop": shop, "give": {"off": (a["item"], a["from_unit"])}})
+                if k[0] == "sell" and (a.get("from") or "s")[0] == "h" and _both_places(mine, a):
+                    steps.append({"frame": a["frame"], "shop": shop, "key": ("to_bench", *k[1:])})      # that copy, not the one on the bench
                 steps.append({"frame": a["frame"], "shop": shop, "key": k})
                 if k[0] == "pick":
                     choices.append(list(a.get("options") or [k[1]]))
@@ -177,6 +179,13 @@ def _with_icons(start: dict, rows: list[dict], item_steps: list[dict]) -> dict:
                     return {**u, "items": list(its)}
         return u
     return {**start, **{k: [named(u) for u in start.get(k) or []] for k in ("board", "bench")}}
+
+
+def _both_places(rows: list[dict], sale: dict) -> bool:
+    """Whether copies of the unit sold stood on the board and on the bench at once in the 5 s before the sale."""
+    return any(all(any(u["name"] == sale["name"] and int(u.get("star") or 1) == int(sale.get("star") or 1) for u in r.get(k) or [])
+                   for k in ("board", "bench"))
+               for r in rows if sale["frame"] - 10 <= r["frame"] < sale["frame"] and r.get("planning") and r.get("home_board"))
 
 
 def _told(step: dict) -> tuple:

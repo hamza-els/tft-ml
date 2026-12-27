@@ -266,3 +266,13 @@ def test_an_item_that_came_onto_a_unit_from_nowhere_is_given(game):
                       [act("equip", 6, item="Red Buff", name="Vi", confirmed=False, check="no_drop")], game)
     assert [s.get("give") for s in got["steps"]] == [{"on": ("Red Buff", "Vi")}]
     assert compare(replay(got, game)[0].row, got["last"])["items"]
+
+
+@pytest.mark.parametrize("kind", ["sell", "vanished"])
+def test_the_copy_on_the_board_is_the_one_sold(game, kind):
+    """v2968040497/game_01 7568: one Kennen fights, one sits on the bench, and the one on the board goes."""
+    a = {"board": [unit("Vi", hex=[0, 1])], "bench": [unit("Vi", slot=2)]}
+    b = {"board": [], "bench": [unit("Vi", slot=2)], "gold": 11 if kind == "sell" else 10}
+    got, = his_rounds([row(1, **a), row(2, **a), row(6, **b), row(7, **b)], [act(kind, 6, name="Vi", star=1, **{"from": ["h", 0, 1]})], game)
+    r, missed = replay(got, game)
+    assert missed == [] and compare(r.row, got["last"])["board"]

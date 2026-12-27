@@ -891,6 +891,63 @@ def placed(actions: list[dict]) -> list[dict]:
     return out
 
 
+TRADES = ("buy", "sell", "gain", "vanished", "star_up")
+STEP_LAG = 8                     # half seconds a move may be dated after the first picture that shows it
+
+
+def _places(at: dict, name: str, star: int) -> tuple[int, int]:
+    return tuple(len(x) for x in at[name, star]) if (name, star) in at else (0, 0)
+
+
+def carried(actions: list[dict], rows: list[dict]) -> list[dict]:
+    """
+    The actions with the moves of units that were in his hand, on no picture, in between: two looks (two rows that agree) at
+    most PUT_BACK_S apart show as many copies of a champion, none bought or sold between them, and another number of them
+    stands on the board than the moves already known give, for STEP_LAG at least.
+    """
+    looks = [r for r in rows if r.get("planning") and r.get("home_board") and not sell_panel(r)]
+    spots: list[dict] = []
+    for r in looks:
+        at = defaultdict(lambda: ([], []))
+        for u in r.get("board") or []:
+            at[u["name"], int(u.get("star") or 1)][0].append(["h", *u["hex"]])
+        for u in r.get("bench") or []:
+            at[u["name"], int(u.get("star") or 1)][1].append(["s", u["slot"]])
+        spots.append(at)
+    by = defaultdict(list)
+    for a in actions:
+        if a.get("name"):
+            by[a["name"]].append(a)
+    new, drop = [], set()
+    for name, star in {k for at in spots for k in at if k[0] != "_unknown"}:
+        base = odd = None              # (frame, copies on board and bench) of the last look the steps explain; the first they don't
+        for k, (r, at) in enumerate(zip(looks, spots)):
+            now = _places(at, name, star)
+            if not sum(now) or now not in [_places(spots[j], name, star) for j in (k - 1, k + 1) if 0 <= j < len(looks)]:
+                continue
+            since = [a for a in by[name] if base and base[0] < a["frame"] <= r["frame"]]
+            if base is None or sum(now) != sum(base[1]) or any(a["kind"] in TRADES for a in since):
+                base, odd = (r["frame"], now), None
+                continue
+            more = now[0] - base[1][0] - sum((a["kind"] == "to_board") - (a["kind"] == "to_bench") for a in since if (a.get("star") or 1) == star)
+            if more * (now[0] - base[1][0]) <= 0:                     # explained (moves known beyond what the pictures show stand)
+                base, odd = (r["frame"], now), None
+                continue
+            odd = odd or (r["frame"], at)
+            end = k + 1 == len(looks) or looks[k + 1]["frame"] - r["frame"] > 2 * PUT_BACK_S
+            if r["frame"] - odd[0] < STEP_LAG and not end:            # a step can be dated a moment after the picture that shows it
+                continue
+            late = [a for a in by[name] if r["frame"] < a["frame"] <= r["frame"] + STEP_LAG] if end else []
+            if odd[0] - base[0] <= 2 * PUT_BACK_S and not late:
+                to = at[name, star][0 if more > 0 else 1]
+                new += [{"kind": "to_board" if more > 0 else "to_bench", "name": name, "star": star, "from": None, "to": to[-1 - i % len(to)],
+                         "state_frame": base[0], "frame": odd[0], "source": "carried", "confirmed": True, "stretch": None, "check": "linked"}
+                        for i in range(abs(more))]
+                drop |= {id(a) for a in since if a["kind"] == "reread"}
+            base, odd = (r["frame"], now), None
+    return sorted([a for a in actions if id(a) not in drop] + new, key=lambda a: a["frame"]) if new else actions
+
+
 PUT_BACK_S = 10.0                # a unit clearly missing for longer than this was gone, not out of view
 
 
@@ -938,6 +995,12 @@ def derive_actions(rows: list[dict], game, debug: list | None = None, seen: dict
     for a in moved:
         stats[a["kind"]] += 1
         stats[a["kind"] + "_confirmed"] += bool(a["confirmed"])
+    was = Counter(a["kind"] for a in actions)
+    actions = carried(actions + moved, rows)
+    for kind in ("to_board", "to_bench", "reread"):
+        more = sum(a["kind"] == kind for a in actions) - was[kind] - sum(a["kind"] == kind for a in moved)
+        stats[kind] += more
+        stats[kind + "_confirmed"] += max(more, 0)
     for a in actions:
         a.pop("unit_state_frame", None)
     items, item_stats = equip_actions(rows, game)
@@ -948,7 +1011,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None, seen: dict
         stats[a["kind"] + "_confirmed"] += a["confirmed"]
     picks, pick_stats = pick_actions(rows, seen or {}, game)
     stats.update(pick_stats)
-    items = moved + items + [dict(a, stretch=None) for a in picks]
+    items = items + [dict(a, stretch=None) for a in picks]
     actions = sorted(actions + items, key=lambda a: a["frame"])      # each list is in order already: ties keep theirs
     return actions, stats
 
