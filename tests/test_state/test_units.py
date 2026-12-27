@@ -711,3 +711,21 @@ def test_a_unit_gone_from_an_open_slot_is_gone():
         r["bench_slots"] = _slots("Ashe", "Vi" if k < 2 else "", *[""] * 7)
     out, _ = clean_units(rows, [5] * 6)
     assert [[u["name"] for u in o["bench"]] for o in out] == [["Ashe", "Vi"]] * 2 + [["Ashe"]] * 4
+
+
+def test_a_bench_whose_bars_vanish_keeps_the_units_still_seen_in_their_slots():
+    """The last seconds of planning draw no bench bars (v2948418081/game_04 21728): the units stand there all the same."""
+    bench = [_unit("s0", "Ashe", star=2), _unit("s1", "Vi")]
+    rows = _rows([bench] * 3 + [[]] * 4)
+    for r in rows:
+        r["bench_slots"] = [["Ashe", 0.96], ["Vi", 0.95]] + [["_none", 0.8]] * 7
+    out, _ = clean_units(rows, [5] * 7)
+    assert [[(u["name"], u["star"]) for u in o["bench"]] for o in out] == [[("Ashe", 2), ("Vi", 1)]] * 7
+
+
+def test_a_slot_with_another_champion_than_its_bar_showed_keeps_nobody():
+    rows = _rows([[_unit("s0", "Ashe")]] * 3 + [[]] * 4)
+    for k, r in enumerate(rows):
+        r["bench_slots"] = [["Ashe" if k < 3 else "Vi", 0.96]] + [["_none", 0.8]] * 8
+    out, _ = clean_units(rows, [5] * 7)
+    assert [_names(o) for o in out] == [["Ashe"]] * 3 + [[]] * 4

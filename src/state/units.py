@@ -409,6 +409,7 @@ def _units_of(row: dict) -> list[dict]:
 
 
 SLOT_SURE = 0.8           # a champion or anvil read by its bench slot alone counts from this confidence on
+SLOT_SEEN = 0.9           # in planning: the champion last seen there by its bar still stands in its slot, bar or not
 SLOT_EMPTY = 0.4          # ...and an empty slot from this one (the model says "empty" with ~0.8 at most, a just
 SLOT_EMPTY_AWAY = 0.7     # emptied slot often ~0.45); higher on away boards, where the slots sit slightly off.
                           # 6 unseen games' fights, "empty" at 0.4-0.7: at home said on 6 of 3,651 readings of
@@ -917,6 +918,17 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
         # A bench slot under a tooltip, bar and all, isn't marked by a covered bar: slots_hidden.
         hidden = [bool(u and u.get("covered")) or (bench_only[k] and (at[0] == "h" or (u is None and at not in evidence[read[k]][1])))
                   or (at in under[k] and (u is None or u.get("name") == "_unknown")) for k, u in enumerate(seen)]
+        if at[0] == "s":                             # no bar, but the slot itself still shows who the bars showed there last
+            last = None
+            for k, u in enumerate(seen):
+                if u:
+                    last = u.get("name") or last
+                elif last and not bench_only[k]:
+                    got = (rows[read[k]].get("bench_slots") or [None] * 9)[int(at[1:])]
+                    if got and got[0] == last and got[1] >= SLOT_SEEN:
+                        hidden[k] = True
+                    else:
+                        last = None
         known = [k for k in range(len(seen)) if not hidden[k]]
         names = [seen[k]["name"] if seen[k] else EMPTY for k in known]
         conf_known = [w[k] * (seen[k]["p"] if seen[k] else EMPTY_WEIGHT) for k in known]

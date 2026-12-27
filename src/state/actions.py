@@ -57,6 +57,7 @@ How:
     proven() is the strict count: no assumed income, no sale without a name.
 """
 
+from bisect import bisect_left
 from collections import Counter, defaultdict
 from itertools import combinations
 
@@ -839,9 +840,18 @@ def once(actions: list[dict], rows: list[dict]) -> list[dict]:
     """
     The actions without purchases booked twice: the gold falls and the unit lands a row or two before the card leaves the
     shop, and the card's going was then a second purchase, paid for with income made up to fit (2026-12-26: ~210 of 14,207).
-    Only where the shop held one such card, no second unit was seen, and exactly the card's price was made up.
+    Only where the shop lost one such card over both, no second unit was seen, and exactly the card's price was made up.
     """
     shop = {r["frame"]: r.get("shop_slots") or [] for r in rows}
+    frames = sorted(shop)
+
+    def cards(first: dict, last: dict) -> int:
+        """How many of his cards the shop as it was after both had lost since shortly before the first."""
+        after = shop.get(last["frame"], [])
+        same = [s for f in frames[bisect_left(frames, first["frame"] - 6 * SEEN_TWICE):bisect_left(frames, last["frame"])]
+                if any(s := shop[f]) and len(s) == len(after) and all(y is None or x == y for x, y in zip(s, after))]
+        return max((s.count(last["name"]) for s in same), default=0) - after.count(last["name"])
+
     drop: set[int] = set()
     for i, b in enumerate(actions):
         if b["kind"] != "buy" or not b.get("unit_unseen") or b.get("slot") is None or not b.get("cost"):
@@ -850,7 +860,7 @@ def once(actions: list[dict], rows: list[dict]) -> list[dict]:
                         and x["gold"] == b["cost"] and id(x) not in drop), None)
         first = next((a for a in reversed(actions[:i]) if a["kind"] == "buy" and a.get("name") == b["name"] and id(a) not in drop
                       and b["frame"] - a["frame"] <= SEEN_TWICE), None)
-        if made_up is None or first is None or shop.get(first["state_frame"], []).count(b["name"]) != 1:
+        if made_up is None or first is None or cards(first, b) != 1:
             continue
         if any(x["kind"] == "reroll" and first["frame"] <= x["frame"] <= b["state_frame"] for x in actions):
             continue

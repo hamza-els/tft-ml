@@ -1507,7 +1507,9 @@ def test_a_purchase_seen_twice_counts_once():
 
 def test_a_second_purchase_stays():
     rows, acts = _twice()
-    rows[0]["shop_slots"] = ["Ekko", "Ekko"]                                    # there were two of him
+    for r in rows[:2]:
+        r["shop_slots"] = ["Ekko", "Ekko"]                                      # there were two of him, and both went
+    rows[2]["shop_slots"] = [None, None]
     assert len(actions.once(acts, rows)) == 3
     rows, acts = _twice()
     assert len(actions.once(acts[:2], rows)) == 2                               # the gold fell a second time: nothing was made up
@@ -1519,6 +1521,24 @@ def test_a_second_purchase_stays():
     rows, acts = _twice()
     acts.insert(1, {"kind": "reroll", "state_frame": 1.5, "frame": 1.5, "confirmed": True, "stretch": 8})
     assert len(actions.once(acts, rows)) == 4                                   # another shop
+
+
+def test_a_purchase_seen_twice_as_a_round_starts():
+    # v2947419635/game_02 10764: the first look at his units is from before the fight, with the old round's shop
+    rows, acts = _twice()
+    rows.insert(0, {"frame": -90, "shop_slots": ["Zoe", "Zoe"]})
+    acts[0]["state_frame"] = -90
+    assert [a["frame"] for a in actions.once(acts, rows)] == [1.5]
+
+
+def test_one_of_two_cards_bought_and_seen_twice():
+    # v2948418081/game_12 58435: two Lux in the shop, one left after both "purchases"
+    rows, acts = _twice()
+    for r, cards in zip(rows, (["Ekko", "Ekko"], ["Ekko", "Ekko"], ["Ekko", None])):
+        r["shop_slots"] = cards
+    assert [a["frame"] for a in actions.once(acts, rows)] == [1.5]
+    rows[2]["shop_slots"] = [None, None]                                        # both went
+    assert len(actions.once(acts, rows)) == 3
 
 
 # a unit always lands on the bench: seen on the board at once, he put it there (truth research, 2026-12-26)
