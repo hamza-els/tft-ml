@@ -8,6 +8,7 @@ Items put on units, as actions (Hamza, 2026-12-24): what left the item column ag
   use_item  a consumable gone from the column (Remover, Reforger, Duplicator, a Charm, ...)
 
 "via" marks the rarer ways ("round trip", "seen once", "unread icon", "unread slot"; "from_unit": straight from another unit).
+Of an unequip: "removed" = back in the column, "reforged" = gone for good (a Reforger gave another item).
 "check" says what an equip rests on: "linked" (confirmed), "no_drop" (a unit has it, nothing was seen leaving the column),
 "no_unit" (it left, no unit shows it), "no_look" (it left, and his board was not seen any more: a game's last fight).
 
