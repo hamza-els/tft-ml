@@ -2,7 +2,7 @@
 How many games does the next-action model need? Trains every model on more and more games and scores each on the same
 held-out games, whole recordings no model ever trains on (docs/superpowers/specs/2026-12-26-next-action-design.md).
 
-    python scripts/next_action_curve.py --prepare            # states + actions -> examples (once, and after re-cleaning)
+    python scripts/next_action_curve.py --prepare --vods VOD...    # states + actions -> examples (once, and after re-cleaning)
     python scripts/next_action_curve.py --held-out VOD...    # train and score; results are added to --out as they come
     python scripts/next_action_curve.py --report             # the table
 
@@ -171,7 +171,9 @@ def main():
     use_fast_cores()
     args.out.parent.mkdir(parents=True, exist_ok=True)
     if args.prepare:
-        games = [p for v in args.vods or [] for p in sorted((paths.STATES / v).glob("game_??.clean.jsonl"))]
+        if not args.vods:
+            parser.error("--prepare needs --vods: the recordings to make examples of")
+        games = [p for v in args.vods for p in sorted((paths.STATES / v).glob("game_??.clean.jsonl"))]
         with ProcessPoolExecutor(args.jobs, initializer=use_fast_cores) as pool:
             for name, used, there in pool.map(prepare_game, games):
                 print(f"  {name}: {used} of {there} states", flush=True)
