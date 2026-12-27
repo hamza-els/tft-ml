@@ -129,6 +129,8 @@ game_data:
       item_aliases:                    # listed with the emblem's own picture; what he holds is the emblem
         Heartsteel Prismatic Quest: Heartsteel Emblem
         KDA Prismatic Quest: K/DA Emblem
+      same_items:                      # another item in everything but name (Hamza): read as that one, its number in the vocabulary stays
+        Accomplice's Gloves: Thief's Gloves
     TFTSet18:
       extra_units:
         - Stonebark Tree               # Elderwood (also the Potted Stonebark augment)
@@ -332,6 +334,7 @@ unit_bar:
   artifact_min_score: 0.74             # match with an artifact's official art, its corner left out (src/vision/artifact_art.py): real ones 0.77+, others up to 0.70
   gold_frame_min: 0.30                 # a normal item with this much gold frame is its Radiant version...
   gold_frame_over: 0.20                # ...and this much more than its normal picture has (Sunfire Cape is golden)
+  laurel_min: 0.50                     # ...and the laurel in its corner: 0.59+ on 174 Radiant icons, 0.34 and 0.44 on two normal ones beside yellow scenery
   item_maybe_outline: 0.30             # some sign of an icon: counts only right before a clear item (items fill from the left)
   item_maybe_score: 0.40
   # Item classifier (src/vision/item_classifier.py): its answer is taken when this sure, else the

@@ -128,7 +128,8 @@ def hidden_bar_rows(rows: list[dict]) -> list[tuple[tuple[int, int], float]]:
 
 def read_item_offers(rows: list[dict], frames_dir: Path, reader) -> list[dict]:
     """The items offered at each anvil, chest, ... (src/vision/item_offers.py). Frames are decoded ahead in threads."""
-    items, seen = item_offers.one_spelling(load_game_data().items), []
+    game = load_game_data()
+    items, seen = item_offers.one_spelling(game.items), []
 
     def look(row):
         img = cv2.imread(str(frames_dir / frame_name(row[1])))
@@ -138,7 +139,7 @@ def read_item_offers(rows: list[dict], frames_dir: Path, reader) -> list[dict]:
     with ThreadPoolExecutor(max_workers=4) as pool:
         for (rnd, frame), img in zip(todo, pool.map(look, todo)):
             if img is not None:
-                seen.append((rnd, frame, item_offers.read_cards(img, reader, items) or []))
+                seen.append((rnd, frame, [game.canonical_item(n) for n in item_offers.read_cards(img, reader, items) or []]))
     return item_offers.offers(seen)
 
 

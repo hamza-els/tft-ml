@@ -394,6 +394,7 @@ class UnitItemReader:
                 hues.append(item_hue(img))
         self.matrix = np.stack(shapes) if shapes else None
         self.hue_matrix = np.stack(hues) if hues else None
+        self.laurel = cv2.imread(str(_ROOT / "assets" / "templates" / "hud" / "radiant_laurel_unit.png")).astype(np.float32)
         self.gold: dict[str, float] = {}                # gold already in the normal item's picture (Sunfire Cape)
         for f in folders:
             for path in f.glob("*.png"):
@@ -523,7 +524,8 @@ class UnitItemReader:
         return [[s["name"] for s in sl[:held_count(sl)]] for sl in self.slots_many(frame, bars)]
 
     def radiant(self, frame: np.ndarray, region: tuple[int, int, int, int], name: str | None) -> str | None:
-        """The name, or its Radiant version when the icon has the gold frame. Neither the model nor the
+        """The name, or its Radiant version when the icon has the gold frame and the laurel in its bottom
+        right corner (yellow scenery beside a golden icon looks like the frame). Neither the model nor the
         templates know every Radiant item. On Hamza's labels: 54 of 67 Radiant ones, 0 of 2,163 others."""
         if name not in self.gold:
             return name
@@ -533,7 +535,16 @@ class UnitItemReader:
         if patch.shape[:2] != (h + 2 * p, w + 2 * p):
             return name
         needed = max(_CFG["gold_frame_min"], self.gold[name] + _CFG["gold_frame_over"])
-        return self.game.radiant_of(name) if gold_frame(patch, p, w) >= needed else name
+        if gold_frame(patch, p, w) < needed or self.laurel_score(patch, p, w) < _CFG["laurel_min"]:
+            return name
+        return self.game.radiant_of(name)
+
+    def laurel_score(self, patch: np.ndarray, pad: int, size: int) -> float:
+        """How much an icon's bottom right corner looks like the Radiant laurel, best over 3 px either way. patch:
+        the icon with pad px around it."""
+        a, b, slack = pad + size - self.laurel.shape[0], pad + size, 3
+        corner = patch[a - slack:b + slack, a - slack:b + slack].astype(np.float32)
+        return float(cv2.matchTemplate(corner, self.laurel, cv2.TM_CCOEFF_NORMED).max())
 
     def _slots(self, frame: np.ndarray, bar: Bar, model_says: list[str | None], shifted: dict | None = None) -> list[dict]:
         out = self._matched(frame, bar, model_says, shifted)

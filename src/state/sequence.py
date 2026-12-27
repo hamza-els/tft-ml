@@ -660,7 +660,7 @@ def clean_game(rows: list[dict], augment_label: dict | None = None, seen: dict |
     hands = in_hand(rows, load_game_data())                     # src/state/in_hand.py
     units, _ = clean_units(rows, final["level"], load_game_data(), rounds, checked["gold"], held_augments, bought)
     keep_held(units, hands)
-    columns = fill_column(rows)                                 # src/state/item_column.py
+    columns = fill_column(rows, load_game_data())                                  # src/state/item_column.py
     held_items = items_in_hand(frames, columns, units_items(units, planning), load_game_data())
 
     cleaned = []

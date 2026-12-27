@@ -22,9 +22,11 @@ def _fits(column: list, whole: list) -> list | None:
     return list(ways[0]) if len(ways) == 1 else None            # two ways: which item is missing can't be told
 
 
-def fill_column(rows: list[dict]) -> list[list | None]:
-    """Per row (frame order) its bench_items with unread slots named from the nearest whole reading before, else after."""
-    out = [None if r.get("bench_items") is None else list(r["bench_items"]) for r in rows]
+def fill_column(rows: list[dict], game=None) -> list[list | None]:
+    """Per row (frame order) its bench_items with unread slots named from the nearest whole reading before, else after.
+    game: items with a second name get their one name."""
+    one = game.canonical_item if game is not None else (lambda n: n)
+    out = [None if r.get("bench_items") is None else [one(n) for n in r["bench_items"]] for r in rows]
     for order in (range(len(rows)), range(len(rows) - 1, -1, -1)):
         whole = None
         for i in order:

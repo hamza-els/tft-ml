@@ -72,6 +72,25 @@ def test_the_gold_frame_makes_it_the_radiant_version(reader):
     assert reader._slots(_frame(FIXTURES / "Warmog's Armor.png"), BAR, said)[0]["name"] == "Warmog's Armor"
 
 
+def _patch(path: Path) -> np.ndarray:
+    """A frame with a 33 px crop, its surroundings included, at the first item slot."""
+    frame = np.zeros((1080, 1920, 3), np.uint8)
+    x, y, w, h = BAR.item_regions()[0]
+    frame[y - 4:y + h + 4, x - 4:x + w + 4] = cv2.imread(str(path))
+    return frame
+
+
+@pytest.mark.parametrize("icon", sorted((FIXTURES / "gold_scenery").glob("*.png")), ids=lambda p: p.stem)
+def test_golden_scenery_beside_a_golden_icon_is_no_radiant_frame(reader, icon):
+    """Hamza's item check, 2026-12-27: normal Hands of Justice (11q1c-qgT18/game_03 16682, v2948418081/game_11 55834.5)."""
+    assert reader.radiant(_patch(icon), BAR.item_regions()[0], "Hand Of Justice") == "Hand Of Justice"
+
+
+def test_a_radiant_icon_has_its_laurel_with_its_surroundings_too(reader):
+    region = BAR.item_regions()[0]
+    assert reader.radiant(_patch(FIXTURES / "Radiant Warmog's Armor.png"), region, "Warmog's Armor") == "Radiant Warmog's Armor"
+
+
 def test_another_sets_new_items_are_not_loaded():
     r = UnitItemReader(use_model=False, game=G18)
     assert "Gold Collector" not in r.names and "Heartsteel Emblem" not in r.emblems

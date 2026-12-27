@@ -347,4 +347,5 @@ def load_game_data(set_name: str | None = None) -> GameData:
     game = GameData(json.loads(path.read_text(encoding="utf-8")), items, extra, augments, aliases,
                     own.get("max_level", 10), own.get("cloned") or (), own.get("split_forms") or ())
     game.item_aliases.update(second_names)
+    game.item_aliases.update(own.get("same_items") or {})          # these stay in game.items: trained models hold item numbers
     return game
