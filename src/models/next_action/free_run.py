@@ -27,19 +27,27 @@ def dealt_shops(rounds: list[dict]) -> dict[int, list]:
     return {k: v for k, v in out.items() if v}
 
 
-def play(rounds: list[dict], scores, enc, game, most: int = MOST, more: dict | None = None) -> list[dict]:
+def play(rounds: list[dict], scores, enc, game, most: int = MOST, more: dict | None = None,
+         draw: np.random.Generator | None = None, keep: bool = False, luck: list[int] | None = None) -> list[dict]:
     """
     Every round (replay.his_rounds) played from its start, always the choice with the highest score. scores: examples -> one
     array per example (models.scores_of, scoring.simple_rules). more: dealt_shops of other games. Per round {"round": the simulator, "keys", "capped"}.
+    draw: choices are drawn by their probabilities (softmax of the scores) instead. keep: "seen" too, an example per choice with
+    the one taken as its target. luck: per round the number that decides which shops are dealt.
     """
-    out = [{"round": Round(r["start"], game, replace(r["world"], more=more or {}, seed=i)), "keys": [], "capped": False} for i, r in enumerate(rounds)]
+    out = [{"round": Round(r["start"], game, replace(r["world"], more=more or {}, seed=luck[i] if luck else i)), "keys": [], "capped": False,
+            **({"seen": []} if keep else {})} for i, r in enumerate(rounds)]
     while True:
         open_ = [o for o in out if not o["round"].over]
         if not open_:
             return out
         seen = [enc.view(o["round"].row, o["round"].options(), o["keys"]) for o in open_]
         for o, e, s in zip(open_, seen, scores(seen)):
-            key = e["keys"][int(np.argmax(s))]
+            at = int(np.argmax(s if draw is None else s + draw.gumbel(size=len(s))))
+            key = e["keys"][at]
+            if keep:
+                e["target"][at] = 1
+                o["seen"].append(e)
             if not o["round"].do(key):
                 raise RuntimeError(f"{key} was offered but isn't possible")
             o["keys"].append(key)

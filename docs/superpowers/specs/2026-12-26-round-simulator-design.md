@@ -62,3 +62,17 @@ An equally good but different board counts as wrong: this measures playing like 
 ## Tests
 
 Hand-made rows, one per rule in the table, then the replay on real games. Every bug found gets a test that fails first.
+
+## Step 4: training on whole rounds, a small test (Hamza's go, 2026-12-26 evening)
+
+`src/models/next_action/whole_rounds.py`. The trained big model plays rounds of the training games in the simulator and learns from how they end.
+
+- **Tries:** each round is played 8 times, every choice drawn by its probability. All tries of a round are dealt the same shops past
+  his last one, so luck doesn't decide which try was better; the next time the round comes up they are others.
+- **Reward:** how well the board changes match his (F1 with 1 added above and below, so a round he left alone scores too), minus 0.02
+  for each gold less than he had left. What he had = the replay of his own actions, so it can always be reached. Only rounds whose replay is clean.
+- **Learning:** REINFORCE; each try against the mean of the round's other tries. Dropout is off for this part, as while playing.
+  The normal copying loss on his examples runs beside it and holds the model near his play.
+- **Choosing:** settings and when to stop only by the validation games of each run. The 34 held-out games are scored once, at the end.
+- **Worth going on** if the held-out board score rises in all three runs by more than runs differ among themselves; else dropped.
+- Not in it: learning to win (no fights, no placement), a second network that guesses the reward.
