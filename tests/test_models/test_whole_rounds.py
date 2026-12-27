@@ -5,9 +5,9 @@ import torch
 
 from src.models.next_action.examples import Encoder
 from src.models.next_action.free_run import play
-from src.models.next_action.models import Transformer, scores_of
+from src.models.next_action.models import Transformer, collate, loss_of, scores_of
 from src.models.next_action.replay import his_rounds
-from src.models.next_action.whole_rounds import advantages, learn, reward, tries, tries_loss, with_goal
+from src.models.next_action.whole_rounds import advantages, copying_push, learn, reward, tries, tries_loss, with_goal
 from test_models.test_free_run import likes, row, rounds
 
 
@@ -97,6 +97,17 @@ def test_loss_in_parts_gives_the_same_push(game, enc):
     a.eval(), b.eval()
     tries_loss(a, two, adv).backward()
     tries_loss(b, two, adv, batch=1, backward=True)
+    for p, q in zip(a.parameters(), b.parameters()):
+        assert (p.grad is None) == (q.grad is None) and (p.grad is None or torch.allclose(p.grad, q.grad, atol=1e-5))
+
+
+def test_copying_in_parts_gives_the_same_push(game, enc):
+    a, b = small(enc), small(enc)
+    seen = [e for w in ((("buy", "Vi"), "to_board", "end"), ("buy", "to_board", "end")) for e in play(rounds(game), likes(*w), enc, game, keep=True)[0]["seen"]]
+    a.eval(), b.eval()
+    whole = collate(seen)
+    (0.3 * loss_of(a(whole), whole["target"], whole["cand_pad"])).backward()
+    copying_push(b, seen, 0.3, batch=3)
     for p, q in zip(a.parameters(), b.parameters()):
         assert (p.grad is None) == (q.grad is None) and (p.grad is None or torch.allclose(p.grad, q.grad, atol=1e-5))
 

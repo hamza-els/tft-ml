@@ -50,7 +50,7 @@ def tries(rounds: list[dict], scores, enc, game, n: int, rng: np.random.Generato
     return [out[i:i + n] for i in range(0, len(out), n)]
 
 
-def tries_loss(model, played: list[dict], adv: np.ndarray, batch: int = 512, backward: bool = False):
+def tries_loss(model, played: list[dict], adv: np.ndarray, batch: int = 128, backward: bool = False):
     """
     Minus the log probability of each try's choices times how good the try was, per try. backward: the gradient is made
     part by part, so any number of choices fits into memory.
@@ -70,6 +70,15 @@ def tries_loss(model, played: list[dict], adv: np.ndarray, batch: int = 512, bac
             loss = loss.detach()
         total = total + loss
     return total
+
+
+def copying_push(model, examples: list[dict], share: float, batch: int = 128) -> None:
+    """The gradient of `share` times the copying loss on all examples together, made part by part."""
+    device = next(model.parameters()).device
+    for i in range(0, len(examples), batch):
+        part = examples[i:i + batch]
+        b = collate(part, device)
+        (share * len(part) / len(examples) * loss_of(model(b), b["target"], b["cand_pad"])).backward()
 
 
 def learn(model, rounds: list[dict], examples: list[dict], enc, game, more: dict | None = None, updates: int = 100, per: int = 32, n: int = 8,
@@ -100,8 +109,7 @@ def learn(model, rounds: list[dict], examples: list[dict], enc, game, more: dict
         tries_loss(model, [o for g in got for o in g], advantages(rewards).ravel(), backward=True)
         if copy and examples:
             model.train()
-            b = collate([examples[i] for i in rng.integers(0, len(examples), copy_batch)], device)
-            (copy * loss_of(model(b), b["target"], b["cand_pad"])).backward()
+            copying_push(model, [examples[i] for i in rng.integers(0, len(examples), copy_batch)], copy)
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
         told["reward"].append(float(rewards.mean()))
