@@ -97,6 +97,19 @@ def test_onto_a_full_board_only_as_a_swap(game):
     assert names(r.row["board"]) == [("Jax", 1)] and ("buy", "Zac") in r.options()
 
 
+def test_one_too_many_of_only_new_units_is_no_dead_end(game):
+    r = at(game, level=1, **shop(("Vi", 5), ("Jax", 2)))
+    for key in (("buy", "Vi"), ("to_board", "Vi", 1), ("buy", "Jax"), ("to_board", "Jax", 1)):
+        assert r.do(key)
+    assert r.over_full                                                          # everybody came with this shop: each way off undoes something
+    assert set(r.options()) == {("to_bench", "Vi", 1), ("to_bench", "Jax", 1), ("sell", "Vi", 1), ("sell", "Jax", 1)}
+
+
+def test_one_too_many_that_cannot_be_named_can_still_end(game):
+    r = at(game, level=1, board=[unit("_unknown", 1, hex=[0, 1]), unit("_unknown", 1, hex=[0, 2])])
+    assert r.over_full and r.options() == [("end",)]
+
+
 def test_what_undoes_a_choice_of_the_same_shop_is_not_offered(game):
     r = at(game, World(shops=[None, [("Zac", 1)]]), bench=[unit("Jax", 1, slot=0)])
     r.do(("to_board", "Jax", 1))

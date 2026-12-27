@@ -75,10 +75,12 @@ class Round:
     def options(self) -> list[tuple]:
         if self.over:
             return []
-        can = [k for k in choices(self.row, self.game, self.cards()) if self._possible(k) and self._undo(k) not in self._done]
+        possible = [k for k in choices(self.row, self.game, self.cards()) if self._possible(k)]
+        can = [k for k in possible if self._undo(k) not in self._done]
         if self.over_full:
             on = {(u["name"], int(u.get("star") or 1)) for u in self.row["board"]}
-            can = [k for k in can if k[0] in ("to_bench", "sell") and k[1:] in on]
+            off = [k for k in possible if k[0] in ("to_bench", "sell") and k[1:] in on]
+            can = [k for k in off if k in can] or off or [("end",)]              # everybody new: then undoing it is the only way out
         return can
 
     @staticmethod
