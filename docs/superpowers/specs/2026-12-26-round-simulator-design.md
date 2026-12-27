@@ -98,3 +98,20 @@ worse where he left it alone, 81 -> 76%), and items fell.
 - From the second round's weights (same validation games per seed), 300 updates.
 - Chosen on validation games, mean of the last three checks: board F1 + perfect boards + 0.5 x (units + items) - 0.005 x distance in gold.
 - Kept if on the held-out games perfect boards rise in all three runs and the mean board F1 doesn't fall. Third look at those games for this method.
+
+### How much do more games help? (Hamza, 2026-12-26 night; `~/tft_data/set19/datasize.py`)
+
+Everything from scratch on fewer games, as the model in use already copied from all of them. Three runs per row; the first 40 / 80 of each seed's training games,
+so the sizes are nested. The 15 validation games per seed are the same for every row, which leaves 138 games to train on in the row "all 153".
+
+| | Copying | Whole rounds |
+|---|---|---|
+| A | 40 | same 40 |
+| B | 80 | same 80 |
+| C | 138 | 138 |
+| D | 40 | 138 |
+
+- Same model, updates, learning rate and reward (the one that wins the third try). Shops dealt past his last one come from the row's own training games
+  while training; validation and the held-out games use the pool of all 153 for every row.
+- Read as: only a gap of about 2 points of board F1 that shows in all three runs counts. A -> B -> C is the curve; D near C would mean that whole rounds
+  need the games and copying doesn't.
