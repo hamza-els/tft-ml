@@ -76,3 +76,4 @@ Hand-made rows, one per rule in the table, then the replay on real games. Every 
 - **Choosing:** settings and when to stop only by the validation games of each run. The 34 held-out games are scored once, at the end.
 - **Worth going on** if the held-out board score rises in all three runs by more than runs differ among themselves; else dropped.
 - Not in it: learning to win (no fights, no placement), a second network that guesses the reward.
+- **Result (same night): dropped.** Held-out board score 33.6 -> 29.9%, down in all three runs; it stops overspending but does too little. Numbers in CLAUDE.md.
