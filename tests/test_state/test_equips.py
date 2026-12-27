@@ -488,3 +488,11 @@ def test_gloves_that_only_hide_for_a_moment_stay(game):
     a, b = ["Edge of Night", "Blue Buff", "Thief's Gloves"], ["Edge of Night", "Blue Buff"]
     rows = _rows(([], {"K'Sante": a}, True), ([], {"K'Sante": b}, True), ([], {"K'Sante": a}, True))
     assert equip_actions(rows, game)[0] == []
+
+
+@pytest.mark.parametrize("lies, hand", [(["Red Buff"], None), ([None], None), ([], "Red Buff")])
+def test_an_item_seen_off_the_unit_for_one_row_was_taken_off(game, lies, hand):
+    # y9MEXIgsZhw/game_04 19443: no Remover seen in the hand, the item lies in the column for one row
+    rows = _rows((["Item Remover"], {"Sett": ["Red Buff"]}, True), (["Item Remover"], {"Sett": []}, True), (["Item Remover"], {"Sett": []}, True))
+    rows[4].update(bench_items=["Item Remover", *lies], item_in_hand=hand)
+    assert [(a["item"], a["name"], a["via"]) for a in equip_actions(rows, game)[0] if a["kind"] == "unequip"] == [("Red Buff", "Sett", "removed")]

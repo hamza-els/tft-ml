@@ -529,13 +529,13 @@ class _Equips:
         column unseen ("removed") or into other items ("reforged")."""
         tools = [d["item"] for d in self.drops if TAKES_OFF.search(d["item"]) and self.near(d, o)]
         tools += [t for r in self.rows[o["since"]:o["row"] + 1] if (t := r.get("item_in_hand")) and TAKES_OFF.search(t)]
-        if not tools:
-            return
         via = "reforged" if any("Reforger" in t for t in tools) else "removed"
         moved = Counter(l["item"] for l in self.losses if "by" in l and l["name"] == o["name"] and l["row"] == o["row"])
         built = sum((self.parts(x) for x in (self.bases(o["items"]) - self.bases(o["old"])).elements()), Counter())
         for x in (Counter(x for x in o["off"].elements() if x != "?") - listed).elements():
             y = self.base(x)
+            if not tools and not self._lay_there(x, o):
+                continue
             if moved[y] or built[y]:               # straight to another unit, or a component that went into an item
                 (moved if moved[y] else built)[y] -= 1
                 continue
@@ -547,6 +547,17 @@ class _Equips:
                              "state_frame": self.frame(o["since"]), "frame": self.frame(o["row"]), "unit_frame": self.frame(o["row"]),
                              "confirmed": True, "check": "linked", "via": via})
             self.stats[f"unequip_{via}"] += 1
+
+    def _lay_there(self, item: str, o: dict) -> bool:
+        """Whether the item (or a slot that can't be read) was in the column, or the item in his hand, on any row right after."""
+        old = self.rows[o["since"]].get("bench_items") or []
+        for r in self.rows[o["since"] + 1:]:
+            if r["frame"] > self.frame(o["row"]) + SLACK:
+                return False
+            new = (r.get("bench_items") or []) if _his_column(r) else []
+            if r.get("item_in_hand") == item or any(new.count(x) > old.count(x) for x in (item, None)) and len(new) > len(old):
+                return True
+        return False
 
     def _off(self, b: dict, who: dict, why: dict):
         b["by"] = why

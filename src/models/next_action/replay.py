@@ -230,7 +230,8 @@ GLOVES = "Thief's Gloves"       # deals its holder two other items every round
 
 
 def _items(row: dict) -> Counter:
-    return Counter((i, u["name"]) for u in (row.get("board") or []) + (row.get("bench") or [])
+    """(item, holder); a Radiant item as its normal one, the shine is easily missed; of Thief's Gloves the gloves alone."""
+    return Counter((i.removeprefix("Radiant "), u["name"]) for u in (row.get("board") or []) + (row.get("bench") or [])
                    for i in ([GLOVES] if GLOVES in (u.get("items") or []) else u.get("items") or []) if i)
 
 

@@ -276,3 +276,10 @@ def test_the_copy_on_the_board_is_the_one_sold(game, kind):
     got, = his_rounds([row(1, **a), row(2, **a), row(6, **b), row(7, **b)], [act(kind, 6, name="Vi", star=1, **{"from": ["h", 0, 1]})], game)
     r, missed = replay(got, game)
     assert missed == [] and compare(r.row, got["last"])["board"]
+
+
+def test_the_shine_of_a_radiant_item_is_not_compared(game):
+    """nkFgoUAcU-w/game_06 31690: one Warmog's Armor read Radiant and normal in turn."""
+    a, b = {"board": [unit("Vi", 1, ["Radiant Warmog's Armor"], hex=[0, 1])]}, {"board": [unit("Vi", 1, ["Warmog's Armor"], hex=[0, 1])]}
+    got, = his_rounds([row(1, **a), row(2, **a), row(6, **b), row(7, **b)], [], game)
+    assert compare(replay(got, game)[0].row, got["last"])["items"]
