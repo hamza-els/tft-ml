@@ -21,6 +21,7 @@ import numpy as np
 FILE = Path(__file__).resolve().parents[2] / "assets" / "templates" / "hp_digits.npz"
 ROW0, ROW_PITCH, OWN_EXTRA = 193, 80, 10     # eight rows; the own row is taller and pushes those below it down
 OWN_BOX = (1779, 0, 44, 24)                  # his number: x, y from the row's top, w, h (his ring starts at 1824)
+OWN_PAST = 3                                 # the last 0 of "100" ends up to 3 px past the box: it is followed that far
 OWN_MIDDLE, OWN_TOP = (21, 33), (2, 5)       # where the number sits in that box: 4,000 Set 19 numbers 26-31 and 2-4, Set 18 from 22
 ROW_BOX = (1812, -8, 54, 32)                 # another player's number with its frame
 BRIGHT = 170
@@ -55,8 +56,21 @@ def _number(patches: list[np.ndarray], pictures: np.ndarray, alike: float) -> in
     return value if value <= MAX_HP and (len(digits) == 1 or digits[0]) else None
 
 
-def own_patches(box: np.ndarray) -> list[np.ndarray] | None:
-    """The digits of his number's box, or None when it holds anything but one to three tall digits (names are lower)."""
+def _whole(part: tuple, wide: np.ndarray) -> tuple:
+    """A digit cut by the box's right edge as it goes on in the wider strip; as it was if it runs into something there."""
+    x, y, w, h, _ = part
+    if x + w < OWN_BOX[2] or wide.shape[1] <= OWN_BOX[2]:
+        return part
+    more = [p for p in _parts(wide > BRIGHT) if p[0] == x and p[1] == y]
+    return more[0] if len(more) == 1 and more[0][2] <= 13 and more[0][3] == h else part
+
+
+def own_patches(strip: np.ndarray) -> list[np.ndarray] | None:
+    """
+    The digits of his number's box, or None when it holds anything but one to three tall digits (names are lower).
+    With OWN_PAST more columns a last digit reaching over the box's edge is taken whole.
+    """
+    box = strip[:, :OWN_BOX[2]]
     parts = [p for p in _parts(box > BRIGHT) if p[4] >= 8]
     if not 1 <= len(parts) <= 3 or not all(14 <= p[3] <= 18 and p[2] <= 13 for p in parts):
         return None
@@ -65,7 +79,8 @@ def own_patches(box: np.ndarray) -> list[np.ndarray] | None:
         return None
     if any(b[0] - (a[0] + a[2]) > 7 for a, b in zip(parts, parts[1:])):
         return None
-    return [_patch(box, p, (13, 18)) for p in parts]
+    last = _whole(parts[-1], strip)
+    return [_patch(box, p, (13, 18)) for p in parts[:-1]] + [_patch(box if last is parts[-1] else strip, last, (13, 18))]
 
 
 def own_row(gray: np.ndarray) -> tuple[int, int] | None:
@@ -74,7 +89,7 @@ def own_row(gray: np.ndarray) -> tuple[int, int] | None:
     found = []
     for i in range(8):
         y = ROW0 + ROW_PITCH * i + dy
-        patches = own_patches(gray[y:y + h, x:x + w])
+        patches = own_patches(gray[y:y + h, x:x + w + OWN_PAST])
         value = _number(patches, _pictures()[0], 0.3) if patches else None
         if value is not None:
             found.append((i, value))

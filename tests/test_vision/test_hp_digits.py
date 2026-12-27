@@ -2,6 +2,7 @@
 from pathlib import Path
 
 import cv2
+import numpy as np
 import pytest
 
 from src.vision import hp_digits
@@ -63,3 +64,25 @@ def test_a_digit_that_is_not_where_his_number_sits_is_none(x, y):
     """Same game: a 1 at the box's edge (57822) and a 7 four pixels low on a unit's panel (60148) were his HP."""
     assert hp_digits.own_row(_drawn([(1, 25)])) == (0, 1)
     assert hp_digits.own_row(_drawn([(1, x)], y=y)) is None
+
+
+def test_a_last_digit_cut_by_the_boxs_edge_is_compared_whole():
+    """shoma, 2026-12-27: the last 0 of "100" ends 3 px past the box, matched at 0.28 and left HP empty through stage 1."""
+    strip = cv2.imread(str(Path(__file__).parents[1] / "fixtures" / "hp_own_100.png"), 0)
+    gray = np.zeros((1080, 1920), np.uint8)
+    y = hp_digits.ROW0 + 2 * hp_digits.ROW_PITCH
+    gray[y:y + strip.shape[0], hp_digits.OWN_BOX[0]:hp_digits.OWN_BOX[0] + strip.shape[1]] = strip
+    assert hp_digits.own_row(gray) == (2, 100)
+    x, _, w, h = hp_digits.OWN_BOX
+    patches = hp_digits.own_patches(gray[y:y + h, x:x + w + hp_digits.OWN_PAST])
+    assert (np.stack(patches) @ hp_digits._pictures()[0].T).max(axis=1).min() > .8
+
+
+def test_a_bright_ring_just_past_the_number_doesnt_join_it():
+    """The glowing portrait ring starts 4 px past the box (12 more of shoma's and k3soju's "100"s)."""
+    strip = cv2.imread(str(Path(__file__).parents[1] / "fixtures" / "hp_own_100.png"), 0)
+    x, _, w, h = hp_digits.OWN_BOX
+    strip[:, w + 3:] = 230
+    gray = np.zeros((1080, 1920), np.uint8)
+    gray[hp_digits.ROW0:hp_digits.ROW0 + h, x:x + strip.shape[1]] = strip
+    assert hp_digits.own_row(gray) == (0, 100)
