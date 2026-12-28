@@ -66,3 +66,15 @@ def test_a_name_that_comes_back_was_never_rerolled():
     assert on_card(["Golden Gamble+", three, bare, three]) == ["Golden Gamble+", three]
     assert on_card(["Golden Gamble+", "Giant and Mighty"]) == ["Golden Gamble+", "Giant and Mighty"]
     assert on_card([]) == []
+
+
+def test_two_augments_spelled_alike_are_told_apart_by_the_other_cards():
+    """"TONS of Stats!" is prismatic, "Tons of Stats!" gold; the card's text can't show which, the cards beside it can."""
+    pick = lambda *cards: [{"round": "3-2", "cards": [list(c) for c in cards]}]
+    prismatic = pick(["Classical Circlet", "Golden Gamble+"], ["Giant and Mighty", "Tons of Stats!"], ["Sword Overflow"])    # v2948143748/game_08
+    gold = pick(["Gilded Steel"], ["Beltsmith II", "TONS of Stats!"], ["Espresso"])                                         # v2948143748/game_06
+    assert ao.by_tier(prismatic, GAME.augments)[0]["cards"][1] == ["Giant and Mighty", "TONS of Stats!"]
+    assert ao.by_tier(gold, GAME.augments)[0]["cards"][1] == ["Beltsmith II", "Tons of Stats!"]
+    alone = pick(["Tons of Stats!"], [], [])
+    assert ao.by_tier(alone, GAME.augments) == alone                    # nothing beside it: left as read
+    assert ao.by_tier(pick(["Gilded Steel"], ["Espresso"], []), GAME.augments) == pick(["Gilded Steel"], ["Espresso"], [])

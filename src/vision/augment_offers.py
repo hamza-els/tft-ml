@@ -12,6 +12,7 @@ without the stream overlay "taken" (the bar's icons named among the offered augm
 
 import difflib
 import re
+from collections import Counter
 
 import cv2
 import numpy as np
@@ -80,6 +81,25 @@ def picks(seen: list[tuple[tuple[int, int], list[str | None]]]) -> list[dict]:
             if name and (not names or names[-1] != name):
                 names.append(name)
     return [{"round": f"{p[0]}-{p[1]}", "cards": [on_card(names) for names in out[p]]} for p in PICKS if p in out and any(out[p])]
+
+
+def by_tier(picks: list[dict], augments: dict) -> list[dict]:
+    """
+    Two augments whose names differ in capitals only ("TONS of Stats!" prismatic, "Tons of Stats!" gold) can't be told
+    apart by a card's text, but one choice offers one tier: the name of the tier most other cards of the pick have.
+    """
+    tier = lambda n: ((augments.get(n) or {}).get("tiers") or [None])[0]
+    alike = {}
+    for n in augments:
+        alike.setdefault(_norm(n), []).append(n)
+    twins = {n: names for names in alike.values() if len(names) > 1 for n in names}
+    out = []
+    for pick in picks:
+        beside = Counter(tier(n) for names in pick["cards"] for n in names if n not in twins and tier(n))
+        want = beside.most_common(1)[0][0] if beside else None
+        right = lambda n: next((t for t in twins.get(n, ()) if tier(t) == want), n)
+        out.append({**pick, "cards": [[right(n) for n in names] for names in pick["cards"]]})
+    return out
 
 
 def last_offer(pick: dict) -> list[str | None]:

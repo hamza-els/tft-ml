@@ -112,7 +112,7 @@ def read_offers(rows: list[dict], frames_dir: Path, reader) -> list[dict]:
         cards = augment_offers.read_cards(img, reader, names) if img is not None else None
         if cards:
             seen.append((rnd, cards))
-    return augment_offers.picks(seen)
+    return augment_offers.by_tier(augment_offers.picks(seen), names)
 
 
 def hidden_bar_rows(rows: list[dict]) -> list[tuple[tuple[int, int], float]]:

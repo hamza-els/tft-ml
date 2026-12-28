@@ -459,3 +459,13 @@ def test_nothing_is_taken_from_a_frame_of_the_games_replayed_start():
     rows = _rows(stage=[5, 6, 6, 6, None, 1, 5, 6, 6], round_num=[7, 1, 1, 1, None, 1, 7, 1, 1],
                  hp=[9, 5, 5, 5, None, 100, None, None, None], level=[9, 9, 9, 9, None, 1, 9, 9, 9])
     assert _col(clean_game(rows), "hp") == [9] + [5] * 8
+
+
+def test_the_bars_colour_tells_the_two_tons_of_stats_apart():
+    """One icon, two augments: gold "Tons of Stats!", prismatic "TONS of Stats!" (v2948143748, five games)."""
+    from src.state.sequence import augment_name
+    for template in ("TONS_of_Stats__0", "TONS_of_Stats__1"):
+        assert augment_name(template, "gold") == "Tons of Stats!"
+        assert augment_name(template, "prismatic") == augment_name(template, None) == "TONS of Stats!"
+    assert augment_name("Capital_Gains_II__0", "silver") == "Capital Gains"          # game_09: silver on the bar and on the card
+    assert augment_name("Capital_Gains_II__0", "gold") == "Capital Gains II"
