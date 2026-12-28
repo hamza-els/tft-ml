@@ -106,6 +106,8 @@ Only the new set counts now. The full-frame Set 18 VODs were deleted on 2026-12-
 - The unnamed column icons were named by Claude on 2026-12-24, `item_009` later from its tooltip: **Fearless Charm** (template and the 3 games holding it renamed, old files `~/tft_data/backup/item_009_2026-12-24_before_rename`). Hamza has not checked them (`name_column_items.py`).
 - No Wisps in Set 19; their rules only react to the brown special card and stay silent.
 
+- **Deleted on 2026-12-27 (Hamza's word, 15.4 GB; list `~/tft_data/logs/cleanup_2026-12-27.txt`):** the Set 19 state backups older than `set19_2026-12-26_before_truth` (`six_vods_*`, `six_games_*`), all `<vod>_states_*` backups of Set 18 (the Set 18 states themselves stay), the clips in `~/tft_data/set19/twitch`, the data of the speed tests in `~/tft_data/experiments`, the pictures of the Set 18 fight detector (its weights stay) and an old copy of the next-action training data. Where this file names one of these as a backup, it is gone. Every model has a kept copy.
+
 ## Action reader work, Set 18 (2026-12-04 to 2026-12-23, over)
 
 It was developed on the 11 Set 18 full-frame VODs (now deleted). The plan further below was paused at 5c(4). `~/tft_vods_temp/fps_test` is gone too.
