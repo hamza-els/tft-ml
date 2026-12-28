@@ -19,6 +19,17 @@ Not in it: several rounds, fights, opponents, hexes, winning. It learns to play 
    nobody plays; and the search has to be written and tuned from scratch.
 3. More reinforcement learning on the next-action model. Stays possible, and is what this has to beat.
 
+## What counts as the end: the start of the next round (Hamza, 2026-12-28)
+
+Players don't always finish in planning and go on during the fight. In 60 random games 21% of the buys, 33% of the sells and 46% of the items put on units have a frame outside planning
+(rerolls and board moves ~1%, as the board is locked). Between the last planning frame and the next round's start the units (board and bench) differ in 983 of 1,514 rounds (65%),
+the board alone in 183 (12%); gifts and misreads are in these numbers too. So a round runs from its start to the **start of the next one**, and a play is compared with what stands there.
+
+What the game itself does in between is not the player's doing: income, streak gold, 2 XP, loot, carousel and augment gifts. It is taken from the recording
+and given to **every** end alike, the real one and the 31 others; given to the real one only it would be a giveaway. A star-up that such a gift completes counts for all of them too.
+Where the replayed actions don't lead to the next start that was read, the round is left out of the judge's training. How many rounds that costs is counted first.
+In the simulator, actions during the fight are played with the last shop, without board moves.
+
 ## How one decision is made
 
 1. **Propose:** the next-action model plays the rest of the round ~60 times from here, drawing its actions by chance.
@@ -33,7 +44,7 @@ Copies other players hold are unknown, so contested units look easier to hit tha
 ## The judge (`src/models/next_action/judge.py`)
 
 - **State encoder:** the transformer of the next-action model, starting from its weights. Tried once without them too, to see whether they help.
-- **End encoder:** the board as a set of units (name, star, items; the board embedding below), the bench the same way, level and gold.
+- **End encoder:** the whole state at the next round's start (the state embedding below).
 - **Score:** dot product of the two (fast), or one transformer reading both (cross-encoder, slower, usually better). Both are tried; validation decides.
 - **Training:** contrastive (InfoNCE). For a state the player's real end and 31 ends of plays by the next-action model from the same state;
   softmax over the 32 scores, cross-entropy on the real one. One example per shop the player saw, from clean rounds only.
@@ -48,27 +59,44 @@ What can go wrong:
 - **Stale negatives.** After the next-action model is trained again, the 31 ends are made again.
 - **Little data.** ~8,000 rounds, several examples each that are close relatives. Training, validation and test are split by game; early stopping on validation.
 
-## The board embedding (`src/models/next_action/board_space.py`)
+## The state embedding (`src/models/next_action/board_space.py`)
 
-Similar boards get similar numbers, as words do in a language model: a board as a set of units -> 64 numbers. Trained on all games but validation and test ones, by
+Similar states get similar numbers, as words do in a language model. **Everything we collect goes in** (Hamza, 2026-12-28): board and bench units with star, items and hex, unequipped items,
+gold, level, XP, HP, the others' HP, streak, augments, shop, stage and round. Out come 64 numbers for the board and 64 for the whole state. Trained on all games but validation and test ones, by
 
-- **fill in the blank:** hide a unit, guess its name and star from the rest;
-- **same game:** boards one or two rounds apart close together, those of other games far apart.
+- **fill in the blank:** hide any part (a unit, an item, the gold, the level, ...), guess it from the rest;
+- **same game:** states one or two rounds apart close together, those of other games far apart.
+
+A useless field is not simply ignored by the model; it can be a shortcut. Augments and the others' HP alone say which game a state is from, so "same game" could be solved without looking at a unit. Therefore:
+
+- every field is hidden at random in training, in "same game" the ones that give the game away most of the time;
+- in the judge's *ends*, fields the simulator can't make for all 32 alike (HP after the fight, the next shop, hexes) are left out. The *situation* gets everything, his HP at the round's start included;
+  the HP after the fight can't go into the ends: it is known for the real one only, and would give it away;
+- each group of fields is also taken out once on validation games: what doesn't help goes.
 
 Star is an input of its own and part of the guess: by company alone, Akali at 1 and 2 stars would look the same.
 
 It has two uses: the judge's end encoder starts from it, and it gives the distance for near misses. For the second, three measures are compared: exact count (name and star), matching the
-units of two boards in pairs, and the distance between the 64 numbers. **Hamza decides which is right:** 60 sets of three boards, "is A closer to B or to C, or can't tell?", 30 at random
+units of two boards in pairs, and the distance between the 64 numbers of the board. **Hamza decides which is right:** 60 sets of three boards, "is A closer to B or to C, or can't tell?", 30 at random
 and 30 where the measures disagree, 10 of all shown twice. Only clear differences count; on a tie matching in pairs, which can be explained.
 
 The **reported board score stays the exact count of changes**, comparable with everything so far and not to be fooled by odd boards.
+
+## Extra data: round starts only (Hamza, 2026-12-28)
+
+For the state embedding, and for a first training of the judge's encoders, no actions are needed, only the state at each round's start. So a recording can be read by jumping
+from round start to round start: a few frames each (3-5, as cleaning compares neighbouring frames), and only the pieces of the stream around them downloaded, as `sample_vods.py` does.
+
+It gives start -> next start for many more games and players. It doesn't give the shops in between, rolls, the order of actions or the gold check, so it can't train the next-action model
+or be replayed in the simulator, and its readings are less safe. An addition to full reading, not a replacement.
+Test before using it: 3 recordings already read in full, read this way too; time taken, and share of round starts with the same units, items, gold and level. Not part of the current run.
 
 ## Order, and when to stop
 
 1. **Are good plans in there? (no training)** 60 plays a round of ~40 validation games with `whole2_g0.005` and with the copying model, on the player's shops.
    Reported: board score of a plain play, of the best of 8 / 16 / 60, each the closest to the player's real end. Best of 60 at 60% or more: go on. Below that the proposals are the problem, not the choosing.
    The best of 60 is a ceiling, no judge reaches it.
-2. **Embedding**, and the 60 sets for Hamza.
+2. **Embedding**, and the 60 sets for Hamza. The test of reading round starts only fits here.
 3. **Judge**, trained with the big retraining. Before it plays: how often does it put the real end first of 32, against chance (3%), against the next-action model's own ranking and against the end-only control.
 4. **Playing** validation games for all settings; then one look at the mixed test games. Kept if the board score beats the best next-action model of that retraining by more than the
    margin of error, and rounds left alone and rolls don't get worse.
@@ -78,5 +106,5 @@ Speed: a decision within ~2 s on the laptop, for the overlay. ~60 + 8 x 16 plays
 ## Tests
 
 Hand-made rounds, each failing before the code exists: "end now" is always among the choices; the same actions in another order are one choice; the recording's later shops
-don't change the decision; the same seed gives the same decision; one lucky play doesn't outweigh fifteen bad ones; the real end is replayed in the simulator; a board against itself has distance 0,
+don't change the decision; the same seed gives the same decision; one lucky play doesn't outweigh fifteen bad ones; the real end is replayed in the simulator; income and gifts between rounds are in all 32 ends or in none; a purchase in the fight counts for the round before it; a board against itself has distance 0,
 the order of units doesn't matter, Akali at 1 star is closer to Akali at 2 than to another champion, but not at 0.
