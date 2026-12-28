@@ -22,6 +22,8 @@ FOLDER = Path(__file__).resolve().parents[2] / "assets" / "templates" / f"trait_
 X0, Y0, W, H = 55, 250, 280, 540              # the panel on a 1080p frame
 ROWS, PITCH, FIRST = 9, 53, 33                # row centres inside it
 SHIFTS = (0, 54)                              # one or two item columns
+SHIFTED = (-4, 50)                            # the same in a game whose left side sits 4 px further left (1 of 347)
+FEW = 3                                       # rows; only below that the shifted places are tried
 NAME_Y, NAME_W = (-19, 4), 140
 NAME_X = {"on": 82, "off": 58}
 COUNT = {"on": (53, 30, (-13, 14)), "off": (59, 13, (3, 22))}     # x, width, rows
@@ -68,7 +70,10 @@ class TraitPanel:
         crop = frame[Y0:Y0 + H, X0:X0 + W]
         t = _strokes(crop if crop.ndim == 2 else cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY))
         t = np.pad(t, ((0, 0), (0, SHIFTS[1] + NAME_X["on"] + NAME_W - W + 8)))
-        best = max((self._rows(t, dx) for dx in SHIFTS), key=lambda rows: sum(r is not None for r in rows))
+        read = lambda rows: sum(r is not None for r in rows)
+        best = max((self._rows(t, dx) for dx in SHIFTS), key=read)
+        if read(best) < FEW:
+            best = max((best, *(self._rows(t, dx) for dx in SHIFTED)), key=read)
         found = [i for i, r in enumerate(best) if r]
         if not found:
             return None

@@ -40,6 +40,8 @@ PANELS = {
     "p11": ({"Hyperpop": 5, "Hype Man": 1, "Arcanist": 2, "Frontman": 2, "Choreographer": 1, "Hitmaker": 1, "Swiftstriker": 1, "Rock": 1}, 0),
     "p12": ({"True Damage": 5, "Emo": 1, "Freestyle": 1, "Hitmaker": 2, "Slayer": 2, "Heartsteel": 1, "Bodyguard": 1, "Juggernaut": 1, "Prodigy": 1}, 0),
     "p13": ({"Rising Star": 1, "K/DA": 12, "Prodigy": 2, "Bodyguard": 2, "Juggernaut": 2, "Encore": 1, "Manager": 1, "Collab": 1, "True Damage": 1}, 0),
+    # 2026-12-28: v2966342014/game_10, where the whole left side sits 4 px further left
+    "p14": ({"Juggernaut": 4, "Beach Pop": 3, "Trickshot": 2, "Arcanist": 2, "Pentakill": 2, "Rock": 2, "Collab": 1, "Ionic Spark": 1}, 0),
 }
 
 
