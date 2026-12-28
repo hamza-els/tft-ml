@@ -96,6 +96,7 @@ planning board forward: the units only move during combat and come back.
 from bisect import bisect_left
 from collections import Counter, defaultdict
 
+from src.state.game_data import split_form
 from src.state.items import track_items
 from src.state.required_level import too_early, without_too_early
 from src.state.trait_fit import fitter
@@ -1129,7 +1130,7 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
     votes: dict[str, Counter] = defaultdict(Counter)
     for row in rows:
         for u in (row.get("units_raw") or []) + (row.get("bench_raw") or []):
-            if u.get("form"):
+            if u.get("form") and split_form(u["form"])[0] == u["name"]:      # not a reading renamed since
                 votes[u["name"]][u["form"]] += u["p"]
     for o in out if votes else ():
         for u in o["board"] + o["bench"]:

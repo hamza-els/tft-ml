@@ -147,9 +147,11 @@ class GameData:
         return c.cost if c else 0
 
     def traits_of(self, name: str | None, form: str | None = None) -> tuple[str, ...]:
-        """A champion's own traits, those of the form he has where it is known; () for anything else."""
+        """A champion's own traits, those of the form he has where it is known; () for anything else.
+        Another champion's form counts for nothing (a misread renamed since kept it; states stored before 2026-12-28)."""
         c = self.champions.get(name)
-        return self.forms.get(form) or (c.traits if c else ())
+        own = form and name and split_form(form)[0] == split_form(name)[0]
+        return (self.forms.get(form) if own else None) or (c.traits if c else ())
 
     def item_kind(self, name: str | None) -> str:
         """'component', 'completed' (built from two components), or 'other' (also unknown icons)."""

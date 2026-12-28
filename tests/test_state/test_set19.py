@@ -53,3 +53,26 @@ def test_a_costly_name_on_a_half_covered_shop_card_is_no_other_mode():
                  "shop_kinds": [kind, "champion", "champion", "champion", "champion"], "shop_prices": [price, 1, 1, 1, 1]} for f in range(5)]
     assert special_mode(rows(None, None), G19) == (None, "")
     assert special_mode(rows("champion", 4), G19)[0] == "choncc"                  # the card itself, seen whole
+
+
+KDA = "Akali (K/DA)"
+
+
+def test_a_form_belongs_to_its_own_champion_only():
+    """Ekko carrying Akali's form (a misread renamed since) had her traits in 170 of 330 games (2026-12-28)."""
+    ekko, akali = G19.champions["Ekko"].traits, G19.forms[KDA]
+    assert set(ekko) != set(akali)
+    assert G19.traits_of("Ekko", KDA) == tuple(ekko)
+    assert G19.traits_of("Akali", KDA) == akali and G19.traits_of(KDA, KDA) == akali
+    board = [{"name": "Ekko", "star": 1, "items": [], "form": KDA}]
+    assert G19.trait_counts(["Ekko"], board) == {t: 1 for t in ekko}
+
+
+def test_a_renamed_misread_gives_no_other_champion_its_form():
+    from src.state.units import clean_units
+    def unit(name, at, **k): return {"at": at, "name": name, "p": 0.95, "star": 1, "items": [], **k}
+    rows = [{"frame": i, "time_sec": i / 2, "stage": 3, "round_num": 2, "home_board": True, "in_game": True, "timer_fill": 0.9 - i / 50,
+             "units_raw": [unit("Ekko", "h03", **({"form": KDA} if i == 4 else {})), unit("Akali", "h05", form=KDA)]} for i in range(12)]
+    out, _ = clean_units(rows, [6] * 12, G19)
+    seen = {(u["name"], u.get("form")) for o in out for u in o["board"]}
+    assert seen == {("Ekko", None), ("Akali", KDA)}
