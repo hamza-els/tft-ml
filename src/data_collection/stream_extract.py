@@ -49,6 +49,7 @@ after: it grows the templates in game order across the whole VOD.
 import json
 import logging
 import multiprocessing
+import os
 import queue as queue_mod
 import re
 import shutil
@@ -275,23 +276,69 @@ class _Run:
 # (board = counter 552 of 645 against 548 of 643). The graphics card decodes to the
 # same files, but the CPU does 31x real time and leaves the card to the unit reading.
 _DECODE = ["-skip_frame", "noref"]
+# The card's own decoder beside the processor's (2026-12-27): it takes a third of the processor time, and its pictures
+# are byte for byte the same by way of yuv420p (400 of 400 at four places of v2951534354; from nv12 straight to bgr24
+# none is). All stretches go to the card, so that the processor is left to the readers: with three of each, 40 s a mix,
+# none / one / all three on the card saved 19 / 25 / 28x real time while 10 / 11 / 27 frames a second were read.
+_ON_CARD = ["-hwaccel", "cuda", "-hwaccel_output_format", "cuda", "-extra_hw_frames", "4"]
+_CARD = False                # does this process decode on the card?
 
 
-def _ffmpeg_cmd(video: str, start: float, seconds: float) -> list[str]:
-    return [imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", *_DECODE, "-ss", f"{start:.3f}", "-i", video,
-            "-t", f"{seconds:.3f}", "-vf", f"fps={EXTRACT_FPS}", "-f", "rawvideo", "-pix_fmt", "bgr24", "pipe:1"]
+def _ffmpeg_cmd(video: str, start: float, seconds: float, card: bool = False) -> list[str]:
+    return [imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", *(_ON_CARD if card else []), *_DECODE,
+            "-ss", f"{start:.3f}", "-i", video, "-t", f"{seconds:.3f}",
+            "-vf", f"fps={EXTRACT_FPS}" + (",hwdownload,format=nv12,format=yuv420p" if card else ""),
+            "-f", "rawvideo", "-pix_fmt", "bgr24", "pipe:1"]
 
 
-def _ffmpeg_frames(video: str, start: float, end: float):
-    """Raw BGR frames at EXTRACT_FPS from start to end seconds, with their frame numbers."""
-    proc = subprocess.Popen(_ffmpeg_cmd(video, start, end - start), stdout=subprocess.PIPE,
+def card_decodes(video: str) -> bool:
+    """Whether the graphics card can decode this video (never when the run was told to leave the card alone)."""
+    if os.environ.get("CUDA_VISIBLE_DEVICES") == "-1":
+        return False
+    cmd = _ffmpeg_cmd(video, 0.0, 1.0, card=True)
+    try:
+        done = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return done.returncode == 0 and len(done.stdout) >= W * H * 3
+
+
+def _start_decoder(card: bool) -> None:
+    """First thing in a decoding worker. card: decode on the graphics card."""
+    global _CARD
+    use_fast_cores()
+    cv2.setNumThreads(1)                     # the workers side by side fill the processor; more threads only get in each other's way
+    _CARD = card
+
+
+def _start_reader() -> None:
+    """First thing in a reading worker."""
+    use_fast_cores()
+    cv2.setNumThreads(1)                     # three readers: 25.8 -> 22.8 ms a frame (2026-12-27)
+
+
+def _ffmpeg_frames(video: str, start: float, end: float, card: bool | None = None):
+    """
+    Raw BGR frames at EXTRACT_FPS from start to end seconds, with their frame numbers. card: decode on the graphics
+    card (None: as this worker was told); should it stop early, the processor goes on from there.
+    """
+    card = _CARD if card is None else card
+    n = 0
+    for n, frame in enumerate(_decoded(video, start, end, card), 1):
+        yield frame_no(start + (n - 1) / EXTRACT_FPS), frame
+    if card and n < round((end - start) * EXTRACT_FPS) - 1:              # also at the video's end, where nothing follows
+        for k, frame in enumerate(_decoded(video, start + n / EXTRACT_FPS, end, False), n):
+            yield frame_no(start + k / EXTRACT_FPS), frame
+
+
+def _decoded(video: str, start: float, end: float, card: bool):
+    """The frames of one ffmpeg."""
+    proc = subprocess.Popen(_ffmpeg_cmd(video, start, end - start, card), stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL, bufsize=0)
     use_fast_cores(proc.pid)
-    k = 0
     try:
         while (frame := _read_frame(proc.stdout)) is not None:
-            yield frame_no(start + k / EXTRACT_FPS), frame
-            k += 1
+            yield frame
     finally:
         proc.stdout.close()
         proc.wait()
@@ -583,8 +630,10 @@ def stream_extract(video: str, out_dir: str, workers: int = 3, log=print, states
     manager = multiprocessing.Manager() if reading else None
     done_q = manager.Queue() if reading else None
     n_decode = max(1, min(workers, len(ranges)))
-    decode_pool = ProcessPoolExecutor(max_workers=n_decode, initializer=use_fast_cores)
-    read_pool = ProcessPoolExecutor(max_workers=max(read_jobs, read_jobs_decoding), initializer=use_fast_cores) if reading else None
+    card = card_decodes(video)
+    log(f"  decoding on the {'graphics card' if card else 'processor'}")
+    decode_pool = ProcessPoolExecutor(max_workers=n_decode, initializer=_start_decoder, initargs=(card,))
+    read_pool = ProcessPoolExecutor(max_workers=max(read_jobs, read_jobs_decoding), initializer=_start_reader) if reading else None
     reads: dict = {}                       # run name -> result dict, or an exception
     t_decode = t_read_tail = None
     try:

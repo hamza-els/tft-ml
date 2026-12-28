@@ -222,14 +222,59 @@ def test_every_game_is_read_with_as_many_readers_as_fit(tmp_path, monkeypatch, c
             now[0] -= 1
         (Path(states) / f"{Path(folder).name}.jsonl").write_text("{}")
         return {"states_s": 1, "overlay_s": 1, "units_s": 1, "overlay": {}}
-    monkeypatch.setattr(se, "ProcessPoolExecutor", lambda max_workers, initializer: ThreadPoolExecutor(max_workers))
+    monkeypatch.setattr(se, "ProcessPoolExecutor", lambda max_workers, initializer, initargs=(): ThreadPoolExecutor(max_workers))
     monkeypatch.setattr(se.multiprocessing, "Manager", lambda: SimpleNamespace(Queue=queue.Queue, shutdown=lambda: None))
     monkeypatch.setattr(se, "probe", lambda video, workers: ([], 100.0))
     monkeypatch.setattr(se, "decode_ranges", lambda samples, duration: [(0, 40_000), (40_000, 80_000)])
     monkeypatch.setattr(se, "stream_range", decode)
     monkeypatch.setattr(se, "read_run", read)
+    monkeypatch.setattr(se, "card_decodes", lambda video: False)
     monkeypatch.setattr(se, "free_memory", lambda: (10.0, commit))
     got = se.stream_extract("v.mp4", str(tmp_path / "f"), log=lambda *_: None, states_dir=str(tmp_path / "s"), read_jobs=3)
     assert got["read"] and len(got["games"]) == 6
     assert sorted(p.name for p in (tmp_path / "s").glob("game_??.jsonl")) == [f"game_{i:02d}.jsonl" for i in range(6)]
     assert max(seen) == most
+
+
+# ── decoding on the graphics card ───────────────────────────────────────────
+
+def test_the_card_hands_its_pictures_over_in_the_processors_format():
+    """Straight from nv12 to bgr24 every picture differs from the processor's; by way of yuv420p none does."""
+    cmd = se._ffmpeg_cmd("v.mp4", 10.0, 5.0, card=True)
+    assert cmd[cmd.index("-hwaccel") + 1] == "cuda" and cmd.index("-hwaccel") < cmd.index("-i")
+    assert cmd[cmd.index("-vf") + 1] == "fps=4.0,hwdownload,format=nv12,format=yuv420p"
+    assert cmd[cmd.index("-skip_frame") + 1] == "noref"
+    assert "-hwaccel" not in se._ffmpeg_cmd("v.mp4", 10.0, 5.0)
+
+
+def test_where_the_card_stops_the_processor_goes_on(tmp_path, monkeypatch):
+    video = _clip(tmp_path / "v.mp4")
+    whole = [(n, int(f[540, 960, 0])) for n, f in se._ffmpeg_frames(video, 0.5, 2.5)]
+    plain = se._ffmpeg_cmd
+
+    def broken(v, start, seconds, card=False):          # a card that gives up after 3 pictures
+        cmd = plain(v, start, seconds)
+        return cmd[:-1] + ["-frames:v", "3", cmd[-1]] if card else cmd
+
+    monkeypatch.setattr(se, "_ffmpeg_cmd", broken)
+    assert [(n, int(f[540, 960, 0])) for n, f in se._ffmpeg_frames(video, 0.5, 2.5, card=True)] == whole
+
+
+def test_a_worker_decodes_where_it_was_told_to(tmp_path, monkeypatch):
+    asked = []
+    monkeypatch.setattr(se, "_decoded", lambda v, a, b, card: asked.append(card) or iter(()))
+    monkeypatch.setattr(se, "_CARD", False)
+    before = se.cv2.getNumThreads()
+    try:
+        for card in (True, False):
+            asked.clear()
+            se._start_decoder(card)
+            list(se._ffmpeg_frames("v.mp4", 0.0, 1.0))
+            assert asked[0] is card
+    finally:
+        se.cv2.setNumThreads(before)
+
+
+def test_a_run_told_to_leave_the_card_alone_does_not_decode_on_it(monkeypatch):
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "-1")
+    assert not se.card_decodes("v.mp4")

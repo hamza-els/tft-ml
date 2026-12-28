@@ -51,7 +51,7 @@ import subprocess
 import tempfile
 import time
 
-from src.utils import paths
+from src.utils import local_copy, paths
 from src.utils.fast_cores import use_fast_cores
 from src.utils.videos import video_id
 
@@ -64,13 +64,14 @@ LOG = paths.LOGS / "process_vods.log"
 ES_CONTINUOUS, ES_SYSTEM_REQUIRED, ES_DISPLAY_REQUIRED = 0x80000000, 0x00000001, 0x00000002
 
 
-def run(step: str, args: list[str]) -> bool:
+def run(step: str, args: list[str], root: Path | None = None) -> bool:
+    """Run one step script. root: where its code is taken from (default: the repo)."""
     start = time.time()
     with open(LOG, "a", encoding="utf-8") as log:
         log.write(f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')}  {step}\n")
         log.flush()
         env = dict(os.environ, PYTHONIOENCODING="utf-8")
-        result = subprocess.run([sys.executable, *args], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, env=env)
+        result = subprocess.run([sys.executable, *args], cwd=root or ROOT, stdout=log, stderr=subprocess.STDOUT, env=env)
     mins = (time.time() - start) / 60
     status = "ok" if result.returncode == 0 else f"FAILED (exit {result.returncode})"
     print(f"    {step:<22} {status}  ({mins:.0f} min)", flush=True)
@@ -204,7 +205,8 @@ def process(url: str, next_url: str | None = None) -> bool:
         # This VOD's own download is over: fetch the next one while this one is taken apart and read.
         start_prefetch(next_url)
         if not run("split + dedup" + " + read" * ("--stream-read" in first),
-                   ["scripts/run_pipeline.py", "--urls", single, *first, *COOKIES]):
+                   ["scripts/run_pipeline.py", "--urls", single, *first, *COOKIES],
+                   root=local_copy.refresh()):               # off the local disk: through Drive its readers start 20-30 min late
             return False
     finally:
         os.unlink(single)

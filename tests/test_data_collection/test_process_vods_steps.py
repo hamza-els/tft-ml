@@ -1,5 +1,13 @@
 """Which step scripts process_vods.py runs for a VOD."""
+import pytest
+
 from scripts import process_vods
+
+
+@pytest.fixture(autouse=True)
+def copied(monkeypatch, tmp_path):
+    """No test copies the whole repo."""
+    monkeypatch.setattr(process_vods.local_copy, "refresh", lambda: tmp_path / "copy")
 
 
 def _names(**opts):
@@ -24,7 +32,7 @@ def test_the_next_video_downloads_while_this_one_is_read(monkeypatch, tmp_path):
     monkeypatch.setattr(process_vods, "FRAMES", tmp_path / "frames")
     monkeypatch.setattr(process_vods, "STATES", tmp_path / "states")
 
-    def run(step, args):
+    def run(step, args, root=None):
         did.append((step, "--download-only" in args))
         if step == "split + dedup + read":
             (tmp_path / "frames" / "one" / "game_00").mkdir(parents=True)
@@ -40,7 +48,7 @@ def test_a_failed_download_goes_no_further(monkeypatch, tmp_path):
     did = []
     monkeypatch.setattr(process_vods, "FRAMES", tmp_path / "frames")
     monkeypatch.setattr(process_vods, "STATES", tmp_path / "states")
-    monkeypatch.setattr(process_vods, "run", lambda step, args: did.append(step) and False)
+    monkeypatch.setattr(process_vods, "run", lambda step, args, root=None: did.append(step) and False)
     monkeypatch.setattr(process_vods, "_log_tail", lambda: "")
     monkeypatch.setattr(process_vods, "start_prefetch", lambda url: did.append("next"))
     assert process_vods.process("https://x/watch?v=one", "https://x/watch?v=two") is False
@@ -53,7 +61,7 @@ def _finished(monkeypatch, tmp_path, thin):
     monkeypatch.setattr(process_vods, "STATES", tmp_path / "states")
     monkeypatch.setitem(process_vods.OPTS, "thin", thin)
 
-    def run(step, args):
+    def run(step, args, root=None):
         did.append((step, (tmp_path / "states" / "one" / ".done").exists()))
         (tmp_path / "frames" / "one" / "game_00").mkdir(parents=True, exist_ok=True)
         (tmp_path / "states" / "one").mkdir(parents=True, exist_ok=True)
@@ -72,3 +80,20 @@ def test_frames_go_last_once_everything_is_saved(monkeypatch, tmp_path):
 
 def test_frames_stay_without_the_option(monkeypatch, tmp_path):
     assert "thin frames" not in [s for s, _ in _finished(monkeypatch, tmp_path, thin=False)]
+
+
+def test_only_the_reading_step_runs_from_the_local_copy(monkeypatch, tmp_path):
+    """The other steps write into the repo (labels, templates): in the copy that would be lost."""
+    roots = {}
+    monkeypatch.setattr(process_vods, "FRAMES", tmp_path / "frames")
+    monkeypatch.setattr(process_vods, "STATES", tmp_path / "states")
+
+    def run(step, args, root=None):
+        roots[step] = root
+        (tmp_path / "frames" / "one" / "game_00").mkdir(parents=True, exist_ok=True)
+        (tmp_path / "states" / "one").mkdir(parents=True, exist_ok=True)
+        return True
+    monkeypatch.setattr(process_vods, "run", run)
+    assert process_vods.process("https://x/watch?v=one")
+    assert {step for step, root in roots.items() if root == tmp_path / "copy"} == {"split + dedup + read"}
+    assert len(roots) > 4

@@ -39,7 +39,7 @@ def _load():
         raise FileNotFoundError(f"no shop card templates in {_DIR}")
     mask = cv2.imread(str(_DIR / "special_mask.png"), cv2.IMREAD_GRAYSCALE) > 127
     digits = {int(p.stem[6:]): cv2.imread(str(p), cv2.IMREAD_GRAYSCALE) for p in sorted(_DIR.glob("digit_*.png"))}
-    return special.astype(np.int16), mask, cv2.imread(str(_DIR / "empty.png")).astype(np.int16), digits
+    return special, mask, cv2.imread(str(_DIR / "empty.png")), digits
 
 
 _SPECIAL, _MASK, _EMPTY, _DIGITS = _load()
@@ -74,19 +74,24 @@ def _dark_strip(slot: np.ndarray) -> bool:
     return max(b, g, r) < STRIP_MAX and r >= STRIP_RED * b
 
 
+def _off(slot: np.ndarray, picture: np.ndarray) -> np.ndarray:
+    """Per pixel, how far the slot is from a picture in the channel where they differ most."""
+    b, g, r = cv2.split(cv2.absdiff(slot, picture))
+    return cv2.max(cv2.max(b, g), r)
+
+
 def read_cards(frame: np.ndarray, dx: int = 0) -> tuple[list[str | None], list[int | None]]:
     """(kind, price) of the five shop slots, left to right. dx: the bottom bar's shift (HudState.bottom_dx)."""
     kinds, prices = [], []
     for k in range(5):
         x = X0 + dx + PITCH * k
         slot = frame[Y0:Y1, x:x + WIDTH]
-        img = slot.astype(np.int16)
         kind = price = None
-        if np.abs(img - _EMPTY).max(axis=2).mean() <= EMPTY_MAX:
+        if _off(slot, _EMPTY).mean() <= EMPTY_MAX:
             kind = "empty"
         else:
             price = _price(slot)
-            if np.abs(img - _SPECIAL).max(axis=2)[_MASK].mean() <= SPECIAL_MAX or (price is not None and _dark_strip(slot)):
+            if _off(slot, _SPECIAL)[_MASK].mean() <= SPECIAL_MAX or (price is not None and _dark_strip(slot)):
                 kind = "special"
             elif price is not None:
                 kind = "champion"
