@@ -637,7 +637,10 @@ def clean_game(rows: list[dict], augment_label: dict | None = None, seen: dict |
         "xp_needed": _monotonic(raw["xp_needed"], increasing=True),
         "streak": _despike_read(raw["streak"]),
     }
-    checked["xp_current"] = _xp_readings(_despike(raw["xp_current"]), _forward_fill(checked["level"]))
+    # as much XP as the level needs would be the next level: a misread ("2/6" read as "21/6")
+    xp = [None if x is not None and need is not None and x >= need else x
+          for x, need in zip(raw["xp_current"], raw["xp_needed"])]
+    checked["xp_current"] = _xp_readings(_despike(xp), _forward_fill(checked["level"]))
     final = {k: _forward_fill(v) for k, v in checked.items()}
 
     home = home_board_rows(rows)

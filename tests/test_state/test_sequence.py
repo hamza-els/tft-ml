@@ -469,3 +469,11 @@ def test_the_bars_colour_tells_the_two_tons_of_stats_apart():
         assert augment_name(template, "prismatic") == augment_name(template, None) == "TONS of Stats!"
     assert augment_name("Capital_Gains_II__0", "silver") == "Capital Gains"          # game_09: silver on the bar and on the card
     assert augment_name("Capital_Gains_II__0", "gold") == "Capital Gains II"
+
+
+def test_xp_at_or_above_what_the_level_needs_is_a_misread():
+    """ "2/6" read as "21/6" on some frames (shoma, v2959917226/game_12): kept, it hid the real XP for the rest of the level."""
+    xp = [2, 2, 21, 21, 21, 4, 4]
+    rows = [{"frame": 100 + i, "stage": 2, "round_num": 1, "level": 3, "xp_current": x, "xp_needed": 6, "gold": 14}
+            for i, x in enumerate(xp)]
+    assert [r["xp_current"] for r in clean_game(rows)] == [2, 2, 2, 2, 2, 4, 4]
