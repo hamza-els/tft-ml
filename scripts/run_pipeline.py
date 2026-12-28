@@ -13,6 +13,7 @@ Usage:
     python scripts/run_pipeline.py --no-split     # keep one flat folder per VOD
 """
 
+import shutil
 import sys
 import ctypes
 import subprocess
@@ -163,6 +164,23 @@ def _mark_done(local_dir: Path, step: str):
         f.write(step + "\n")
 
 
+def extracted_untracked(folder: Path) -> bool:
+    """
+    A folder from before step tracking existed: frames on disk then mean extraction finished. Not with a step
+    record, and not with the working folders of a streaming pass (s00_run_00): that one was stopped midway.
+    """
+    return (folder.exists() and not (folder / STEPS_FILE).exists() and not any(folder.glob("s??_run_*"))
+            and any(folder.rglob("frame_*.jpg")))
+
+
+def clear_stopped_stream(folder: Path) -> int:
+    """Removes what a stopped streaming pass left, before the video is gone through again; how many runs."""
+    stale = [p for p in folder.glob("s??_run_*") if p.is_dir()]
+    for run in stale:
+        shutil.rmtree(run)
+    return len(stale)
+
+
 def process_url(
     url: str,
     ffmpeg: str,
@@ -190,10 +208,7 @@ def process_url(
     local_dir = LOCAL_TEMP / video_id
     wanted = ["extract"] + (["split"] if split else []) + (["dedup"] if dedup else [])
     done = _steps_done(local_dir)
-    # Folders from before step tracking existed: frames on disk means extraction finished.
-    # Only without a step record: an interrupted extraction also leaves frames on disk.
-    if ("extract" not in done and not (local_dir / STEPS_FILE).exists()
-            and local_dir.exists() and any(local_dir.rglob("frame_*.jpg"))):
+    if "extract" not in done and extracted_untracked(local_dir):
         done.add("extract")
         _mark_done(local_dir, "extract")
     if all(step in done for step in wanted):
@@ -217,6 +232,7 @@ def process_url(
             return False
         _bar_update(overall_bar, desc=f"VOD {idx}/{total} — streaming games")
         log(f"\n  [ 2 / 2 ]  Finding games and keeping changed frames (streaming)")
+        clear_stopped_stream(local_dir)
         from src.data_collection.stream_extract import stream_extract
         from src.utils import paths
         # with --stream-read, each game is also read (states, overlay, units) while the rest decodes;
