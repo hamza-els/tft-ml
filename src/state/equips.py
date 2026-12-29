@@ -7,8 +7,9 @@ Items put on units, as actions (Hamza, 2026-12-24): what left the item column ag
   combine   {"item": the completed item, "of": the two components}: put together in the column
   use_item  a consumable gone from the column (Remover, Reforger, Duplicator, a Charm, ...)
 
-"via" marks the rarer ways ("round trip", "seen once", "unread icon", "unread slot"; "from_unit": straight from another unit).
-Of an unequip: "removed" = back in the column, "reforged" = gone for good (a Reforger gave another item).
+"via" marks the rarer ways ("round trip", "seen once", "unread icon", "unread slot", "combined unseen", "sold unit"; "from_unit": straight from
+another unit).
+Of an unequip: "removed" = back in the column, "reforged" = gone for good (a Reforger gave another item, Gwen's Scissors its components).
 "check" says what an equip rests on: "linked" (confirmed), "no_drop" (a unit has it, nothing was seen leaving the column),
 "no_unit" (it left, no unit shows it), "no_look" (it left, and his board was not seen any more: a game's last fight).
 
@@ -16,7 +17,9 @@ How:
  1. The column is his own on his board and on away fights (the shop bar shows); while scouting it is the other player's.
     An item in the hand is out of the column for a moment, so a set of items counts once two readings in a row show it.
     A menu over the screen (Team Planner) darkens the column: everything "gone" at once is no reading.
- 2. Two components gone and their item in the column right after: combined there.
+    A look at another player that passed as his own board: the column is afterwards exactly what it was (_without_other_players).
+ 2. Two components gone and their item in the column right after: combined there. Never seen there, but known by the rules: a unit that still has
+    its loose component beside the new item can't have got the two one by one, the first would have joined it (_combined_unseen).
  3. What a champion holds (all its copies together, so moves and star-ups change nothing; clones once) is compared from
     planning row to planning row, broken down into components: a unit with a Recurve Bow that shows Titan's Resolve got a
     Chain Vest.
@@ -26,18 +29,23 @@ How:
     ("round trip", the sets before and after can be the same); a unit shows the item on one row only (reforged at once);
     a unit has one unreadable icon more.
  6. Gains left over: a unit that came with its item (carousel, loot), an item that was only out of sight, one that
-    another unit lost for good ("from_unit"), a unit read under another name for a moment (no more of the item on the
+    another unit lost for good ("from_unit"; "sold unit" when that one is gone; not when the column showed it or a Reforger took it), a unit read under another name for a moment (no more of the item on the
     board than before: nothing was put on), an unreadable slot that came and went in the column ("nameless"). What then
     still stays on the unit is an equip whose drop wasn't seen (unconfirmed).
+ 7. What a unit lost and the column got came off it, except components that went into what it holds now. What the column never showed counts only
+    with a Reforger at work, or when another of the unit's items lay there, or the two components of one of them while Gwen's Scissors were at work.
 """
 
 import re
 from collections import Counter
+from itertools import combinations, permutations
 
 from src.state.items import FREE_ITEM_HOLDERS
 from src.state.units import sell_panel
 
 SLACK = 8            # frames (4 s) a unit's icons and the column may be apart
+LAG = 2.5            # frames an item can still be read in the column when the unit shows it
+STALE = 24           # frames (12 s) icons can still be read on a unit after its items came off
 LATE = 240           # frames (2 min) a unit's icons may stay out of sight after the drop, when no other unit took that item
 GONE = 20            # frames (10 s) an item must stay out of the column to count as gone when no unit shows it
 STAYS = 6            # planning rows a gain without a drop must last
@@ -45,11 +53,13 @@ UNREAD_RUN = 4       # rows after which a column with an unreadable slot counts 
 COMBINE = 24         # frames (12 s) between a component leaving the column and the combined item lying there
 HOVER = 4            # planning rows an item in the hand can seem to be on the unit under it
 MOVE = 40            # frames (20 s) between an item leaving one unit and showing on another
+AWAY = 120           # frames (1 min) a look at another player can last
 LOOK_GAP = 10        # frames without a planning row: a fight (or a long look away) lies between
 LOOKS = 12           # planning rows after (before) a moment in which the board must be seen the same twice
 CONSUMABLE = re.compile(r"Remover|Reforger|Duplicator|Mirrored Persona|Masterwork|Bias Selector|Record Contract"
                         r"|Anvil|Chest|Loaded Dice|Salvager|Scissors|Charm$")
 TAKES_OFF = re.compile("Reforger|Remover")
+CUTS = re.compile("Scissors")            # Gwen's: every item of a unit falls into its components
 HORN = "Bard's Horn of the Traveler"     # lies in the column while Bard is on the board without it, and leaves with him
 
 
@@ -83,6 +93,30 @@ def _steady(rows: list[dict]) -> list[tuple[int, int, Counter]]:
             out[-1] = (out[-1][0], b, c)
         else:
             out.append((a, b, c))
+    return _without_other_players(out, rows)
+
+
+def _without_other_players(runs: list[tuple[int, int, Counter]], rows: list[dict]) -> list[tuple[int, int, Counter]]:
+    """
+    Without the sets seen while he looked at another player in a fight and the frame passed as his own board: no shop bar, two or more of his
+    items gone and others there, and within AWAY frames his column is again exactly what it was.
+    """
+    def other(k: int, c: Counter, was: Counter) -> bool:
+        a, b, _ = runs[k]
+        return sum((was - c).values()) >= 2 and bool(c - was) and not any(rows[i].get("shop_visible") or rows[i].get("planning") for i in range(a, b + 1))
+
+    out, k = [], 0
+    while k < len(runs):
+        if out and other(k, runs[k][2], out[-1][2]):
+            e = k + 1
+            while e < len(runs) and other(e, runs[e][2], out[-1][2]):
+                e += 1
+            if e < len(runs) and runs[e][2] == out[-1][2] and rows[runs[e][0]]["frame"] - rows[out[-1][1]]["frame"] <= AWAY:
+                out[-1] = (out[-1][0], runs[e][1], out[-1][2])
+                k = e + 1
+                continue
+        out.append(runs[k])
+        k += 1
     return out
 
 
@@ -94,7 +128,7 @@ def _glimpses(rows: list[dict], column: list[tuple[int, int, Counter]]) -> list[
         around = [c for a, b, c in column if a <= i <= b] or (
             [c for a, b, c in column if b < i][-1:] + [c for a, b, c in column if a > i][:1])
         for x in (Counter(x for x in rows[i]["bench_items"] if x) - Counter(x for x in rows[j]["bench_items"] if x)).elements():
-            if not any(c[x] for c in around):
+            if not any(c[x] >= rows[i]["bench_items"].count(x) for c in around):
                 out.append({"item": x, "before": i, "row": j, "had": 1, "swap": False, "glimpse": True})
     return out
 
@@ -145,7 +179,10 @@ def _by_name(row: dict, cloned) -> dict[str, Counter]:
     """Champion -> the items of its copies together; a champion's own clones wear what it wears."""
     out: dict[str, Counter] = {}
     for u in row["board"] + row["bench"]:
-        c, had = Counter(x or "?" for x in u.get("items") or []), out.get(u["name"], Counter())
+        c = Counter(x or "?" for x in u.get("items") or [])
+        if FREE_ITEM_HOLDERS & set(c):             # what lies beside Thief's Gloves the gloves have made
+            c = Counter(sorted(FREE_ITEM_HOLDERS & set(c))[:1])
+        had = out.get(u["name"], Counter())
         out[u["name"]] = had | c if u["name"] in cloned else had + c
     return out
 
@@ -214,14 +251,18 @@ class _Equips:
         rows, drops, backs = self.rows, [], []
         pandora = {i for i, r in enumerate(rows) if any((x or "").startswith("Pandora's Items") for x in r.get("augments") or [])}
         round_of = lambda i: (rows[i].get("stage"), rows[i].get("round_num"))
-        size = lambda x: sum(self.parts(x).values())
-        for (_, b0, old), (a1, _, new) in zip(self.column, self.column[1:]):
+        size = lambda x: 0 if CONSUMABLE.search(x) else sum(self.parts(x).values())
+        for k, ((_, b0, old), (a1, _, new)) in enumerate(zip(self.column, self.column[1:])):
             off, came = old - new, new - old
+            if k + 2 < len(self.column) and not came and round_of(b0) != round_of(self.column[k + 2][0]):      # all of it changes with the round (Pandora)
+                a2, _, then = self.column[k + 2]
+                sizes = lambda c: Counter(size(x) for x in c.elements())
+                came = then - new if self.frame(a2) - self.frame(a1) <= SLACK / 2 and sum(off.values()) > 1 and sizes(off) == sizes(then - new) else came
             for x in off.elements():               # as many of its kind came in the same moment: changed into those
                 swap = b0 in pandora and round_of(b0) != round_of(a1) or sum(
                     n for y, n in off.items() if size(y) == size(x)) <= sum(n for y, n in came.items() if size(y) == size(x))
                 drops.append({"item": x, "before": b0, "row": a1, "had": old[x], "swap": swap})
-            backs += [{"item": x, "before": b0, "row": a1} for x in came.elements() if x != "?"]
+            backs += [{"item": x, "before": b0, "row": a1} for x in (new - old).elements() if x != "?"]
         return [d for d in drops if d["item"] != "?"] + _glimpses(rows, self.column), backs
 
     def _unit_changes(self):
@@ -255,12 +296,22 @@ class _Equips:
                     elif items["?"] > old[1]["?"] and not lost:
                         unread.append({"name": name, "since": old[0], "row": a, "left": items["?"] - old[1]["?"]})
                     losses += [{"name": name, "item": x, "since": old[0], "row": a} for x in lost.elements()]
-                    off = old[1] - items
-                    if off and not new_unit:
+                    fewer = self.bases(old[1]) - self.bases(items)
+                    off = Counter({x: n for x, n in (old[1] - items).items() if x == "?" or fewer[self.base(x)]})      # not Radiant read as normal
+                    if off and (not new_unit or self._out_of_sight(name, old[0], a)):
                         offs.append({"name": name, "since": old[0], "row": a, "off": off, "old": old[1], "items": items})
+                built = sum((self.parts(x) for x in (self.bases(items) - self.bases(old[1])).elements() if sum(self.parts(x).values()) > 1), Counter())
+                for x in self.bases(old[1]) - self.bases(items):
+                    if built[x]:                   # part of an item now: one like it that shows later is another one
+                        ever[x] = 0
                 ever |= self.bases(items)
                 here = (b, items)
         return sorted(gains, key=lambda c: c["row"]), offs, losses, unread
+
+    def _out_of_sight(self, name: str, i: int, j: int) -> bool:
+        """Whether the copy he had on row i is the one on row j, not read for a moment: a copy sold with its items had more stars than one bought since."""
+        best = [max((u.get("star") or 0 for u in self.rows[k]["board"] + self.rows[k]["bench"] if u["name"] == name), default=0) for k in (i, j)]
+        return self.frame(j) - self.frame(i) <= SLACK and best[1] >= best[0]
 
     def _since(self, old: tuple, row: int) -> int:
         """The last look without the gain. In the first seconds after a fight the icons aren't drawn yet: then the last one before it."""
@@ -290,8 +341,8 @@ class _Equips:
     def lasts(self, c: dict, left: Counter) -> bool:
         """Whether the champion holds as much of it for a while (a unit in the hand is drawn twice for a moment)."""
         full = self.flat(c["items"])
-        return sum(1 for a, b, x in c["runs"] if x is not None and all(self.flat(x)[k] >= full[k] for k in left)
-                   for i in self.looks if a <= i <= b) >= STAYS
+        first = [x for a, b, x in c["runs"][:LOOKS] if x is not None for i in self.looks if a <= i <= b][:LOOKS]
+        return sum(all(self.flat(x)[k] >= full[k] for k in left) for x in first) >= STAYS
 
     def after(self, i: int) -> list[int]:
         return [j for j in self.looks if j >= i and self.frame(j) <= self.frame(i) + LATE]
@@ -301,15 +352,27 @@ class _Equips:
         us = [u for u in self.rows[i]["board"] + self.rows[i]["bench"] if u["name"] == name]
         return [u.get("hex") or [u.get("slot")] for u in us if any(x and (self.base(x) == item or inside and self.parts(x)[item]) for x in u.get("items") or [])] if us else None
 
-    def _moved(self, item: str, l: dict, c: dict, inside: bool = False) -> bool:
-        """Whether the item left the one unit for good and stays on the other, somewhere else (same place: one unit, two names)."""
-        after = self.after(max(c["row"], l["row"]))[:MOVE]
+    def _copies(self, i: int, name: str) -> int:
+        return sum(u["name"] == name for u in self.rows[i]["board"] + self.rows[i]["bench"])
+
+    def _moved(self, item: str, l: dict, c: dict, inside: bool = False) -> str | None:
+        """
+        Whether the item left the one unit for good and stays on the other: "unit", or "sold" when the one is gone altogether. A unit fewer of the
+        one name and the item in the same place, or no copy of the other name before: one unit read under two names.
+        """
+        at = max(c["row"], l["row"])
+        after = [i for k, i in enumerate(self.after(at)) if k < LOOKS or self.frame(i) <= self.frame(at) + MOVE][:MOVE]
         to = [w for i in after if (w := self._where(i, c["name"], item, inside)) is not None]
         fro = [w for i in after if (w := self._where(i, l["name"], item, inside)) is not None]
-        if len(to) < STAYS or sum(map(bool, to)) < 0.8 * len(to) or len(fro) < 2 or any(fro):
-            return False
-        was = self._where(l["since"], l["name"], item) or []
-        return not any(w in was for w in next(w for w in to if w))
+        if len(to) < STAYS or sum(map(bool, to)) < 0.8 * len(to) or any(fro):
+            return None
+        there = [i for i in after if self._where(i, l["name"], item) is not None]
+        if len(there) < 2 and (there or self._copies(l["since"], c["name"]) < self._copies(c["row"], c["name"])):
+            return None
+        was, now = self._where(l["since"], l["name"], item) or [], next(w for w in to if w)
+        if (not there or self._copies(there[0], l["name"]) < self._copies(l["since"], l["name"])) and any(w in was for w in now):
+            return None
+        return "unit" if there else "sold"
 
     # --- steps -------------------------------------------------------------------------------------------------------
 
@@ -330,7 +393,7 @@ class _Equips:
                              "confirmed": True, "check": "linked"})
             self.stats["combined"] += 1
         self._emit_open_drops()
-        self.out.sort(key=lambda e: e["_row"])
+        self.out.sort(key=lambda e: (e["_row"], e["kind"] != "combine"))
         for e in self.out:
             e.pop("_row")
         return self.out, self.stats
@@ -350,7 +413,9 @@ class _Equips:
                 self.combined.append((back, hit))
 
     def _in_place(self, back: dict, hit: list[dict]) -> bool | None:
-        """A combined item lies where its component lay, a new one behind everything. None: nothing lay behind them."""
+        """A combined item lies where the component lay that the other was dropped on, a new one behind everything. None: nothing lay behind it."""
+        last = max(d["row"] for d in hit)          # the one dropped went out of the column first
+        hit = [d for d in hit if d["row"] == last]
         old = self.rows[min(d["before"] for d in hit)]["bench_items"]
         new = self.rows[back["row"]]["bench_items"]
         if back["item"] not in new:
@@ -360,8 +425,8 @@ class _Equips:
         return bool(behind & set(new[at + 1:])) if behind & set(new) else None
 
     def _match(self):
-        """Gains the drops explain completely come first, then partly, then long after the drop."""
-        for whole, late in ((True, False), (False, False), (True, True)):
+        """Gains the drops explain completely come first, then partly, then long after the drop, last by a drop nobody else took that came late."""
+        for whole, late, lag in ((True, False, LAG), (False, False, LAG), (True, True, LAG), (True, False, SLACK)):
             for c in self.gains:
                 need = self.left(c) - self._hidden(c)
                 if not need:
@@ -371,7 +436,7 @@ class _Equips:
                     pool = [d for d in self.open(glimpses=False) if not self.back_again(d)
                             and 0 <= self.frame(c["row"]) - self.frame(d["row"]) <= LATE]
                 else:
-                    pool = [d for d in self.drops if "by" not in d and self.near(d, c)]
+                    pool = [d for d in self.drops if "by" not in d and self.near(d, c) and self.frame(d["before"]) <= self.frame(c["row"]) + lag]
                 pool.sort(key=lambda d: (self.base(d["item"]) not in shown, bool(d.get("glimpse")), d["before"] > c["row"], abs(d["row"] - c["row"])))
                 hit = _subset(need, pool, self.parts)
                 if hit and (not whole or sum(sum(self.parts(d["item"]).values()) for d in hit) == sum(need.values())):
@@ -406,11 +471,31 @@ class _Equips:
 
     def _lost_to(self, x: str, c: dict, inside: bool = False) -> dict | None:
         """The unit that lost this item for good just before the champion showed it (inside: or an item made of it)."""
-        if c["ever"][x] > self.bases(c["old"])[x]:                        # held before: it was only out of sight
+        if c["name"] == "_unknown":
             return None
-        return next((l for l in self.losses if "by" not in l and l["item"] == x and l["name"] != c["name"]
-                     and self.frame(l["row"]) >= self.frame(c["since"]) - MOVE and self.frame(l["since"]) <= self.frame(c["row"]) + SLACK
-                     and self._moved(x, l, c, inside)), None)
+        hidden = lambda l: c["ever"][x] > self.bases(c["old"])[x] and not self._went_there(x, c, l)
+        fits = [l for l in self.losses if "by" not in l and l["item"] == x and l["name"] != c["name"] and not hidden(l) and not self._elsewhere(x, l, c)
+                and self.frame(l["row"]) >= self.frame(c["since"]) - MOVE and self.frame(l["since"]) <= self.frame(c["row"]) + SLACK
+                and self._moved(x, l, c, inside)]
+        return min(fits, key=lambda l: abs(l["row"] - c["row"]), default=None)      # it can have been out of sight on the other one before
+
+    def _went_there(self, x: str, c: dict, l: dict) -> bool:
+        """The champion had held it before, then it was the other unit's for a good while: not out of sight on the champion."""
+        last = next((i for i in reversed(self.looks) if i < c["row"] and self.holding(i).get(c["name"], Counter())[x]), None)
+        return last is not None and last <= l["since"] and not self.holding(last).get(l["name"], Counter())[x] and sum(
+            self.holding(i).get(l["name"], Counter())[x] > 0 for i in self.looks if last < i <= l["since"]) > LOOKS
+
+    def _elsewhere(self, x: str, l: dict, c: dict) -> bool:
+        """Whether what the unit lost lay in the column right after, or went into a Reforger long before the other showed it."""
+        tools = self._tools(l) if self.frame(c["row"]) - self.frame(l["row"]) > SLACK else []
+        return any("Reforger" in t for t in tools) and not any("Remover" in t for t in tools) or any(
+            self.base(b["item"]) == x and self.frame(l["since"]) - 1 <= self.frame(b["row"]) <= self.frame(l["row"]) + SLACK for b in self.backs)
+
+    def _tools(self, o: dict, kind=TAKES_OFF) -> list[str]:
+        """The Removers and Reforgers (or tools of that kind) that were in his hand or left the column while the unit lost something."""
+        out = [d["item"] for d in self.drops if kind.search(d["item"]) and self.near(d, o) and self.frame(d["before"]) <= self.frame(o["row"]) + LAG]
+        i = next(i for i in range(o["row"] + 1) if self.frame(i) >= self.frame(o["since"]) - SLACK / 2)
+        return out + [t for r in self.rows[i:o["row"] + 1] if (t := r.get("item_in_hand")) and kind.search(t)]
 
     def _hovers(self):
         """An item in the hand is drawn over a unit for a moment and seems to be on it: the drop is the next holder's."""
@@ -420,9 +505,12 @@ class _Equips:
                 l = self._lost_to(x, c) if not (self.parts(x) - left) else None
                 if not l or self._rows_held(l["name"], x, l["since"]) > HOVER:
                     continue
-                l["by"] = c                        # never on that unit: no move either
                 d, giver = next(((d, g) for g in self.gains if g["name"] == l["name"] and g["row"] <= l["since"]
                                  for d in g["taken"] if self.base(d["item"]) == x and self.near(d, c)), (None, None))
+                built = any(self.parts(e["item"]) - Counter([x]) and not self.parts(e["item"]) - self.parts(x) for g in self.gains
+                            if g["name"] == l["name"] and 0 <= self.frame(l["since"]) - self.frame(g["row"]) <= SLACK for e in g["taken"])
+                if d or not built:
+                    l["by"] = c                    # never on that unit: no move either
                 if d:
                     giver["taken"] = [e for e in giver["taken"] if e is not d]
                     c["taken"].append(d)
@@ -454,7 +542,19 @@ class _Equips:
         made.pop("?", None)
         who = self._unit(c["name"], c["row"], made)
         on = Counter(c["old"])
+        pairs = self._combined_unseen(c)
         for d in sorted(c["taken"], key=lambda d: d["row"]):
+            z = next((z for z, pair in pairs if any(d is p for p in pair)), None)
+            if z:                                  # the pair went on as what it makes, when the second one was gone
+                pair = next(pair for y, pair in pairs if y is z)
+                if d is pair[1]:
+                    self.combined.append(({"item": z, "row": d["row"]}, pair))
+                    self._linked(d, z, who, c["row"], via="combined unseen")
+                    self.stats["equip_linked"] += 1
+                on[z] += 1
+                made[z] -= d is pair[1]
+                made = +made
+                continue
             e = self._linked(d, d["item"], who, c["row"])
             on[d["item"]] += 1
             done = next((x for x in made if sum(self.parts(x).values()) > 1 and self.parts(x)[d["item"]] and not (self.parts(x) - on)), None)
@@ -468,39 +568,76 @@ class _Equips:
         if left:
             self._emit_unseen(c, left, self.bases(made), who)
 
+    def _combined_unseen(self, c: dict) -> list[tuple[str, list[dict]]]:
+        """
+        A component dropped on a unit that holds a loose one joins that. Where the unit still has its loose component beside a new item, two of
+        the drops were put together before they went on: [(what they make, the two)], as few pairs as explain what the unit shows.
+        Drops of one moment are put in an order that leads there.
+        """
+        drops = sorted(c["taken"], key=lambda d: d["row"])
+        copies = [Counter((u.get("star"), tuple(sorted(self.base(x) if x else "?" for x in u.get("items") or [])))
+                          for u in self.rows[i]["board"] + self.rows[i]["bench"] if u["name"] == c["name"]) for i in (c["since"], c["row"])]
+        was, now = (list((a - b).elements()) for a, b in (copies, copies[::-1]))
+        if self.left(c) or not 2 <= len(drops) <= 5 or len(was) != 1 or len(now) != 1 or was[0][0] != now[0][0]:
+            return []                              # not all of it explained, a star-up, or more than one copy changed
+        if FREE_ITEM_HOLDERS & {*was[0][1], *now[0][1]} or "?" in was[0][1] + now[0][1]:
+            return []
+        makes = {tuple(sorted(i["recipe"])): n for n, i in self.game.items.items() if i.get("recipe") and self.base(n) == n}
+
+        def put_on(order: list[str]) -> tuple:
+            held = list(was[0][1])
+            for x in order:
+                y = next((y for y in held if tuple(sorted((x, y))) in makes), None)
+                if y is None:
+                    held.append(x)
+                else:
+                    held[held.index(y)] = makes[tuple(sorted((x, y)))]
+            return tuple(sorted(held))
+
+        def orders(steps: list[tuple]) -> list[tuple]:       # drops of one moment can have gone on in either order
+            return [p for p in permutations(steps) if all(a[0] <= b[0] for a, b in zip(p, p[1:]))]
+
+        steps = [(d["row"], self.base(d["item"]), [d]) for d in drops]
+        for n in (0, 1, 2):
+            for pairs in combinations([(i, j) for i, j in combinations(range(len(drops)), 2) if tuple(sorted((steps[i][1], steps[j][1]))) in makes], n):
+                used = [k for p in pairs for k in p]
+                if len(set(used)) < len(used):
+                    continue
+                whole = [(steps[j][0], makes[tuple(sorted((steps[i][1], steps[j][1])))], [drops[i], drops[j]]) for i, j in pairs]
+                order = next((o for o in orders([s for k, s in enumerate(steps) if k not in used] + whole) if put_on([x for _, x, _ in o]) == now[0][1]), None)
+                if order:
+                    c["taken"] = [d for _, _, ds in order for d in ds]
+                    return [(z, pair) for _, z, pair in whole]
+        return []
+
     def _emit_unseen(self, c: dict, left: Counter, made: Counter, who: dict):
         """What a champion gained and no drop explains."""
-        if c["new_unit"] or c["came"] is not None and self.frame(c["row"]) - self.frame(c["came"]) <= SLACK:
-            self.stats["came_with_items"] += 1
-            return
-        since, at = {"state_frame": self.frame(c["since"]), "frame": self.frame(c["row"])}, self.frame(c["row"])
         for x in list(made.elements()):
             l = self._lost_to(x, c) if not (self.parts(x) - left) else None
             if l:
-                l["by"] = c
                 left, made = left - self.parts(x), made - Counter([x])
-                self.out.append({"kind": "equip", "item": x, **who, "_row": c["row"], **since, "confirmed": True, "check": "linked",
-                                 "from_unit": l["name"]})
-                self.stats["moved"] += 1
+                self._emit_moved(x, l, c, who)
+        if c["new_unit"] or c["came"] is not None and self.frame(c["row"]) - self.frame(c["came"]) <= SLACK:
+            self.stats["came_with_items"] += bool(left)
+            return
+        since, at = {"state_frame": self.frame(c["since"]), "frame": self.frame(c["row"])}, self.frame(c["row"])
         for x in list(left.elements()):            # a component straight from another unit into an item
             l = self._lost_to(x, c, inside=True) if left[x] else None
             if l:
-                l["by"] = c
                 left = left - Counter([x])
-                self.out.append({"kind": "equip", "item": x, **who, "_row": c["row"], **since, "confirmed": True, "check": "linked",
-                                 "from_unit": l["name"]})
-                self.stats["moved"] += 1
+                self._emit_moved(x, l, c, who, inside=True)
         # no more of it on the board than before: a unit read under another name, nothing was put on
         total = lambda i: sum((self.flat(h) for h in self.holding(i).values()), Counter())
         before, now = Counter(), total(c["row"])
         for i in self.looks:
             if self.frame(c["since"]) - SLACK <= self.frame(i) < at:
-                before |= total(i)
+                came_off = Counter({x: 1 for o in self.offs if i < o["row"] <= c["row"] for y in o["off"] if y != "?" for x in self.parts(y) if self._lay_there(y, o)})
+                before |= Counter({x: n for x, n in total(i).items() if not came_off[x]})      # not what he took off since
         left = Counter({x: n for x, n in left.items() if now[x] > before[x]})
         for x in list(made.elements()):
             if c["ever"][x] > self.bases(c["old"])[x]:                    # it was only out of sight
                 left, made = left - self.parts(x), made - Counter([x])
-        if not left or not self.lasts(c, left):
+        if not left or not self.lasts(c, left) or self._drawn_twice(c):
             return
         same_phase = at - self.frame(c["since"]) <= MOVE
         for x in list(made.elements()) if same_phase else ():             # an unreadable slot came and went in the column just then
@@ -519,43 +656,152 @@ class _Equips:
             self.out.append({"kind": "equip", "item": x, **who, "_row": c["row"], **since, "confirmed": False, "check": "no_drop"})
             self.stats["equip_unseen"] += 1
 
+    def _emit_moved(self, x: str, l: dict, c: dict, who: dict, inside: bool = False):
+        """Dated when it left the other unit: the holder can show it only after the fight."""
+        l["by"], row = c, min(l["row"], c["row"])
+        how = {"from_unit": l["name"]} if self._moved(x, l, c, inside) == "unit" else {"via": "sold unit"}
+        self.out.append({"kind": "equip", "item": x, **who, "_row": row, "state_frame": self.frame(min(l["since"], row)), "frame": self.frame(row),
+                         "unit_frame": self.frame(c["row"]), "confirmed": True, "check": "linked", **how})
+        self.stats["moved"] += 1
+
+    def _drawn_twice(self, c: dict) -> bool:
+        """Whether what came is one copy more with exactly the items of another: a unit he carries, seen at two places."""
+        worn = [tuple(sorted(x or "?" for x in u.get("items") or [])) for u in self.rows[c["row"]]["board"] + self.rows[c["row"]]["bench"] if u["name"] == c["name"]]
+        return self._copies(c["row"], c["name"]) > self._copies(c["since"], c["name"]) and any(
+            len(x) > 1 and worn.count(x) > 1 and self.flat(Counter(x)) == self.flat(c["items"] - c["old"]) for x in worn)
+
     def nameless(self) -> list[dict]:
         if not hasattr(self, "_slots"):
             self._slots = _nameless(self.rows)
         return self._slots
 
     def _emit_offs(self):
-        for o in self.offs:
-            hit = [b for b in self.backs if o["off"][b["item"]] and "by" not in b and self.near(b, o)]
-            hit = hit[:sum(o["off"].values())]
+        """What came into the column at that moment, then what no unit explains that came a while before: icons can stay on a unit for seconds."""
+        offs = [(o, Counter({x: n for x, n in (o["off"] - self._built_in(o)).items() if not self._never_on(x, o)}), []) for o in sorted(self.offs, key=lambda o: o["row"])]
+        for stale in (False, True):
+            for o, off, hit in offs:
+                for b in sorted(self.backs, key=lambda b: abs(b["row"] - o["row"])):
+                    x = self.base(b["item"])
+                    if sum(n for y, n in off.items() if self.base(y) == x) > sum(self.base(h["item"]) == x for h in hit) and "by" not in b and not self._put_on_since(b, o) and (
+                            self.near(b, o) or stale and self._stale(b, o)) and not self._still_on(b, o):
+                        b["by"] = o
+                        hit.append(b)
+        for o, off, hit in offs:
             who = self._unit(o["name"], o["since"], o["off"])
-            for b in hit:
+            for b in sorted(hit, key=lambda b: b["row"]):
                 self._off(b, who, o)
+                self._on_again(b, who, o)
             self._taken_off(o, who, Counter(b["item"] for b in hit))
+
+    def _still_on(self, b: dict, o: dict) -> bool:
+        """Whether the unit lost the item once more before it came into the column: it was only out of sight the first time."""
+        return any(p["name"] == o["name"] and any(self.base(x) == self.base(b["item"]) for x in p["off"]) and o["row"] < p["row"] <= b["row"] for p in self.offs)
+
+    def _stale(self, b: dict, o: dict) -> bool:
+        """
+        Whether the unit held the item before it came into the column and kept showing it until a little later, all within one planning phase;
+        or its icon went out of sight a little before and never came back.
+        """
+        if 0 < self.frame(b["row"]) - self.frame(o["row"]) <= STALE:
+            return not any(self.holding(i).get(o["name"], Counter())[self.base(b["item"])] for i in self.after(o["row"]) if i <= b["row"])
+        first = next((i for i in reversed(self.looks) if i <= b["before"]), None)
+        return first is not None and 0 <= self.frame(o["since"]) - self.frame(b["row"]) <= STALE and all(
+            r.get("planning") for r in self.rows[first:o["since"]] if r.get("home_board")) and all(
+            self.holding(i).get(o["name"], Counter())[self.base(b["item"])] for i in self.looks if first <= i <= o["since"]) and not any(
+            d["item"] == b["item"] and d["row"] <= b["before"] and self.frame(b["row"]) <= self.frame(d["row"]) + GONE for d in self.drops)
+
+    def _on_again(self, b: dict, who: dict, o: dict):
+        """A component that came off and is part of what the unit holds now went on again: the one that left the column and no unit took."""
+        into = sum((self.parts(x) for x in (self.bases(o["items"]) - self.bases(o["old"])).elements()), Counter())
+        d = next((d for d in self.open() if d["item"] == b["item"] and self.near(d, o) and d["row"] > b["row"] and not self.back_again(d)), None) if into[b["item"]] else None
+        if d:
+            d["by"] = {"name": o["name"], "row": o["row"]}
+            self._linked(d, d["item"], who, o["row"], via="round trip")
+            self.stats["round_trip"] += 1
+
+    def _never_on(self, x: str, o: dict) -> bool:
+        """Whether the item showed on the unit for a moment only and nothing he dropped explains it: another unit's icon, or one in his hand."""
+        n, last = self._rows_held(o["name"], self.base(x), o["since"]), self.looks.index(o["since"])
+        gap = self.looks[last - n] if last >= n else 0
+        before = next((i for i in self.looks[:max(last - n, 0)][::-1] if self._rows_held(o["name"], self.base(x), i)), None)
+        if before is not None and self.frame(gap) - self.frame(before) <= SLACK and not any(
+                self.base(b["item"]) == self.base(x) and before < b["row"] <= o["since"] and "by" in b for b in self.backs):
+            return False                           # it had it a moment before too, and it had not come off
+        seen = {**o, "since": gap}
+        elsewhere = any(h[self.base(x)] for i in self.looks[max(last - n, 0):last + 2] for u, h in self.holding(i).items() if u != o["name"]) or any(
+            self.base(d["item"]) == self.base(x) and self.near(d, seen) for d in self.drops)
+        return 0 < n <= HOVER and last >= n and elsewhere and not self._unread(gap, o["name"]) and not any(
+            d.get("by", {}).get("name") == o["name"] and self.parts(d["item"]) & self.parts(x) and d["row"] <= o["row"]
+            and self.near(d, seen) for d in self.drops)
+
+    def _unread(self, i: int, name: str) -> bool:
+        """Whether the unit has an icon on this row that could not be read."""
+        return _by_name(self.rows[i], self.game.cloned).get(name, Counter())["?"] > 0
+
+    def _put_on_since(self, b: dict, o: dict) -> bool:
+        """Whether what came into the column went onto the unit before this one came off it: it can't be the same."""
+        return b["row"] < o["row"] and any(d["item"] == b["item"] and b["row"] < d["row"] <= o["row"] and d.get("by", {}).get("name") == o["name"]
+                                              and d["by"].get("row", d["row"]) <= o["since"] for d in self.drops)
+
+    def _shown_again(self, x: str, o: dict) -> bool:
+        """Whether the unit holds the item again soon after and none left the column for it: it was only out of sight."""
+        again = next((i for i in self.after(o["row"]) if self.frame(i) <= self.frame(o["row"]) + MOVE and self.holding(i).get(o["name"], Counter())[x]), None)
+        return again is not None and not any(c["name"] == o["name"] and o["row"] < c["row"] <= again + 1 and any(self.base(d["item"]) == x and d["row"] > o["since"] for d in c["taken"])
+                                             for c in self.gains)
+
+    def _built_in(self, o: dict) -> Counter:
+        """
+        Components that went into what the unit holds now: one of their kind that came into the column then is another one. When one more left the
+        column than the units took, it may have been off and on again.
+        """
+        into = sum((self.parts(x) for x in (self.bases(o["items"]) - self.bases(o["old"])).elements()), Counter())
+        spare = Counter(d["item"] for d in self.open() if self.near(d, o) and not self.back_again(d))
+        return Counter({x: min(n, into[x]) for x, n in o["off"].items() if into[x] and not spare[x]})
 
     def _taken_off(self, o: dict, who: dict, listed: Counter):
         """A Remover or a Reforger takes everything off a unit; what the column didn't show as itself went too: back into the
         column unseen ("removed") or into other items ("reforged")."""
-        tools = [d["item"] for d in self.drops if TAKES_OFF.search(d["item"]) and self.near(d, o)]
-        tools += [t for r in self.rows[o["since"]:o["row"] + 1] if (t := r.get("item_in_hand")) and TAKES_OFF.search(t)]
-        via = "reforged" if any("Reforger" in t for t in tools) else "removed"
+        tools = self._tools(o)
+        cut = self._cut(o)
+        via = "reforged" if cut or any("Reforger" in t for t in tools) else "removed"
         moved = Counter(l["item"] for l in self.losses if "by" in l and l["name"] == o["name"] and l["row"] == o["row"])
         built = sum((self.parts(x) for x in (self.bases(o["items"]) - self.bases(o["old"])).elements()), Counter())
-        for x in (Counter(x for x in o["off"].elements() if x != "?") - listed).elements():
+        listed = self.bases(listed)
+        for x in o["off"].elements():
             y = self.base(x)
-            if not tools and not self._lay_there(x, o):
+            if x == "?":
                 continue
+            if listed[y] > 0:
+                listed[y] -= 1
+                continue
+            if not (listed or via == "reforged") and not (tools and moved) and not self._lay_there(x, o):
+                continue                           # nothing it held lay in the column: out of sight, also when he had a Remover in the hand
             if moved[y] or built[y]:               # straight to another unit, or a component that went into an item
                 (moved if moved[y] else built)[y] -= 1
                 continue
-            if any(self.holding(i).get(o["name"], Counter())[y] for i in self.after(o["row"]) if self.frame(i) <= self.frame(o["row"]) + MOVE):
-                continue                           # it was only out of sight
-            if self._rows_held(o["name"], y, o["since"]) <= HOVER and o["since"] - self.looks[0] >= HOVER:
+            if self._shown_again(y, o):
+                continue
+            if not cut and not self._reforged(x, o, via) and self._never_on(x, o):
                 continue                           # in the hand over the unit, never on it
             self.out.append({"kind": "unequip", "item": x, "name": who["name"], "star": who["star"], "from": who["to"], "_row": o["row"],
                              "state_frame": self.frame(o["since"]), "frame": self.frame(o["row"]), "unit_frame": self.frame(o["row"]),
                              "confirmed": True, "check": "linked", "via": via})
-            self.stats[f"unequip_{via}"] += 1
+            self.stats["unequip_cut" if cut else f"unequip_{via}"] += 1
+
+    def _cut(self, o: dict) -> bool:
+        """Whether Gwen's Scissors were at work, which cut every item of a unit: both components of one of them fell into the column."""
+        came = [b for b in self.backs if "by" not in b and self.near(b, o)] if self._tools(o, CUTS) else []
+        for x in o["off"]:
+            got = _subset(self.parts(x), came, lambda y: Counter([y]))
+            if x != "?" and len(got) == 2:
+                for b in got:
+                    b["by"] = o
+                return True
+        return False
+
+    def _reforged(self, item: str, o: dict, via: str) -> bool:
+        """A Reforger was at work and something else lies in the column that no unit gave back: it was put on only to be reforged."""
+        return via == "reforged" and any("by" not in b and b["item"] != item and not CONSUMABLE.search(b["item"]) and self.near(b, o) for b in self.backs)
 
     def _lay_there(self, item: str, o: dict) -> bool:
         """Whether the item (or a slot that can't be read) was in the column, or the item in his hand, on any row right after."""
@@ -618,13 +864,15 @@ class _Equips:
         """A unit shows the dropped item on a single row, then it is gone again (reforged, sold)."""
         for d in self.open():
             x = self.base(d["item"])
+            if self.back_again(d) and not any(TAKES_OFF.search(r.get("item_in_hand") or "") for r in self.rows[d["row"]:d["row"] + LOOKS]):
+                continue                           # only held over the unit
             has = lambda i, n: self.flat(self.holding(i).get(n, Counter()))[x] + self.holding(i).get(n, Counter())[x]
             prior = [i for i in self.looks if i <= d["before"]][-LOOKS:]
             for i in [i for i in self.looks if i >= d["before"] and self.frame(i) <= self.frame(d["row"]) + SLACK] if prior else []:
                 if any(l["item"] == x and abs(self.frame(l["row"]) - self.frame(i)) <= 2 for l in self.losses):
                     continue                       # another unit lost it that moment: maybe one unit under two names
                 name = next((n for n in self.holding(i) if n in self.holding(prior[-1]) and has(i, n) and not any(has(j, n) for j in prior)), None)
-                if name:
+                if name and not any(c["name"] == name and c["since"] <= i and self.near(d, c) and x in map(lambda t: self.base(t["item"]), c["taken"]) for c in self.gains):
                     d["by"] = {"name": name}
                     self._linked(d, d["item"], self._unit(name, i, Counter([x])), i, via="seen once")
                     self.stats["equip_seen_once"] += 1
