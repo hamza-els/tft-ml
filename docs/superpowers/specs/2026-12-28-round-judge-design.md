@@ -108,3 +108,20 @@ Speed: a decision within ~2 s on the laptop, for the overlay. ~60 + 8 x 16 plays
 Hand-made rounds, each failing before the code exists: "end now" is always among the choices; the same actions in another order are one choice; the recording's later shops
 don't change the decision; the same seed gives the same decision; one lucky play doesn't outweigh fifteen bad ones; the real end is replayed in the simulator; income and gifts between rounds are in all 32 ends or in none; a purchase in the fight counts for the round before it; a board against itself has distance 0,
 the order of units doesn't matter, Akali at 1 star is closer to Akali at 2 than to another champion, but not at 0.
+
+## Step 1, result (2026-12-28 evening)
+
+240 clean rounds of the 40 validation games, 60 plays each drawn by chance, the player's shops; "best" = closest to the player's real board, so a ceiling. Board score (pooled F1, %):
+
+| Player | Likeliest actions | One by chance | Best of 8 | Best of 16 | Best of 60 | Exact board, rounds with a change (likeliest -> best of 60) |
+|---|---|---|---|---|---|---|
+| new inputs, copying (`play_v3_copy_all_1`) | 44.0 | 41.0 | 71.3 | 79.6 | **84.9** (80.7..88.4) | 18 -> 53 |
+| second whole-round reward (`play_whole2_g0.005_0`) | 48.1 | 42.0 | 68.0 | 73.2 | 82.4 (78.5..85.5) | 18 -> 50 |
+| random actions | 11.4 | 12.9 | 37.0 | 47.4 | 62.1 (59.5..64.3) | 0 -> 7 |
+
+- The line set beforehand (60%) is passed, but random play passes it too: it was too low to say anything by itself. What counts is the distance to random play (+23) and the exact boards (53 against 7%).
+- The play most like the other 59 (needs no training) is no better than the likeliest actions: 46.2 (36.8..54.0) against 44.0. Choosing has to be learnt.
+- The new model's plays are at least as good to choose from (shoma's rounds only, which neither trained on: 87.6 against 82.8), so it proposes.
+- ~12 different end boards among 60. 1.4 s a round for 60 plays when 40 rounds run at once; one round alone was not timed.
+- Not in it: the plays saw the player's own next shops. A live planner doesn't know them.
+Scripts `~/tft_data/set19/judge/best60{,_report}.py`, plays `experiments/next_action/best60_*.pkl`.
