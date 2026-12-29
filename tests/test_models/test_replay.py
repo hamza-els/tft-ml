@@ -21,7 +21,7 @@ def row(frame, **kw):
 
 
 def act(kind, frame, **kw):
-    return {"kind": kind, "state_frame": frame - 1, "frame": frame, "confirmed": True, **kw}
+    return {"kind": kind, "frame": frame, "confirmed": True, **{"state_frame": frame - 1, **kw}}
 
 
 def test_a_round_starts_at_his_first_look_and_ends_at_his_last(game):
@@ -426,7 +426,7 @@ def test_early_moves_sales_xp_items_and_rerolls_are_steps_too(game):
     now = dict(gold=20, level=5, xp_current=2, xp_needed=20, board=[unit("Jax", items=["Red Buff"], hex=[0, 1])], shop_slots=["Zac"] + [None] * 4, shop_prices=[1] + [None] * 4)
     acts = [act("sell", 2, name="Vi", star=1, value=5, **{"from": ["s", 0]}), act("to_board", 3, name="Jax", star=1), act("equip", 3, item="Red Buff", name="Jax"),
             act("buy_xp", 4), act("reroll", 5)]
-    got = early([row(1, planning=False), row(5, planning=False, **now), row(6, **now), row(7, **now)], acts, game)
+    got = early([row(1, planning=False, gold=21), row(5, planning=False, **now), row(6, **now), row(7, **now)], acts, game)
     s = got["start"]
     assert keys(got) == [("sell", "Vi", 1), ("to_board", "Jax", 1), ("equip", "Red Buff", "Jax"), ("buy_xp",), ("reroll",)]
     assert (s["level"], s["xp_current"], s["gold"]) == (4, 8, 21) and s["board"] == [] and sorted(u["name"] for u in s["bench"]) == ["Jax", "Vi"] and s["bench_items"] == ["Red Buff"]
@@ -523,3 +523,14 @@ def test_an_early_pick_already_on_a_unit_with_no_step_for_it_stays_out(game):
     seen = [unit("Vi", 1, ["Adaptive Helm"], hex=[0, 1])]
     got = early([row(1, planning=False), row(3, board=seen), row(4, board=seen)], [act("pick_item", 2, name="Adaptive Helm", options=[])], game)
     assert keys(got) == [] and got["start"]["bench_items"] == []
+
+
+def test_the_gold_before_his_early_steps_is_one_the_screen_showed(game):
+    """v2948143748/game_04 16595: the unit is seen while the gold hasn't fallen yet; v2949270678/game_05 4-2: the augment paid gold."""
+    vi = [unit("Vi", slot=0)]
+    rows = [row(1, planning=False, gold=29), row(3, gold=29, bench=vi), row(4, gold=24, bench=vi), row(5, gold=24, bench=vi)]
+    assert his_rounds(rows, [act("buy", 3, name="Vi", cost=5, state_frame=2)], game)[0]["start"]["gold"] == 29
+    rows = [row(1, planning=False, gold=29), row(2, planning=False, gold=24), row(3, gold=24, bench=vi), row(4, gold=24, bench=vi)]       # it had fallen before the unit was seen
+    assert his_rounds(rows, [act("buy", 3, name="Vi", cost=5, state_frame=2)], game)[0]["start"]["gold"] == 29
+    rows = [row(1, planning=False, gold=50), row(3, gold=63, augments=["Gain 13 Gold"]), row(4, gold=63, augments=["Gain 13 Gold"])]
+    assert his_rounds(rows, [act("pick_augment", 3, name="Gain 13 Gold", options=[], state_frame=1)], game)[0]["start"]["gold"] == 50

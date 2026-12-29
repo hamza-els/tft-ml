@@ -213,8 +213,17 @@ def _with_early(rd: tuple, mine: list[dict], start: dict, last: dict, actions: l
                 r, missed = replay(sooner, game, until=until)
                 c = compare(r.row, {**seen, "not_his": not_his})
                 if not missed and c["board"] and c["units"] and c["items"] and c["level"]:
-                    return sooner
+                    return {**sooner, "start": {**sooner["start"], "gold": _gold_shown(mine, begins, early)}}
     return got
+
+
+def _gold_shown(rows: list[dict], start: dict, early: list[dict]) -> int:
+    """The gold a start taken back has, if the screen showed it before; else (a win or an augment paid some) what it showed ahead of his first step."""
+    first = min((a for a in early if a["frame"] > start["frame"]), key=lambda a: a["frame"])
+    shown = [(r["frame"], r["gold"]) for r in rows if r["frame"] < first["frame"] and r.get("gold") is not None]
+    if not shown or start["gold"] in {g for _, g in shown}:
+        return start["gold"]
+    return next((g for f, g in reversed(shown) if f <= first["state_frame"]), shown[0][1])
 
 
 def _as_ended(before: dict, start: dict, actions: list[dict], game) -> dict | None:
