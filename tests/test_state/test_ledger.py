@@ -95,3 +95,12 @@ def test_a_purchase_the_shop_rules_out_goes_with_the_sale_that_paid_for_it(game)
     acts = [_act("sell", 4, name="Jax", star=1, value=c), _act("buy", 6, name="Jax", cost=c, no_card=True)]
     out, _ = balance(acts, rows, snaps, game, sell_value)
     assert out == []
+
+
+def test_a_third_copy_would_have_merged_so_the_sale_was_something_else(game):
+    # v2949346794/game_09 63714: a unit was sold for 1 mid-fight, the panel's guess was Gnar, whose two copies both stayed
+    snaps = [[("Gnar", 1, "h11"), ("Gnar", 1, "s0")]] * 12
+    rows, _ = _game_rows([{"Gnar": 1}] * 12)
+    sale = _act("sell", 6, name="Gnar", star=1, value=sell_value(game.cost("Gnar"), 1), source="sell_panel", check="linked")
+    out, stats = balance([sale], rows, snaps, game, sell_value)
+    assert _kinds(out) == [("sell", None)] and out[0]["value"] == sale["value"] and stats["sell_misnamed"] == 1

@@ -1842,3 +1842,100 @@ def test_a_copy_drawn_twice_and_paid_for_with_its_own_sale_was_never_there():
     assert n == 1 and [a["kind"] for a in left] == ["phantom"]
     for a, b in ((came, {**gone, "stretch": 5}), ({**came, "no_card": False}, gone), (came, {**gone, "value": 3})):
         assert actions.phantoms([a, b])[1] == 0
+
+
+def _drawn(frame, *units, **more):
+    """A row with units on the bench: (name, slot, read or only filled in by the cleaning)."""
+    r = _row(frame, 9, SHOP_B, **more)
+    r["bench"] = [{"name": n, "star": 1, "slot": k, **({} if read else {"filled": True})} for n, k, read in units]
+    return r
+
+
+def test_a_unit_filled_in_beside_itself_is_one_unit():
+    # v2947479150/game_04 18909: Ekko pushed about between two slots, read on one and filled in on the other in turn: "gained" and never lost
+    one, a, b = [("Azir", 2, True)], [("Azir", 2, False), ("Azir", 3, True)], [("Azir", 2, True), ("Azir", 3, False)]
+    rows = [_drawn(10 + k, *u) for k, u in enumerate([one, one, a, a, b, b, a, a, [("Azir", 1, True)], [("Azir", 1, True)]])]
+    acts, _ = derive_actions(rows, GAME)
+    assert {a["kind"] for a in acts} <= {"move_bench", "phantom"} and len([a for a in acts if a["kind"] == "move_bench"]) == 1
+    ghosts = [(a["from"], a["frame"], a["until"]) for a in acts if a["kind"] == "phantom"]
+    assert (["s", 2], 12, 14) in ghosts and (["s", 3], 14, 16) in ghosts          # what the pictures drew that wasn't there, for who starts from one
+
+
+def test_two_copies_seen_at_once_are_two():
+    both, one_hidden = [("Azir", 2, True), ("Azir", 3, True)], [("Azir", 2, True), ("Azir", 3, False)]
+    rows = [_drawn(10 + k, *u) for k, u in enumerate([both, both, one_hidden, one_hidden, one_hidden])]
+    assert derive_actions(rows, GAME)[0] == []
+
+
+def test_a_copy_bought_just_then_is_real_though_never_read_beside_the_other():
+    shop = ["Azir", *SHOP_A[1:]]
+    old, new = [("Azir", 2, True)], [("Azir", 2, False), ("Azir", 3, True)]
+    rows = [dict(_drawn(10 + k, *old), shop_slots=shop) for k in range(3)]
+    rows += [dict(_drawn(13 + k, *new), shop_slots=[None, *shop[1:]], gold=9 - GAME.cost("Azir")) for k in range(3)]
+    acts, _ = derive_actions(rows, GAME)
+    assert _kinds(acts) == [("buy", "Azir")]
+
+
+def test_a_unit_bought_onto_the_spot_of_a_ghost_is_no_misreading():
+    # nkFgoUAcU-w/game_02 11882: a Gnar filled in on slot 1, Illaoi's card bought, he stands on slot 1; then Gnar is put there
+    gnar, illaoi = ("Gnar", 1, ("s", 1)), ("Illaoi", 1, ("s", 1))
+    rows = [{"frame": 10 + k} for k in range(4)]
+    snaps = [(gnar,), (illaoi,), (illaoi,), (gnar,)]
+    assert actions.fill_misread(list(snaps), rows, [["Illaoi"], [None], [None], [None]]) == 0
+    assert actions.fill_misread(list(snaps), rows, [["Illaoi"]] * 4) == 1
+
+
+def test_a_move_does_not_count_while_the_old_spot_still_shows_the_unit():
+    # v2948418081/game_07 34205.5: the copy on the bench was the one just bought, the board's went to the bench later
+    a, b, c = [("Zoe", 1, (3, 0))], [("Zoe", 1, 1)], [("Zoe", 1, 1), ("Zoe", 1, 2)]
+    e = {"kind": "to_bench", "name": "Zoe", "star": 1, "from": ["h", 3, 0], "to": ["s", 1]}
+    before = actions._snapshot({"board": [{"name": "Zoe", "star": 1, "hex": [3, 0]}], "bench": [{"name": "Zoe", "star": 1, "slot": 1}]}, set())
+    after = actions._snapshot({"board": [], "bench": [{"name": "Zoe", "star": 1, "slot": k} for k in (1, 2)]}, set())
+    assert actions._first_shown(e, [None, before, after], [1], 2) == 2
+    assert actions._first_shown(e, [None, after, after], [1], 2) == 1
+
+
+def test_only_as_many_ghosts_as_there_are_copies_too_many():
+    # v2947419635/game_08 36222.5: two Mels, drawn three times after the fight, only one of them read: one is a ghost
+    had, much, then = [("Azir", 6, True), ("Azir", 3, True)], [("Azir", 6, False), ("Azir", 7, False), ("Azir", 8, True)], [("Azir", 7, True), ("Azir", 8, True)]
+    rows = [_drawn(10 + k, *u) for k, u in enumerate([had, had, much, much, then, then])]
+    ghosts = [a for a in derive_actions(rows, GAME)[0] if a["kind"] == "phantom"]
+    assert [(a["from"], a["frame"], a["until"]) for a in ghosts] == [(["s", 6], 12, 14)]
+
+
+def test_a_unit_carried_on_after_its_sale_is_not_there():
+    # LTMieHzCBSw/game_04 24849: Ekko sold, drawn once more by the cleaning (never read), gone
+    ekko = {"name": "Ekko", "star": 2, "hex": [0, 3]}
+    rows = [{"frame": 10 + k, "board": b, "bench": []} for k, b in enumerate([[ekko], [], [dict(ekko, carried=True)], []])]
+    snaps = [actions._snapshot(r, set()) for r in rows]
+    ghosts = actions.drop_doubles(snaps, rows, [None] * 4)
+    assert snaps[1:] == [(), (), ()] and [(g["name"], g["from"], g["frame"], g["until"]) for g in ghosts] == [("Ekko", ["h", 0, 3], 12, 13)]
+    rows[2]["board"] = [ekko]                                      # read: he was there
+    snaps = [actions._snapshot(r, set()) for r in rows]
+    assert actions.drop_doubles(snaps, rows, [None] * 4) == [] and snaps[2]
+
+
+def test_the_items_of_a_ghost_come_off_when_the_unit_left():
+    # v2948418081/game_17 80809.5: Renata sold, drawn on the board once more, her items were "taken off" after the sale
+    ghost = {"kind": "phantom", "name": "Azir", "from": ["s", 2], "frame": 12, "until": 13}
+    rows = [_drawn(10 + k, ("Azir", 2, True), ("Varus", 3, True)) for k in range(4)]
+    assert [[u["name"] for u in r["bench"]] for r in actions._without(rows, [ghost])] == [["Azir", "Varus"], ["Azir", "Varus"], ["Varus"], ["Azir", "Varus"]]
+    assert len(rows[2]["bench"]) == 2
+
+
+def test_one_rise_of_gold_is_one_sale_of_the_unit_last_in_his_hand():
+    # v2949346794/game_09 63460.5: Sett carried over the panel, put down, picked up again and sold; both looks at the panel fit the gold
+    keep = [("Azir", 1, 0), ("Diana", 1, 1)]
+    rows = [_fight_row(10, 28, keep), _fight_row(11, 28, keep), _hand(_held(12, 28, 3, keep, planning=False), "Azir", 0), _fight_row(13, 28, keep),
+            _hand(_held(14, 28, 3, keep, planning=False), "Diana", 1), _fight_row(15, 31, keep[:1]), _fight_row(16, 31, keep[:1]), _fight_row(17, 31, keep[:1])]
+    assert actions.panel_sales(rows, [r["gold"] for r in rows]) == [(4, 5, 3)]
+    acts, _ = derive_actions(rows, GAME)
+    assert [(a["name"], a["value"]) for a in acts if a["kind"] == "sell"] == [("Diana", 3)]
+
+
+def test_a_unit_read_in_his_hand_is_no_ghost():
+    # K9afoFFDdHk/game_03 15905: Elise from an orb, read as he drags her to the sell panel, filled in on the next row
+    elise = {"name": "Elise", "star": 1, "slot": 5}
+    rows = [{"frame": 10 + k, "home_board": True, "board": [], "bench": b} for k, b in enumerate([[], [elise], [dict(elise, filled=True)], []])]
+    snaps = [None if k == 1 else actions._snapshot(r, set()) for k, r in enumerate(rows)]
+    assert actions.drop_doubles(snaps, rows, [None] * 4) == [] and snaps[2]

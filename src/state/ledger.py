@@ -198,6 +198,12 @@ def balance(actions: list[dict], rows: list[dict], snaps: list, game, sell_value
                     stats["made_gain"] += 1
     for a in sales:                                                      # its own price came in, so he had it: what's missing is how it came
         i = row_of[a["frame"]]
+        near = (next((snaps[k] for k in range(i - 1, -1, -1) if snaps[k] is not None), ()), next((s for s in snaps[i:] if s is not None), ()))
+        if a.get("source") == "sell_panel" and int(a.get("star") or 1) == 1 and all(sum(u[:2] == (a["name"], 1) for u in s) >= 2 for s in near):
+            gone.add(id(a))                                              # a third copy would have merged: something else was sold
+            add.append({**a, "name": None, "star": None, "from": None, "not": a["name"]})
+            stats["sell_misnamed"] += 1
+            continue
         loot = any(_pve(r) for r in rows[max(0, i - 1):i + 1] + [r for r in rows[:i] if a["frame"] - r["frame"] <= LOOT])
         add.append({"kind": "gain", "name": a["name"], "star": a.get("star") or 1, "to": None, "state_frame": a["state_frame"], "frame": a["frame"],
                     "source": "loot" if loot else "ledger", "check": "ledger", "confirmed": True, "stretch": None})
