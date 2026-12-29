@@ -32,3 +32,27 @@ Missing, to be added:
 - **selling:** it counts as price 0 today, so a sale that reaches the next interest step isn't shown. The unit's sell value goes in.
 
 It changes the input size, so the stored models can't use it. Checked by training the copying model with and without it on the same games and seeds.
+
+## More inputs (Hamza agreed 2026-12-28; for the big retraining, not built)
+
+Exact rules, from the current screen:
+
+1. **Chance to hit:** per champion he holds or could buy, the chance that one reroll shows it at this level. Odds per cost counted from the shops of the training games.
+   Copies other players hold are unknown, so it is a little too high for contested units.
+2. **Trait progress:** per trait units on the board, units missing to the next step, step reached.
+3. **Leveling:** gold the next level costs now, and whether the free XP of the next round gets there anyway.
+4. **Bench value:** what the bench would sell for.
+
+Knowledge from other games, counted on the training games only (else the test games leak in):
+
+5. **Unit fits the board:** how often players have it beside the units already there; later from the state embedding.
+6. **Item fits the unit:** how often that item is on that champion; and the full items his components can make.
+
+History. Today the model sees the current screen only, plus two counts for this round (rerolls and actions so far). The setting `past` adds the round's last 8 actions; it raised the first guess
+and not the board score. To be added, as a short summary and not as whole earlier screens:
+
+7. **The last 5 rounds:** HP lost, gold, level and rerolls of each.
+8. **This round so far:** the board it began with against now, champions bought and sold, cards seen in this round's shops and left.
+
+Tested in groups, same games and seeds, each kept only if it helps on validation games: income and leveling (1, 3, 4 and the section above), traits (2), fit (5, 6), history (7, 8).
+Order of the games in training doesn't change; the simulator has to carry 7 and 8 along in played rounds, with a test that they equal what the recording gives.
