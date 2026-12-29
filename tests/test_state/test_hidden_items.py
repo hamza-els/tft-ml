@@ -93,3 +93,38 @@ def test_items_of_one_unit_come_off_together():
     held = [[VOW, SPIRIT]] * 6 + [[]] * 8 + [[VOW]] * 6
     column = [[SWORD]] * 7 + [[SWORD, SPIRIT]] * 13
     assert _items(_rows(held, column))[9:14] == [[]] * 5
+
+
+def test_an_item_seen_for_a_moment_that_came_from_nowhere_is_a_misread():
+    """v2948143748/game_00 at 2-2: a True Damage Emblem on Galio on two readings."""
+    held = [[VOW]] * 10 + [[VOW, SPIRIT]] * 3 + [[VOW]] * 10
+    assert _items(_rows(held, [SWORD])) == [[VOW]] * 23
+
+
+def test_an_item_put_on_and_taken_off_again_is_none():
+    held = [[]] * 10 + [[VOW]] * 3 + [[]] * 10
+    column = [[SWORD, VOW]] * 10 + [[SWORD]] * 3 + [[SWORD, VOW]] * 10
+    assert _items(_rows(held, column))[10:13] == [[VOW]] * 3
+
+
+def test_an_item_missing_for_good_was_gone_from_the_first_row_on():
+    """v2948418081/game_01 at 5-2: two items of Karthus gone since the fight stayed on him for the round's first rows."""
+    held = [[VOW, SPIRIT]] * 10 + [[SPIRIT]] * 10
+    assert _items(_rows(held, [SWORD])) == [sorted([VOW, SPIRIT])] * 10 + [[SPIRIT]] * 10
+
+
+def test_an_icon_that_cannot_be_read_is_the_item_that_stood_there():
+    """LTMieHzCBSw/game_00 at 3-6: half of Kobuko's emblem under a neighbour's health bar, never read again."""
+    held = [[VOW, SPIRIT]] * 10 + [[None, SPIRIT]] * 12
+    assert _items(_rows(held, [SWORD])) == [sorted([VOW, SPIRIT])] * 22
+
+
+def test_one_of_two_same_items_gone_leaves_the_other():
+    held = [[VOW, VOW, SPIRIT]] * 10 + [[VOW, SPIRIT]] * 10
+    assert _items(_rows(held, [SWORD])) == [sorted([VOW, VOW, SPIRIT])] * 10 + [sorted([VOW, SPIRIT])] * 10
+
+
+def test_a_component_under_an_icon_that_cannot_be_read_may_be_a_new_item():
+    """v2948143748/game_04 at 3-7: the green icon beside Neeko's two others isn't the Tear she had before."""
+    held = [[SWORD, SPIRIT]] * 10 + [[None, SPIRIT]] * 12
+    assert _items(_rows(held))[10:] == [[SPIRIT]] * 12

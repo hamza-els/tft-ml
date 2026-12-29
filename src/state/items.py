@@ -34,6 +34,9 @@ COLUMN_LAG = 6              # read frames in which an item that came off shows e
 SEEN_AROUND = 8             # readings of the item on the unit before and after together ...
 SEEN_EACH = 3               # ... and on each side, unless it was gone for at most GONE_SHORT read frames
 GONE_SHORT = 10
+FLASH_SEEN = 3              # drop_flashes: single readings that show a misread item, at most ...
+FLASH_LONG = 12             # ... on this many planning rows
+FLASH_AROUND = 6            # planning rows before and after without it
 UNSEEN_SHARE = 0.8          # share of the readings in between without another item in its place
 
 
@@ -61,6 +64,22 @@ def _follow(u: dict, units: list[dict]) -> dict:
     return min(units, key=far)
 
 
+def _looks(out: list[dict], rows: list[dict], read: list[int], base) -> tuple:
+    """Per planning row: (its index, the column's items, the cleaned units by champion, the items single readings show per copy)."""
+    plan = [i for i in read if rows[i].get("units_raw") is not None]
+    # single readings: an item may lie in the column for one look only, before he puts it back on
+    column = [Counter(base(x) for x in rows[i].get("bench_items") or [] if x) for i in plan]
+    units = [defaultdict(list) for _ in plan]
+    seen = [defaultdict(list) for _ in plan]                  # None: not told
+    for k, i in enumerate(plan):
+        for u in out[i]["board"] + out[i]["bench"]:
+            units[k][u["name"]].append(u)
+        for u in rows[i]["units_raw"]:
+            if u.get("name") and u.get("items") is not None:
+                seen[k][u["name"]].append([x and base(x) for x in u["items"]])
+    return plan, column, units, seen
+
+
 def bring_back(out: list[dict], rows: list[dict], read: list[int], game, stats: dict) -> None:
     """
     In place: items missing on a unit for a while put back on it, when they can't have been off. Not when anything else
@@ -70,19 +89,7 @@ def bring_back(out: list[dict], rows: list[dict], read: list[int], game, stats: 
     """
     base = (lambda n: game.item_base(n)[0]) if game is not None else (lambda n: n)
     recipe = (lambda n: (game.items.get(n) or {}).get("recipe") or []) if game is not None else (lambda n: [])
-    plan = [i for i in read if rows[i].get("units_raw") is not None]
-    if not plan:
-        return
-    # single readings: an item may lie in the column for one look only, before he puts it back on
-    column = [Counter(base(x) for x in rows[i].get("bench_items") or [] if x) for i in plan]
-    units = [defaultdict(list) for _ in plan]
-    seen = [defaultdict(list) for _ in plan]                  # single readings: the items (None: not told) per copy
-    for k, i in enumerate(plan):
-        for u in out[i]["board"] + out[i]["bench"]:
-            units[k][u["name"]].append(u)
-        for u in rows[i]["units_raw"]:
-            if u.get("name") and u.get("items") is not None:
-                seen[k][u["name"]].append([x and base(x) for x in u["items"]])
+    plan, column, units, seen = _looks(out, rows, read, base)
 
     def count(k: int, name: str, item: str) -> int:
         return sum(base(x) == item for u in units[k][name] for x in u["items"] or [] if x)
@@ -142,6 +149,65 @@ def _was_there(name, item, a, b, d, at, units, seen, else_, column, base, recipe
     return nothing_else >= UNSEEN_SHARE * len(looks)
 
 
+def drop_flashes(out: list[dict], rows: list[dict], read: list[int], game, stats: dict) -> None:
+    """
+    In place: an item a champion has for a moment only, on at most FLASH_SEEN single readings, that nothing (column,
+    other champions) lost as it came or gained as it went, and that wasn't made into another one, is a misread icon:
+    taken off again. The readings before and after must show him without it.
+    """
+    base = (lambda n: game.item_base(n)[0]) if game is not None else (lambda n: n)
+    recipe = (lambda n: [base(x) for x in (game.items.get(n) or {}).get("recipe") or []]) if game is not None else (lambda n: [])
+    plan, column, units, seen = _looks(out, rows, read, base)
+
+    def on(k: int, name: str) -> Counter:
+        return Counter(base(x) for u in units[k][name] for x in u["items"] or [] if x)
+
+    def others(item: str, name: str, ks) -> list[int]:
+        return [column[k][item] + sum(on(k, m)[item] for m in list(units[k]) if m != name) for k in ks]
+
+    for name in sorted({n for here in units for n in here}):
+        at = [k for k in range(len(plan)) if units[k].get(name)]
+        held = {k: on(k, name) for k in at}
+        if any(FREE_ITEM_HOLDERS & set(h) for h in held.values()):
+            at = [k for k in at if not FREE_ITEM_HOLDERS & set(held[k])]
+        for item in sorted({x for k in at for x in held[k]}):
+            runs = []
+            for n, k in enumerate(at):
+                if runs and runs[-1][0] == held[k][item]:
+                    runs[-1][2] = n
+                else:
+                    runs.append([held[k][item], n, n])
+            for a, b, d in zip(runs, runs[1:], runs[2:]):
+                if not a[0] < b[0] > d[0] or min(a[2] - a[1], d[2] - d[1]) + 1 < FLASH_AROUND:
+                    continue
+                here, before, after = at[b[1]:b[2] + 1], at[a[2] - FLASH_AROUND + 1:a[2] + 1], at[d[1]:d[1] + FLASH_AROUND]
+                shown = lambda ks: sum(any(item in it for it in seen[k][name]) for k in ks)
+                if shown(here) > FLASH_SEEN or shown(before) or shown(after) or len(here) > FLASH_LONG:
+                    continue
+                if min(sum(bool(seen[k][name]) for k in ks) for ks in (before, after)) < FLASH_AROUND // 2:
+                    continue
+                if len({len(units[k][name]) for k in (before[-1], *here, after[0])}) > 1:
+                    continue                                  # another copy, with the item, came or went
+                span = range(before[0], after[-1] + 1)
+                if max(sum(column[k].values()) for k in span) > COLUMN_ROOM:
+                    continue
+                if any(max(others(x, name, range(before[0], here[0] + 1))) > min(others(x, name, range(here[0], here[0] + 4)))
+                       for x in {item, *recipe(item)}):
+                    continue                                  # it came from somewhere
+                if max(others(item, name, range(here[-1], after[-1] + 1))) > min(others(item, name, range(max(here[0], here[-1] - 2), here[-1] + 1))):
+                    continue                                  # it went somewhere
+                if any(item in recipe(x) for x in held[after[0]] - held[before[-1]]):
+                    continue
+                for k in here:
+                    over = held[k][item] - max(a[0], d[0])
+                    for u in units[k][name]:
+                        while over > 0 and any(x and base(x) == item for x in u["items"] or []):
+                            items = list(u["items"])
+                            items.remove(next(x for x in items if x and base(x) == item))
+                            u["items"], over = items, over - 1
+                stats["items_flashed"] += len(here)
+
+
 def _put_back(name, item, a, b, d, at, units, base, n) -> bool:
     """The item onto the copy that held it, followed from before to after; False when it isn't the copy that holds it then."""
     def has(u: dict) -> list[str]:
@@ -174,6 +240,7 @@ def track_items(out: list[dict], rows: list[dict], read: list[int], game, stats:
     """
     base = (lambda n: game.item_base(n)[0]) if game is not None else (lambda n: n)
     recipe = (lambda n: (game.items.get(n) or {}).get("recipe") or []) if game is not None else (lambda n: [])
+    components = {base(p) for v in game.items.values() for p in v.get("recipe") or []} if game is not None else set()
     col = _column(rows, read)
 
     def column_gain(k: int) -> Counter:
@@ -254,8 +321,10 @@ def track_items(out: list[dict], rows: list[dict], read: list[int], game, stats:
                     stats[f"item_{kind}"] += 1
                 else:                     # nothing came back to the column: hidden or misread, kept
                     missing = t.setdefault("missing", Counter())
-                    for x in lost:
-                        missing[x] += 1
+                    unread = sum(x is None for x in u.get("items") or [])
+                    for x in lost:        # an icon there that can't be told is the item missing, but a component may be a new item now
+                        if unread < sum(lost.values()) or x in components:
+                            missing[x] += 1
                     gone = {x for x in lost if missing[x] >= KEEP_MISSING_FRAMES}
                     if gone:              # missing too long: it did come off (column reading missed it)
                         # "lost", not "removed": checked by eye, these are often a neighbour's
@@ -263,15 +332,28 @@ def track_items(out: list[dict], rows: list[dict], read: list[int], game, stats:
                         events.append({"kind": "lost", "name": u["name"], "at": list(_pos(u)),
                                        "items": sorted(gone)})
                         stats["item_lost"] += 1
-                    keep = [x for x in before if base(x) in lost and base(x) not in gone]
+                        # it was gone from the first row it was missing on, not only now
+                        for x in gone:
+                            for u0 in t.get("kept", {}).pop(x, []):
+                                here = list(u0["items"])
+                                here.remove(next(y for y in here if y and base(y) == x))
+                                u0["items"] = here
+                    keep, left = [], Counter({x: n for x, n in lost.items() if x not in gone})
+                    for x in before:
+                        if left[base(x)] > 0:
+                            left[base(x)] -= 1
+                            keep.append(x)
                     room = 3 - len(items)
                     if keep and room > 0:
                         u["items"] = items + keep[:room]
                         u["items_kept"] = True
                         stats["items_kept"] += min(room, len(keep))
+                        for x in keep[:room]:
+                            t.setdefault("kept", {}).setdefault(base(x), []).append(u)
                         items = u["items"]
             for x in [x for x in t.get("missing", {}) if x not in lost]:
                 del t["missing"][x]
+                t.get("kept", {}).pop(x, None)
             for x in got.elements():
                 events.append({"kind": "equip", "name": u["name"], "at": list(_pos(u)), "items": [x]})
                 stats["item_equip"] += 1

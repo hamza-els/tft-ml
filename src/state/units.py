@@ -89,6 +89,14 @@ a tooltip. The sequence fixes most of it:
    orb rounds, augment rounds), and never for trait/augment units or
    `_unknown`.
 
+8. One spot over time (2026-12-29). Before smoothing, a reading unsure
+   throughout beside a sure one of the same star on the same spot takes its
+   name (settle_unsure). On the finished rows, a champion read between two
+   looks at another one there is that one (drop_flips), and a unit that
+   can't be told gets the name of the champion missing for just as long
+   (name_hidden). Copies are counted over board and bench each time, so a
+   unit that really came or went keeps its own name.
+
 Frames that were not read (combat, away fights, scouting) carry the last
 planning board forward: the units only move during combat and come back.
 """
@@ -97,7 +105,7 @@ from bisect import bisect_left
 from collections import Counter, defaultdict
 
 from src.state.game_data import split_form
-from src.state.items import bring_back, track_items
+from src.state.items import bring_back, drop_flashes, track_items
 from src.state.required_level import too_early, without_too_early
 from src.state.trait_fit import fitter
 from src.vision.bench import BENCH_OBJECTS
@@ -268,7 +276,26 @@ def accounted(rows: list[dict], rounds: list, always: set) -> list[set | None]:
 BUY_FRAMES = 3            # read frames after a purchase where the bought unit is looked for on the bench
 
 
-def _apply_purchases(raws: list[list[dict]], read: list[int], bought: list, stats: dict) -> list[list[dict]]:
+def _on_bench(rows: list[dict], raws: list[list[dict]]) -> list[dict[int, tuple]]:
+    """Per read frame what is on each bench slot, as (name, star): a unit, an anvil, or what stood there before a
+    tooltip covered it."""
+    out, last = [], {}
+    for row, units in zip(rows, raws):
+        got = row.get("bench_slots") or []
+        now = {j: last.get(j) if (last.get(j) or [None])[0] == g[0] else (g[0], None)
+               for j, g in enumerate(got) if g and g[0] != "_none" and g[1] >= 0.5}
+        for u in units:
+            if u["at"][0] == "s":                    # a covered one has no name: who it was before
+                j = int(u["at"][1:])
+                now[j] = (u["name"], u.get("star")) if u.get("name") else last.get(j) or (None, None)
+        unseen = {int(at[1:]) for at in slots_hidden(row)} if row.get("units_raw") is not None else {
+            j for j in range(9) if j >= len(got) or got[j] is None}
+        last = {**{j: v for j, v in last.items() if j in unseen}, **now}
+        out.append(last)
+    return out
+
+
+def _apply_purchases(raws: list[list[dict]], read: list[int], bought: list, stats: dict, rows: list[dict]) -> list[list[dict]]:
     """
     Readings per read frame with purchases (events.purchases) applied: in the BUY_FRAMES read
     frames from a purchase of C, a bench slot that was empty on the read frame before and now
@@ -278,12 +305,13 @@ def _apply_purchases(raws: list[list[dict]], read: list[int], bought: list, stat
     the game puts a bought unit ("bought": True on such units).
     """
     raws = [list(r) for r in raws]
+    on = _on_bench([rows[i] for i in read], raws)
     for k, i in enumerate(read):
         names = bought[i] if bought else []
         for c in names:
             before = raws[k - 1] if k else []
-            empty_before = {j for j in range(9)} - {int(u["at"][1:]) for u in before
-                                                     if u["at"][0] == "s" and u.get("name")}
+            empty_before = set(range(9)) - {int(u["at"][1:]) for u in before if u["at"][0] == "s" and u.get("name")} - set(
+                on[k - 1] if k else ())
             for k2 in range(k, min(len(read), k + BUY_FRAMES)):
                 units = raws[k2]
                 if any(u.get("name") == c for u in units):
@@ -300,8 +328,9 @@ def _apply_purchases(raws: list[list[dict]], read: list[int], bought: list, stat
                     continue
                 if new:
                     continue
-                ones = sum(1 for u in before if u.get("name") == c and (u.get("star") or 1) == 1)
-                taken = {int(u["at"][1:]) for u in units if u["at"][0] == "s"}
+                ones = sum(1 for u in before if u["at"][0] != "s" and u.get("name") == c and (u.get("star") or 1) == 1) + sum(
+                    name == c and (star or 1) == 1 for name, star in (on[k - 1].values() if k else ()))
+                taken = {int(u["at"][1:]) for u in units if u["at"][0] == "s"} | set(on[k2])
                 free = [j for j in range(9) if j not in taken]
                 if ones < 2 and free:
                     raws[k2] = units + [{"at": f"s{free[0]}", "name": c, "p": 0.5, "star": 1, "items": [],
@@ -429,6 +458,8 @@ def drop_travelling(rows: list[dict]) -> list[dict]:
     2-3 s before the camera follows, and the bench there until they land (4U1ElMhf6m8/game_04 18563: six
     units "sold" and back 2 s later). Left out: own-board fight frames within TRAVEL_S of an away-fight
     frame that don't show his last known bench standing (one unit may be missing, or a fifth), and away frames on which no slot shows a unit.
+    Back home after the fight the bench lands as one: as soon as a unit stands there, what is empty is empty (units sold
+    in the fight used to stay on the bench until his first planning seconds were over).
     """
     away = [r["frame"] for r in rows if r.get("bench_away")]
     out, known = [], {}
@@ -446,7 +477,8 @@ def drop_travelling(rows: list[dict]) -> list[dict]:
                 k = bisect_left(away, r["frame"])
                 here = standing(slots)
                 there = sum(here.get(k) == nm for k, nm in known.items())
-                gone = (any(abs(f - r["frame"]) <= TRAVEL_S * FPS for f in away[max(0, k - 1):k + 1])
+                back = bool(here) and not any(f - r["frame"] <= TRAVEL_S * FPS for f in away[k:k + 1])
+                gone = (any(abs(f - r["frame"]) <= TRAVEL_S * FPS for f in away[max(0, k - 1):k + 1]) and not back
                         and not (there >= 2 and there >= len(known) - max(1, STANDING_MISS * len(known))))
             if gone:
                 r = {k: v for k, v in r.items() if k != "bench_slots"}
@@ -817,16 +849,19 @@ def name_hidden(out: list[dict], read: list[int], rounds: list) -> int:
     """
     A unit that can't be told (a flash, an effect or the Little Legend in front of it) is the champion read on its
     spot before and after, when both are the same one, the spot was never empty in between and at most one round
-    began. Changes `out` in place, returns how many readings got a name.
+    began. Else it is the champion that stood there before, or the one there after, when a copy of it was there
+    shortly before and is after, and is missing for just as long (moved while it couldn't be told).
+    Changes `out` in place, returns how many readings got a name.
     """
     last, waiting, n, turn = {}, {}, 0, 0
+    runs: dict[tuple, list] = {}              # (spot, row it ends on) -> the readings nobody could name
     for k, i in enumerate(read):
         turn += k > 0 and rounds[i] != rounds[read[k - 1]]
         here = {**{("h", *u["hex"]): u for u in out[i]["board"]}, **{("s", u["slot"]): u for u in out[i]["bench"]}}
         for at in [a for a in last if a not in here]:
             del last[at]
         for at in [a for a in waiting if a not in here]:
-            del waiting[at]
+            runs[at, k - 1] = waiting.pop(at)
         for at, u in here.items():
             if u["name"] == "_unknown":
                 waiting.setdefault(at, []).append(u)
@@ -838,7 +873,78 @@ def name_hidden(out: list[dict], read: list[int], rounds: list) -> int:
                     if h.get("star") is None and last[at][0].get("star") == u.get("star"):
                         h["star"] = u.get("star")
                 n += len(held)
+            elif held:
+                runs[at, k - 1] = held
             last[at] = (u, turn)
+    return n + _name_moved(out, read, rounds, runs)
+
+
+MOVED_BEFORE = 6          # _name_moved: read frames before a unit couldn't be told in which the champion must have been seen
+
+
+def _name_moved(out: list[dict], read: list[int], rounds: list, runs: dict) -> int:
+    def units(k: int) -> dict:
+        return {**{("h", *u["hex"]): u for u in out[read[k]]["board"]}, **{("s", u["slot"]): u for u in out[read[k]]["bench"]}}
+
+    def copies(k: int, u: dict) -> int:
+        return sum(v["name"] == u["name"] and v.get("star") == u.get("star") for v in units(k).values())
+    n = 0
+    for (at, end), held in runs.items():
+        first = end - len(held) + 1
+        if not 0 < first or end + 1 >= len(read) or len({rounds[i] for i in read[first - 1:end + 2]}) > 2:
+            continue
+        for u in (units(first - 1).get(at), units(end + 1).get(at)):         # who stood there before, who does after
+            if u is None or u["name"] == "_unknown" or any(h.get("star") not in (None, u.get("star")) for h in held):
+                continue
+            if u is units(end + 1).get(at) and any(units(k).get(at, {}).get("name") == u["name"] for k in range(max(0, first - MOVED_BEFORE), first)):
+                continue                                  # it stood here and left: this may be the next one
+            now = copies(end + 1, u)
+            if now and min(max(copies(k, u) for k in range(max(0, first - MOVED_BEFORE), first)), now) > max(copies(k, u) for k in range(first, end + 1)):
+                for h in held:
+                    h["name"], h["star"] = u["name"], u.get("star")
+                n += len(held)
+                break
+    return n
+
+
+FLIP_LONG = 20            # drop_flips: read frames one champion may be read as another between two looks at it
+
+
+def drop_flips(out: list[dict], read: list[int], rounds: list) -> int:
+    """
+    A champion read on a spot between two looks at another one there of the same star, while that one is nowhere else
+    and this one is on the team neither before nor after: a misread, however sure. In place, returns the readings renamed.
+    """
+    spots = [{**{("h", *u["hex"]): u for u in out[i]["board"]}, **{("s", u["slot"]): u for u in out[i]["bench"]}} for i in read]
+    key = lambda u: (u["name"], u.get("star"))
+    count = [Counter(map(key, here.values())) for here in spots]
+    n = 0
+    for at in sorted({a for here in spots for a in here}):
+        runs: list[list] = []                                  # [champion and star (None: empty), first, last]
+        for k, here in enumerate(spots):
+            what = key(here[at]) if at in here else None
+            if runs and runs[-1][0] == what:
+                runs[-1][2] = k
+            else:
+                runs.append([what, k, k])
+        j = 1
+        while j < len(runs) - 1:
+            (a, a0, a1), (b, b0, b1), (c, c0, c1) = runs[j - 1:j + 2]
+            j += 1
+            if a != c or a is None or b is None or "_unknown" in (a[0], b[0]) or a[1] != b[1] or b1 - b0 >= FLIP_LONG:
+                continue
+            if len({rounds[i] for i in read[a1:c0 + 1]}) > 2:
+                continue
+            during = range(b0, b1 + 1)
+            if max(count[k][a] for k in during) >= min(count[a1][a], count[c0][a]) or max(count[a1][b], count[c0][b]) >= min(count[k][b] for k in during):
+                continue
+            for k in during:
+                spots[k][at]["name"] = a[0]
+                count[k][a] += 1
+                count[k][b] -= 1
+            n += b1 - b0 + 1
+            runs[j - 2:j + 1] = [[a, a0, c1]]
+            j = max(1, j - 2)
     return n
 
 
@@ -874,6 +980,63 @@ def name_dummies(rows: list[dict], rounds: list, augments: list | None, game) ->
                                if k in renamed[i] else u for k, u in enumerate(r["units_raw"])]) if i in renamed else r
             for i, r in enumerate(rows)]
     return rows, sum(map(len, renamed.values()))
+
+
+UNSURE_P = 0.6            # settle_unsure: a run of readings with none this sure ...
+UNSURE_GAP = 6            # ... at most this many read frames from a sure run at the same spot
+UNSURE_NEAR = 12          # read frames either side where the unsure champion would show, had it come from or gone elsewhere
+
+
+def settle_unsure(rows: list[dict], bought: list | None = None) -> tuple[list[dict], int]:
+    """
+    A unit read as some champion for a moment, unsure throughout, right before or after the same spot is surely read as
+    another one of the same star (it is still landing, dragged, behind an effect): it was that one. Not when the unsure
+    champion was just bought, or is read surely elsewhere around then but not at that moment (it may have moved here),
+    nor when the sure one stood elsewhere meanwhile.
+    Returns (rows, the readings renamed); rows that change are copies.
+    """
+    lists = ["units_raw" if r.get("units_raw") is not None else "bench_raw" for r in rows]
+    read = [i for i, r in enumerate(rows) if r.get(lists[i]) is not None]
+    spots: dict[str, list] = defaultdict(list)       # spot -> runs [name, [(read frame, index in the row, unit)]]
+    sure: list[Counter] = []
+    for k, i in enumerate(read):
+        sure.append(Counter(u["name"] for u in rows[i][lists[i]] if u.get("name") and u["p"] >= P_SURE))
+        for j, u in enumerate(rows[i][lists[i]]):
+            if u.get("name") and u["name"][0] != "_" and not u.get("covered") and not u.get("loose"):
+                runs = spots[u["at"]]
+                if runs and runs[-1][0] == u["name"] and k - runs[-1][1][-1][0] <= UNSURE_GAP:
+                    runs[-1][1].append((k, j, u))
+                else:
+                    runs.append((u["name"], [(k, j, u)]))
+    star = lambda run: Counter(u["star"] for *_, u in run).most_common(1)[0][0]
+    names: dict[int, dict] = defaultdict(dict)
+    for runs in spots.values():
+        for n, (name, run) in enumerate(runs):
+            if max(u["p"] for *_, u in run) >= UNSURE_P:
+                continue
+            a, b = run[0][0], run[-1][0]
+            beside = [(other, near) for other, near, gap in (
+                *((*runs[m], runs[m][1][0][0] - b) for m in (n + 1,) if m < len(runs)),
+                *((*runs[m], a - runs[m][1][-1][0]) for m in (n - 1,) if m >= 0))
+                if other != name and gap <= UNSURE_GAP and star(near) == star(run) and max(u["p"] for *_, u in near) >= SKEPTIC_SURE]
+            # as many copies of that one read surely meanwhile as at the sure run: it stood elsewhere and came here later
+            beside = [(other, near) for other, near in beside if max(sure[k][other] for k, *_ in run) < max(
+                sure[k][other] for k, *_ in (near[:UNSURE_GAP] if near[0][0] > b else near[-UNSURE_GAP:]))]
+            if not beside:
+                continue
+            around = range(max(0, a - UNSURE_NEAR), min(len(read), b + UNSURE_NEAR + 1))
+            if bought and any(name in (bought[i] or ()) for i in range(read[around[0]], read[around[-1]] + 1)):
+                continue
+            if max(sure[k][name] for k in around) > min(sure[k][name] for k, *_ in run):
+                continue
+            thought = {x[0] for *_, u in run for x in u.get("alt") or ()}
+            to = next((other for other, _ in beside if other in thought), beside[0][0])
+            for k, j, _ in run:
+                names[read[k]][j] = to
+    rows = [dict(r, **{lists[i]: [{**{x: v for x, v in u.items() if x not in ("alt", "form")}, "name": names[i][j], "p": P_SURE, "renamed": u["name"]}
+                                  if j in names[i] else u for j, u in enumerate(r[lists[i]])]}) if i in names else r
+            for i, r in enumerate(rows)]
+    return rows, sum(map(len, names.values()))
 
 
 def _still_unread(row: dict, board: list[dict], game) -> list:
@@ -929,6 +1092,7 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
     fitted: Counter = Counter()
     if game is not None and TRAIT_FIT and any(r.get("traits_raw") for r in rows):
         rows, fitted = fitter(game).apply(rows, barred)
+    rows, settled = settle_unsure(rows, bought)
     # Bench-only readings (bench_raw, combat frames; Hamza, 2026-11-25) count for the bench;
     # the board there is hidden (no evidence), filled from the nearest planning reading.
     # Away fights' benches only where they match his own (away_bench_rejected).
@@ -953,7 +1117,7 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
              "loose_kept": 0, "loose_dropped": 0,
              "stretch_removed": 0, "stretch_filled": 0, "stretch_stars": 0, "stretch_stacked": 0,
              "doubted": 0, "doubted_renamed": 0, "loose_standing": 0,
-             "items_kept": 0, "items_brought_back": 0, "dummies_named": dummies, "item_equip": 0, "item_combine": 0, "item_removed": 0, "item_reforged": 0,
+             "items_kept": 0, "items_brought_back": 0, "items_flashed": 0, "dummies_named": dummies, "unsure_settled": settled, "item_equip": 0, "item_combine": 0, "item_removed": 0, "item_reforged": 0,
              "item_sold": 0, "item_lost": 0, "bought_renamed": 0, "bought_filled": 0,
              **{"trait_" + k: fitted["trait_" + k] for k in ("confirmed", "changed", "ambiguous", "unexplained", "renamed",
                                                              "dropped", "placed", "missing")}}
@@ -969,7 +1133,7 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
     loose_at = [{(u.get("name"), u["at"]) for u in _units_of(rows[i]) if u.get("loose")} for i in read]
     still = [set() if sell_panel(rows[i]) or k == 0 or k == len(read) - 1
              else loose_at[k - 1] & loose_at[k] & loose_at[k + 1] for k, i in enumerate(read)]
-    readings = _apply_purchases([_units_of(rows[i]) for i in read], read, bought, stats) if bought \
+    readings = _apply_purchases([_units_of(rows[i]) for i in read], read, bought, stats, rows) if bought \
         else [_units_of(rows[i]) for i in read]
     raw = [{u["at"]: u for u in _keep_loose(_doubt(units, ok[i], stats), counts.get(k), stats, still[k])}
            for k, (i, units) in enumerate(zip(read, readings))]
@@ -1074,6 +1238,7 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
     recent_counts: list[Counter] = []                 # champion copies on the board, per read frame
     recent_bench: list[Counter] = []                  # ...and on the bench
     recent_stars: list[Counter] = []                  # (champion, star) -> units on board and bench
+    recent_board_stars: list[Counter] = []            # ...and on the board alone
     kept_items: Counter = Counter()                   # team-size items known to be owned
     round_items: Counter = Counter()                  # (item, copies) -> frames this round
     this_round = None
@@ -1157,15 +1322,25 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
                 for c in recent_bench[-CARRY_LOOKBACK:]:
                     bench_before |= c
                 now = Counter(units[at]["name"] for at in board_now)
-                gone = [(at, u, k0) for at, (u, k0) in window.items() if at not in units]
+                stars_there = Counter((units[at]["name"], units[at]["star"]) for at in board_now)
+                gone = [(at, u, k0, False) for at, (u, k0) in window.items() if at not in units]
+                # One missing whose hex another unit now stands on, that unit's own hex free: they were swapped (a unit
+                # dropped on another trades places with it), so the missing one is on the free hex.
+                for at, (u, k0) in window.items():
+                    if at in units and units[at]["name"] != u["name"]:
+                        homes = [h for h, (v, k1) in window.items() if h not in units and v["name"] == units[at]["name"] and k1 >= k0 - 1]
+                        if len(homes) == 1:
+                            gone.append((homes[0], u, k0, True))
                 # A board that adds up to the trait panel as it is misses nobody the panel would show.
                 panel, extra = rows[i].get("traits_raw"), tuple(rows[i].get("traits_extra") or ())
                 there = [units[at] for at in board_now]
                 whole = bool(gone and panel and game is not None and TRAIT_FIT and fitter(game).adds_up(there, panel, extra))
-                for at, u, k0 in sorted(gone, key=lambda t: (-t[2], -t[1]["support"])):
+                for at, u, k0, _ in sorted(gone, key=lambda t: (t[3], -t[2], -t[1]["support"])):
                     need = slots(u["name"], now[u["name"]])
-                    if need == 0 or used + need > target or now[u["name"]] >= before[u["name"]]:
+                    if need == 0 or used + need > target or now[u["name"]] >= before[u["name"]] or at in units:
                         continue
+                    if u["star"] and stars_there[u["name"], u["star"]] >= max((c[u["name"], u["star"]] for c in recent_board_stars[-CARRY_LOOKBACK:]), default=0):
+                        continue                     # as many of that star as before: it only moved
                     if counts.get(k) is None and bench_now[u["name"]] > bench_before[u["name"]]:
                         continue                     # moved to the bench, not hidden
                     if whole and not fitter(game).adds_up(there + [u], panel, extra):
@@ -1173,11 +1348,13 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
                         continue
                     units[at] = dict(u, carried=True)
                     now[u["name"]] += 1
+                    stars_there[u["name"], u["star"]] += 1
                     used += need
                     stats["units_carried"] += 1
                     if used >= target:
                         break
         recent_counts.append(Counter(u["name"] for at, u in units.items() if at[0] == "h"))
+        recent_board_stars.append(Counter((u["name"], u["star"]) for at, u in units.items() if at[0] == "h"))
         recent_bench.append(bench_now)
         for at, u in units.items():
             if at[0] == "h":
@@ -1197,9 +1374,11 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
         }
 
     stats["hidden_named"] = name_hidden(out, read, rounds)
+    stats["flips_named"] = drop_flips(out, read, rounds)
 
     if ITEM_TRACKS:
         bring_back(out, rows, read, game, stats)
+        drop_flashes(out, rows, read, game, stats)
         track_items(out, rows, read, game, stats)
 
     objects = _bench_objects([evidence[i][2] for i in read], w)

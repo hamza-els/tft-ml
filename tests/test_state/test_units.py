@@ -509,6 +509,18 @@ def test_bench_travelling_to_an_away_fight_is_not_empty():
     assert [o["bench_read"] for o in out[2:11]] == [False] * 5 + [True] * 4
 
 
+def test_units_sold_in_an_away_fight_are_gone_once_the_bench_is_home():
+    """v2948143748/game_04 at 2-2: five units sold while away stood on his bench for the first rows of the round."""
+    plan = [_unit(f"s{k}", n) for k, n in enumerate(["Vi", "Lux", "Ekko", "Sona"])]
+    rows = _rows([plan] * 3 + [None] * 6 + [[_unit("s0", "Vi")]] * 3)
+    _fight(rows, range(3, 7), {k: (n, 0.95) for k, n in enumerate(["Vi", "Lux", "Ekko", "Sona"])})
+    _fight(rows, range(7, 9), {0: ("Vi", 0.95)})
+    for r in rows[3:7]:
+        r["bench_away"] = True
+    out, _ = clean_units(rows, [5] * 12)
+    assert [_names(o) for o in out[7:]] == [["Vi"]] * 5
+
+
 def test_bench_standing_there_right_after_an_away_view_counts():
     # the camera back home with his bench there (one of four just sold): not travelling
     names = ["Vi", "Lux", "Azir", "Diana"]
@@ -618,6 +630,58 @@ def test_a_spot_empty_in_between_breaks_it():
     out = [{"board": [{"name": n, "hex": [0, 3], "star": 1}] if n else [], "bench": []} for n in ("Ashe", None, "_unknown", "Ashe")]
     assert name_hidden(out, [0, 1, 2, 3], [(3, 1)] * 4) == 0
     assert out[2]["board"][0]["name"] == "_unknown"
+
+
+def _by_spot(per_row):
+    return [{"board": [{"name": n, "hex": [int(at[1]), int(at[2])], "star": s} for at, (n, s) in r.items() if at[0] == "h"],
+             "bench": [{"name": n, "slot": int(at[1]), "star": s} for at, (n, s) in r.items() if at[0] == "s"]} for r in per_row]
+
+
+def test_a_unit_that_moved_while_it_could_not_be_told_is_the_one_missing_elsewhere():
+    # 11q1c-qgT18/game_04 at 3-4: Jax from the bench onto h12 as a flash begins, h12 not told until the next round
+    from src.state.units import name_hidden
+    jax, un, vi = ("Jax", 1), ("_unknown", 1), ("Vi", 1)
+    out = _by_spot([{"s1": jax, "h00": vi}] * 3 + [{"h00": vi}] + [{"h12": un, "h00": vi}] * 5 + [{"h12": jax, "h00": vi}] * 3)
+    assert name_hidden(out, list(range(12)), [(3, 4)] * 7 + [(3, 5)] * 5) == 5
+    assert all(o["board"][0]["name"] == "Jax" for o in out[4:9])
+
+
+def test_two_units_not_told_that_were_moved_after_keep_their_places():
+    # 9UQXNhcp0Xc/game_13 at 4-3: Swain h04 and Braum h05 not told through the fight, Braum on h04 after it
+    from src.state.units import name_hidden
+    swain, braum, un = ("Swain", 2), ("Braum", 2), ("_unknown", 2)
+    out = _by_spot([{"h04": swain, "h05": braum}] * 4 + [{"h04": un, "h05": un}] * 5 + [{"h04": braum, "s2": swain}] * 4)
+    assert name_hidden(out, list(range(13)), [(4, 3)] * 13) == 10
+    assert all([u["name"] for u in o["board"]] == ["Swain", "Braum"] for o in out[4:9])
+
+
+def test_a_unit_not_told_is_no_champion_that_stands_elsewhere_meanwhile():
+    from src.state.units import name_hidden
+    jax, un = ("Jax", 1), ("_unknown", 1)
+    out = _by_spot([{"s1": jax}] * 3 + [{"s1": jax, "h12": un}] * 5 + [{"h12": jax}] * 3)
+    assert name_hidden(out, list(range(11)), [(3, 4)] * 11) == 0
+    out = _by_spot([{"s1": jax}] * 3 + [{"h12": ("_unknown", 2)}] * 5 + [{"h12": jax}] * 3)      # another star
+    assert name_hidden(out, list(range(11)), [(3, 4)] * 11) == 0
+
+
+def test_a_champion_read_between_two_looks_at_another_on_one_spot_is_that_one():
+    # v2948143748/game_16 at 3-2: Gnar on the last bench slot reads as Kennen for five rows, twice
+    from src.state.units import drop_flips
+    gnar, ken, vi = ("Gnar", 1), ("Kennen", 1), ("Vi", 1)
+    out = _by_spot([{"s8": gnar, "h00": vi}] * 5 + [{"s8": ken, "h00": vi}] * 5 + [{"s8": gnar, "h00": vi}] * 5)
+    assert drop_flips(out, list(range(15)), [(3, 2)] * 15) == 5
+    assert all(o["bench"][0]["name"] == "Gnar" for o in out)
+
+
+def test_a_unit_that_made_room_for_another_is_no_misread():
+    from src.state.units import drop_flips
+    gnar, ken = ("Gnar", 1), ("Kennen", 1)
+    for per_row in ([{"s8": gnar}] * 5 + [{"s8": ken, "s2": gnar}] * 5 + [{"s8": gnar}] * 5,          # Gnar elsewhere meanwhile
+                    [{"s8": gnar, "s2": ken}] * 5 + [{"s8": ken}] * 5 + [{"s8": gnar, "s2": ken}] * 5,  # Kennen from elsewhere
+                    [{"s8": gnar}] * 5 + [{"s8": ken}] * 30 + [{"s8": gnar}] * 5,                       # too long for a misread
+                    [{"s8": gnar}] * 5 + [{}] + [{"s8": ken}] * 5 + [{"s8": gnar}] * 5):                # the slot was empty
+        out = _by_spot(per_row)
+        assert drop_flips(out, list(range(len(out))), [(3, 2)] * len(out)) == 0
 
 
 # Rakan's clones (Boy Band, Set 19): three Rakans on the board, one team slot
@@ -741,3 +805,65 @@ def test_copies_merged_into_a_higher_star_are_not_carried():
     rows = [{"frame": 2 * k, "units_raw": before if k < 6 else after} for k in range(12)]
     out, _ = clean_units(rows, [3] * 12, load_game_data("TFTSet18"), [(2, 1)] * 12, [10] * 6 + [9] * 6)
     assert [(x["name"], x["star"]) for x in out[8]["board"]] == [("Vi", 2), ("Ekko", 1)]
+
+
+def _spot(*frames, elsewhere=None):
+    """One unit at h03 (name, confidence) per frame; elsewhere: frames -> a second unit's name, surely read at s2."""
+    return [{"frame": 2 * k, "units_raw": [{"at": "h03", "name": n, "star": 1, "p": p, "items": []}] + (
+        [{"at": "s2", "name": elsewhere[1], "star": 1, "p": 0.95, "items": []}] if elsewhere and k in elsewhere[0] else [])}
+        for k, (n, p) in enumerate(frames)]
+
+
+def test_a_landing_unit_is_read_as_what_it_surely_is_right_after():
+    """v2948418081/game_05 at 3-1: Ezreal at 0.26 on the first row, Kayn at 0.97 from the next one on."""
+    out, _ = clean_units(_spot(("Ekko", 0.26), *[("Vi", 0.97)] * 6), [None] * 7)
+    assert [o["board"][0]["name"] for o in out] == ["Vi"] * 7
+
+
+def test_an_unsure_unit_that_goes_elsewhere_is_itself():
+    out, _ = clean_units(_spot(*[("Ekko", 0.5)] * 4, *[("Vi", 0.97)] * 6, elsewhere=(range(4, 10), "Ekko")), [None] * 10)
+    assert [o["board"][0]["name"] for o in out] == ["Ekko"] * 4 + ["Vi"] * 6
+
+
+def test_an_unsure_unit_is_not_one_that_stands_elsewhere_and_comes_here_later():
+    """v2950395716/game_08 at 3-3: something at 0.3 on s8, Swain on s7; it is sold and Swain dropped on s8."""
+    rows = _spot(*[("Ekko", 0.3)] * 4, *[("Vi", 0.97)] * 6, elsewhere=(range(0, 4), "Vi"))
+    out, stats = clean_units(rows, [None] * 10)
+    assert stats["unsure_settled"] == 0
+
+
+def test_a_fairly_sure_unit_or_one_just_bought_is_itself():
+    out, _ = clean_units(_spot(*[("Ekko", 0.7)] * 4, *[("Vi", 0.97)] * 6), [None] * 10)
+    assert [o["board"][0]["name"] for o in out] == ["Ekko"] * 4 + ["Vi"] * 6
+
+
+def _u(at, name, star=1):
+    return {"at": at, "name": name, "star": star, "p": 0.95, "items": []}
+
+
+def test_a_moved_higher_star_is_not_carried_beside_itself():
+    """11q1c-qgT18/game_00 at 2-1: two Zoes 1 become a Zoe 2, who then changes hex: no second Zoe 2 on the old one."""
+    frames = [[_u("h01", "Vi"), _u("h02", "Vi"), _u("h03", "Ekko")]] * 5 + [[_u("h01", "Vi", 2), _u("h03", "Ekko")]] * 3 + [
+        [_u("h11", "Vi", 2), _u("h03", "Ekko")]] * 5
+    rows = [{"frame": 2 * k, "units_raw": f} for k, f in enumerate(frames)]
+    out, _ = clean_units(rows, [3] * 13, load_game_data("TFTSet18"), [(2, 1)] * 13, list(range(13)))
+    assert [(x["name"], x["star"], x["hex"]) for x in out[9]["board"]] == [("Ekko", 1, [0, 3]), ("Vi", 2, [1, 1])]
+
+
+def test_a_unit_hidden_as_it_changes_places_is_on_the_other_hex():
+    """nkFgoUAcU-w/game_00 at 5-7: Thresh dropped on Olaf's hex, Olaf hidden on Thresh's old one for ten seconds."""
+    frames = [[_u("h01", "Vi"), _u("h04", "Sona"), _u("h30", "Ekko")]] * 5 + [[_u("h01", "Sona"), _u("h30", "Ekko")]] * 5 + [
+        [_u("h01", "Sona"), _u("h04", "Vi"), _u("h30", "Ekko")]] * 3
+    rows = [{"frame": 2 * k, "units_raw": f} for k, f in enumerate(frames)]
+    out, _ = clean_units(rows, [3] * 13, load_game_data("TFTSet18"), [(2, 1)] * 13, list(range(13)))
+    assert [(x["name"], x["hex"]) for x in out[7]["board"]] == [("Sona", [0, 1]), ("Vi", [0, 4]), ("Ekko", [3, 0])]
+
+
+def test_a_unit_missing_from_its_own_hex_comes_before_one_that_may_have_changed_places():
+    """v2951624825/game_04 at 2-7: Tristana went to the bench, the Ziggs hidden on h36 was still there."""
+    ekko, olaf = _u("h30", "Ekko"), _u("h33", "Olaf")
+    frames = [[_u("h01", "Vi"), _u("h04", "Sona"), ekko, _u("h20", "Zoe")]] * 5 + [[_u("h01", "Vi"), _u("h04", "Sona"), ekko, olaf]] * 3 + [
+        [_u("h01", "Sona"), ekko, olaf]] * 3
+    rows = [{"frame": 2 * k, "units_raw": f} for k, f in enumerate(frames)]
+    out, _ = clean_units(rows, [4] * 11, load_game_data("TFTSet18"), [(2, 1)] * 11, list(range(11)))
+    assert sorted(x["name"] for x in out[9]["board"]) == ["Ekko", "Olaf", "Sona", "Zoe"]

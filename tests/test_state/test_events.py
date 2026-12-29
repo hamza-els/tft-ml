@@ -69,6 +69,30 @@ def test_bought_unit_placed_on_the_leftmost_empty_bench_slot():
     assert stats["bought_filled"] >= 1
 
 
+def test_bought_unit_is_not_placed_on_a_slot_under_a_tooltip_or_on_an_anvil():
+    """v2953440803/game_02 at 4-3: Annie's slot under the tooltip got the Mordekaiser bought meanwhile, and she was gone."""
+    none, vi, lux = ["_none", 0.8], ["Vi", 0.95], ["Lux", 0.95]
+    open_ = [vi, lux, ["Component Anvil", 0.94]] + [none] * 6
+    hidden = [vi, None, None, None] + [none] * 5
+    rows = [{"frame": i * 2, "units_raw": [_u("s0", "Vi"), _u("s1", "Lux")], "bench_slots": open_} for i in range(3)] + [
+            {"frame": 6 + i * 2, "units_raw": [_u("s0", "Vi")], "bench_slots": hidden} for i in range(3)]
+    out, _ = clean_units(rows, [None] * 6, GD, [(2, 2)] * 6, bought=[[]] * 3 + [["Camille"], [], []])
+    assert [(u["name"], u["slot"]) for u in out[4]["bench"]] == [("Vi", 0), ("Lux", 1), ("Camille", 3)]
+
+
+def test_the_third_copy_bought_under_a_tooltip_is_not_placed():
+    """v2949270678/game_09 at 3-1: both other Neekos were under the tooltip on the row before they all merged,
+    and the merged one glows (read as someone else)."""
+    none, vi, cam = ["_none", 0.8], ["Vi", 0.95], ["Camille", 0.95]
+    two = [_u("s0", "Vi"), _u("s1", "Camille"), _u("s2", "Camille")]
+    rows = [{"frame": i * 2, "units_raw": two, "bench_slots": [vi, cam, cam] + [none] * 6} for i in range(3)] + [
+            {"frame": 6, "units_raw": [_u("s0", "Vi"), {"at": "s1", "covered": True}, {"at": "s2", "covered": True}],
+             "bench_slots": [vi, None, None, None] + [none] * 5}] + [
+            {"frame": 8 + i * 2, "units_raw": [_u("s0", "Vi"), _u("h02", "Ekko", p=0.3, star=2)], "bench_slots": [vi] + [none] * 8} for i in range(3)]
+    _, stats = clean_units(rows, [None] * 7, GD, [(2, 2)] * 7, bought=[[]] * 4 + [["Camille"], [], []])
+    assert stats["bought_filled"] == 0
+
+
 def test_bought_unit_misread_on_the_bench_takes_its_name():
     rows = [{"frame": 0, "units_raw": [_u("s0", "Vi")]},
             {"frame": 2, "units_raw": [_u("s0", "Vi"), _u("s1", "Lux", p=0.6, alt=[["Camille", 0.3]])]}]
