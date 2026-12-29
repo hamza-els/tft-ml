@@ -104,3 +104,17 @@ def test_a_third_copy_would_have_merged_so_the_sale_was_something_else(game):
     sale = _act("sell", 6, name="Gnar", star=1, value=sell_value(game.cost("Gnar"), 1), source="sell_panel", check="linked")
     out, stats = balance([sale], rows, snaps, game, sell_value)
     assert _kinds(out) == [("sell", None)] and out[0]["value"] == sale["value"] and stats["sell_misnamed"] == 1
+
+
+def test_what_he_bought_before_the_first_screen_is_what_it_shows():
+    # LTMieHzCBSw/game_04 22193: two Zoes bought in stage 1, before his units were ever read; the first screen shows two
+    assert course([None, None, None] + [(2, 2, 2.0)] * 5, [(0, 1, 12.0), (1, 1, 12.0)]) == ([1, 2, 2, 2, 2, 2, 2, 2], [], [])
+    assert course([(1, 1, 2.0)] * 5, []) == ([1] * 5, [], [])
+
+
+def test_a_nameless_sale_is_the_unit_that_left(game):
+    # v2950395716/game_00 2478: sold for 1 in a fight, the panel tells no name; on the next screen one Elise is gone
+    rows, snaps = _game_rows([{"Jax": 1, "Elise": 1}] * 6 + [None] * 6 + [{"Jax": 1}] * 6)
+    v = sell_value(game.cost("Elise"), 1)
+    out, stats = balance([_act("sell", 9, name=None, star=None, value=v, source="sell_panel", check="linked")], rows, snaps, game, sell_value)
+    assert _kinds(out) == [("sell", "Elise")] and stats["sell_named"] == 1

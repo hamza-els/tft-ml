@@ -1523,6 +1523,14 @@ def test_a_second_purchase_stays():
     assert len(actions.once(acts, rows)) == 4                                   # another shop
 
 
+def test_a_purchase_seen_twice_had_its_card():
+    # 11q1c-qgT18/game_00 3805: Yuumi's gold and her place on the bench a row before her card left: "no card" of the first look goes too
+    rows, acts = _twice()
+    acts[0]["no_card"] = True
+    got = actions.once(acts, rows)
+    assert got[0]["slot"] is not None and "no_card" not in got[0]
+
+
 def test_a_purchase_seen_twice_as_a_round_starts():
     # v2947419635/game_02 10764: the first look at his units is from before the fight, with the old round's shop
     rows, acts = _twice()
@@ -1939,3 +1947,67 @@ def test_a_unit_read_in_his_hand_is_no_ghost():
     rows = [{"frame": 10 + k, "home_board": True, "board": [], "bench": b} for k, b in enumerate([[], [elise], [dict(elise, filled=True)], []])]
     snaps = [None if k == 1 else actions._snapshot(r, set()) for k, r in enumerate(rows)]
     assert actions.drop_doubles(snaps, rows, [None] * 4) == [] and snaps[2]
+
+
+def test_a_copy_still_drawn_after_the_merge_went_into_it():
+    # 11q1c-qgT18/game_02 12472.5: two Zacs and a third bought; one of the old ones is drawn on for 2 s: "bought" and "sold" once more
+    one, two, up = {"name": "Yorick", "star": 1, "slot": 1}, {"name": "Yorick", "star": 1, "slot": 2}, {"name": "Yorick", "star": 2, "slot": 1}
+    benches = [[one, two]] * 2 + [[up, dict(two, filled=True)]] * 3 + [[up]] * 3
+
+    def rows(shops, gold, benches=benches):
+        return [{**_row(10 + k, g, s), "bench": b} for k, (g, s, b) in enumerate(zip(gold, shops, benches))]
+    once = rows([SHOP_A] * 2 + [[None] + SHOP_A[1:]] * 6, [20] * 2 + [19] * 6)
+    acts, _ = derive_actions(once, GAME)
+    assert _kinds(acts) == [("buy", "Yorick"), ("star_up", "Yorick"), ("phantom", "Yorick")]
+    # another card of it left: the copy is his
+    twice = rows([["Yorick", "Yorick"] + SHOP_A[2:]] * 2 + [[None, None] + SHOP_A[2:]] * 6, [20] * 2 + [18] * 3 + [19] * 3)
+    assert _kinds(derive_actions(twice, GAME)[0]) == [("buy", "Yorick"), ("buy", "Yorick"), ("star_up", "Yorick"), ("sell", "Yorick")]
+    # read there: it is there
+    seen = rows([SHOP_A] * 2 + [[None] + SHOP_A[1:]] * 6, [20] * 2 + [19] * 6, [[one, two]] * 2 + [[up, two]] * 3 + [[up]] * 3)
+    assert actions.drop_merged([actions._snapshot(r, set()) for r in seen], seen, [None] * 8) == []
+
+
+def test_a_sale_and_a_purchase_much_later_are_two_things():
+    # 9UQXNhcp0Xc/game_03 16449: a Vayne sold for 4 gold in one round, another bought in the next (her card gone, read a picture late):
+    # the first was "put back" on the bench between, and a Vayne "vanished" when the books were balanced
+    sale = {"kind": "sell", "name": "Azir", "star": 1, "from": ["s", 4], "value": 3, "state_frame": 10, "frame": 11, "confirmed": True, "check": "confirmed", "stretch": 5}
+    buy = {"kind": "buy", "name": "Azir", "to": ["s", 4], "cost": 3, "no_card": True, "state_frame": 80, "frame": 81, "confirmed": True, "check": "confirmed", "stretch": 9}
+    assert actions._hidden_pairs([sale, buy]) == []
+    assert actions._hidden_pairs([sale, dict(buy, stretch=5)]) == [("Azir", 1, ("s", 4), 10, 81)]      # one stretch of gold: his price out and in
+    # v2951534354/game_06 26446: Viego from the bench to the board through his hand, another card of his price bought meanwhile
+    assert actions._hidden_pairs([sale, dict(buy, state_frame=11.5, frame=12)]) == [("Azir", 1, ("s", 4), 10, 12)]
+
+
+def test_a_copy_bought_in_a_fight_and_found_after_it_was_there_all_along():
+    # v2948418081/game_09 43323.5: Olaf bought in the fight, on the bench at once, unread on the first pictures after it, then "came" without a card
+    rows = [{"frame": f, "planning": f >= 40, "home_board": True} for f in (10, 11, 40, 42, 44)]
+    buy = _act("buy", 11, "Azir", cost=3)
+    lost = _act("vanished", 11, "Azir", star=1, source="ledger")
+    came = _act("gain", 42, "Azir", to=["s", 8])
+    got, n = actions.never_left([buy, lost, came], rows)
+    assert n == 1 and [(a["kind"], a.get("to"), a.get("unit_frame")) for a in got] == [("buy", ["s", 8], 42)]
+    # seen on the bench right after the purchase (v2949270678/game_09 35068.5: Lillia, then on the board): it went from there to where it was found
+    rows[1]["bench"] = [{"name": "Azir", "star": 1, "slot": 2}]
+    got, n = actions.never_left([buy, lost, dict(came, to=["h", 0, 3])], rows)
+    assert n == 1 and [(a["kind"], a.get("from"), a.get("to"), a["frame"]) for a in got] == [("buy", None, ["s", 2], 11), ("to_board", ["s", 2], ["h", 0, 3], 42)]
+    # nobody saw where the copy came up again (a gain of the books): left to `landed`, which looks for its spot (K9afoFFDdHk/game_05 25118.5)
+    got, n = actions.never_left([buy, lost, dict(came, to=None, source="ledger")], rows)
+    assert n == 1 and got == [buy]
+    # seen to go, sold or bought again in between, or clearly missing for long: two copies
+    assert actions.never_left([buy, dict(lost, source=None), came], rows)[1] == 0
+    assert actions.never_left([buy, lost, _act("buy", 40, "Azir", cost=3), came], rows)[1] == 0
+    late = [{"frame": f, "planning": f >= 40, "home_board": True} for f in range(10, 100)]
+    assert actions.never_left([buy, lost, dict(came, frame=99)], late)[1] == 0
+
+
+def test_a_change_of_name_the_books_say_was_real_has_its_spot():
+    # v2948143748/game_04 (Pandora's Bench: the three bench units on the right turn into others every round) 17898: Lucian became Renata Glasc
+    # on slot 8; taken for a misreading there, then "gained" and "vanished" nowhere by the books
+    went, came = _act("reread", 20, "Azir", star=2, to=None, confirmed=False), _act("reread", 20, "Diana", star=2, to=["s", 8], confirmed=False)
+    went["from"] = ["s", 8]
+    lost, got = _act("vanished", 20, "Azir", star=2, source="ledger"), _act("gain", 20.5, "Diana", star=2, source="ledger")
+    out = actions.told_apart([went, came, lost, got])
+    assert [(a["kind"], a["name"], a.get("from"), a.get("to"), a["source"]) for a in out] == [
+        ("vanished", "Azir", ["s", 8], None, "ledger"), ("gain", "Diana", None, ["s", 8], "ledger")]
+    assert actions.told_apart([went, came]) == [went, came]                                          # the books don't miss it: a misreading
+    assert actions.told_apart([came, dict(got, star=1)]) == [came, dict(got, star=1)]

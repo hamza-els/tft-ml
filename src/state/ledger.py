@@ -68,8 +68,8 @@ def course(seen: list, events: list[tuple[int, int, float]], new: dict[int, floa
     top = max([s[1] for s in seen if s] + [0]) + sum(max(0, d) for _, d, _ in events) + 1
     top = min(top, 60)
     n = np.arange(top + 1)
-    lo, hi = next((s[:2] for s in seen if s), (0, 0))
-    cost = np.where((n >= lo) & (n <= hi), 0.0, NEW + 3.0)
+    hi = next((s[1] for s in seen if s), 0)                             # what the first screen shows he may have bought before it
+    cost = np.where(n <= hi, 0.0, NEW + 3.0)
     back = []
     for i, s in enumerate(seen):
         steps = []
@@ -127,6 +127,7 @@ def balance(actions: list[dict], rows: list[dict], snaps: list, game, sell_value
             by[a["name"]].append(a)
     names = set(by) | {n for c in look if c for n in c[0]}
 
+    unnamed = [a for a in actions if a["kind"] == "sell" and not a.get("name") and a.get("confirmed") and a.get("value") and a["frame"] in row_of]
     never = [a for a in actions if a["kind"] == "buy" and a.get("no_card")]
 
     def strike_cost(a: dict) -> float:
@@ -146,6 +147,7 @@ def balance(actions: list[dict], rows: list[dict], snaps: list, game, sell_value
         events = [(row_of[a["frame"]], _weight(a), strike_cost(a)) for a in mine]
         price = {sell_value(game.cost(name), s) for s in (1, 2)}
         cheap = {row_of[x["frame"]]: PAID for xs in income.values() for x in xs if left[id(x)] in price and x["frame"] in row_of}
+        cheap |= {row_of[x["frame"]]: PAID for x in unnamed if x["value"] in price}
         seen = [c and (max(0, c[0][name] - c[1][name]), c[0][name], c[2]) for c in look]
         _, out, new = course(seen, events, cheap)
         struck += [mine[k] for k in out]
@@ -184,6 +186,13 @@ def balance(actions: list[dict], rows: list[dict], snaps: list, game, sell_value
                         gone.add(id(a))
                         add.append({**a, "name": name, "star": star, "from": None, "renamed": a["name"]})
                         stats["sell_renamed"] += 1
+                        continue
+                    a = min((a for a in unnamed if a["value"] == v and abs(a["frame"] - f) <= NEAR), key=lambda a: abs(a["frame"] - f), default=None)
+                    if a is not None:                                    # a sale the sell panel proved without a name
+                        unnamed.remove(a)
+                        gone.add(id(a))
+                        add.append({**a, "name": name, "star": star, "named": "books"})
+                        stats["sell_named"] += 1
                         continue
                     x = next((x for xs in income.values() for x in xs if left[id(x)] == v and abs(x["frame"] - f) <= NEAR), None)
                     if x is not None:                                    # the gold taken for income was its price
