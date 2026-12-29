@@ -546,3 +546,13 @@ def test_a_sale_off_the_board_needs_no_step_to_the_bench_when_he_took_it_there(g
     r, missed = replay(got, game)
     assert missed == [] and compare(r.row, got["last"])["units"] and compare(r.row, got["last"])["board"]
     assert keys(got) == [("to_bench", "Jax", 1), ("sell", "Jax", 1)]
+
+
+def test_a_round_starts_from_the_picture_put_right(game):
+    from src.models.next_action.replay import leads_on
+    # the first look reads his Vi as Jax: neither this round nor the one before is wrong for it
+    vi, jax = [unit("Vi", hex=[0, 1])], [unit("Jax", hex=[0, 1])]
+    rows = [row(1, board=vi), row(2, board=vi), row(11, round_num=3, board=jax), row(12, round_num=3, board=jax), row(13, round_num=3, board=vi), row(14, round_num=3, board=vi)]
+    wrong = {"kind": "misread", "frame": 11, "until": 13, "was": [["Jax", 1, ["h", 0, 1]]], "is": [["Vi", 1, ["h", 0, 1]]], "confirmed": False, "state_frame": 11}
+    a, b = his_rounds(rows, [wrong], game)
+    assert [u["name"] for u in b["start"]["board"]] == ["Vi"] and leads_on(a, game)["units"] and leads_on(a, game)["board"]

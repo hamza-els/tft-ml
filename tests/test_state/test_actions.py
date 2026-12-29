@@ -1,6 +1,6 @@
-from src.state import actions
 """The player's actions from cleaned states (src/state/actions.py)."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -8,8 +8,16 @@ import pytest  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from src.state.actions import _xp_gain, derive_actions, diff_units, proven, sell_value, steady_gold  # noqa: E402
+from src.state import actions  # noqa: E402
+from src.state.actions import _xp_gain, diff_units, proven, sell_value, steady_gold  # noqa: E402
 from src.state.game_data import load_game_data  # noqa: E402
+
+
+def derive_actions(*args, **kw):
+    """The actions alone, without the notes on misread pictures (tested on their own)."""
+    got, stats = actions.derive_actions(*args, **kw)
+    return [a for a in got if a["kind"] != "misread"], stats
+
 
 GAME = load_game_data()
 SHOP_A = ["Yorick", "Karma", "Rakan", "Akali", "Kobuko"]
@@ -2011,3 +2019,45 @@ def test_a_change_of_name_the_books_say_was_real_has_its_spot():
         ("vanished", "Azir", ["s", 8], None, "ledger"), ("gain", "Diana", None, ["s", 8], "ledger")]
     assert actions.told_apart([went, came]) == [went, came]                                          # the books don't miss it: a misreading
     assert actions.told_apart([came, dict(got, star=1)]) == [came, dict(got, star=1)]
+
+
+def test_what_the_pictures_get_wrong_is_told_and_put_right():
+    # 11q1c-qgT18/game_06 29399.75: the row a round starts with shows K'Sante as Gwen, the rows around it don't
+    rows = [_row(k, 10, SHOP_A, board=[("Azir", 1, (0, 1)), ("Jax" if k == 6 else "Vi", 2, (1, 2))]) for k in (2, 4, 6, 8, 10)]
+    rows[2]["board"][1]["items"] = ["Red Buff"]
+    got, _ = actions.derive_actions(rows, GAME)
+    wrong, = [a for a in got if a["kind"] == "misread"]
+    assert (wrong["frame"], wrong["until"], wrong["confirmed"]) == (6, 8, False)
+    assert wrong["was"] == [["Jax", 2, ["h", 1, 2]]] and wrong["is"] == [["Vi", 2, ["h", 1, 2]]]
+    right = actions.put_right(rows, json.loads(json.dumps(got)))
+    assert [[(u["name"], u["star"], u["hex"]) for u in r["board"]] for r in right] == [[("Azir", 1, [0, 1]), ("Vi", 2, [1, 2])]] * 5
+    assert right[2]["board"][1]["items"] == ["Red Buff"] and rows[2]["board"][1]["name"] == "Jax" and right[0] is rows[0]
+
+
+def test_a_unit_missing_from_a_picture_is_put_back_with_what_it_held():
+    rows = [_row(k, 10, SHOP_A, board=[("Azir", 1, (0, 1)), ("Vi", 2, (1, 2))]) for k in (2, 4)]
+    rows[1]["board"][1]["items"] = ["Red Buff"]
+    rows.append(_row(6, 10, SHOP_A, board=[("Azir", 1, (0, 1))]))
+    fix = {"kind": "misread", "frame": 6, "until": 7, "was": [], "is": [["Vi", 2, ["h", 1, 2]]]}
+    unit = actions.put_right(rows, [fix])[2]["board"][1]
+    assert (unit["name"], unit["star"], unit["hex"], unit["items"]) == ("Vi", 2, [1, 2], ["Red Buff"])
+
+
+def test_a_picture_the_trait_panel_bears_out_is_left_alone(monkeypatch):
+    rows = [_row(k, 10, SHOP_A, board=[("Azir", 1, (0, 1)), ("Jax" if k == 6 else "Vi", 2, (1, 2))]) for k in (2, 4, 6, 8, 10)]
+    rows[2]["traits_raw"] = {"some": "panel"}
+
+    class Panel:
+        def adds_up(self, units, panel, extra=()):
+            return None if panel is None else any(u["name"] == "Jax" for u in units)
+    monkeypatch.setattr(actions, "fitter", lambda game: Panel())
+    snaps = [actions._snapshot(r, set()) for r in rows]
+    snaps[2] = snaps[1]
+    assert actions.misreads(rows, snaps, set(), GAME) == []
+
+
+def test_units_only_standing_elsewhere_are_no_misread():
+    rows = [_row(k, 10, SHOP_A, bench=[("Azir", 1, 3)]) for k in (2, 4)]
+    snaps = [actions._snapshot(r, set()) for r in rows]
+    snaps[1] = (("Azir", 1, ("s", 4)),)
+    assert actions.misreads(rows, snaps, set(), GAME) == []

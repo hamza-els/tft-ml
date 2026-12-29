@@ -6,9 +6,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from src.state.actions import derive_actions, proven  # noqa: E402
+from src.state.actions import proven  # noqa: E402
 from src.state.economy import is_next, round_income, win_rows  # noqa: E402
-from test_actions import GAME, SHOP_A, SHOP_B, _kinds, _row  # noqa: E402
+from test_actions import GAME, SHOP_A, SHOP_B, _kinds, _row, derive_actions  # noqa: E402
 
 
 def test_round_income_as_seen_on_footage():

@@ -12,7 +12,7 @@ from collections import Counter
 
 from src.models.next_action.simulator import REROLL, XP_BUY, XP_NEEDED, Round, World
 from src.models.next_action.windows import CARD_GONE, key
-from src.state.actions import _not_units, sell_value
+from src.state.actions import _not_units, put_right, sell_value
 from src.state.economy import xp_cost
 from src.state.units import sell_panel
 
@@ -111,7 +111,7 @@ def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
     "next": the row the next round begins with, None when that isn't the round right after, "between": what happened from "end" to there, as gifts}.
     """
     out, now, by = [], None, {}
-    for r in rows:
+    for r in put_right(rows, actions):
         if r.get("stage") and r.get("round_num"):
             now = (int(r["stage"]), int(r["round_num"]))
         by.setdefault(now, []).append(r)

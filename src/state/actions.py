@@ -1265,6 +1265,66 @@ def told_apart(actions: list[dict]) -> list[dict]:
     return [{**a, **spot.get(id(a), {})} for a in actions if id(a) not in drop]
 
 
+def _spot(u: dict) -> bool:
+    return u.get("hex") is not None or u.get("slot") is not None
+
+
+def misreads(rows: list[dict], snaps: list, skip: set, game) -> list[dict]:
+    """
+    Where the settled sets hold other units than a picture shows, as entries for the action list: "was" [name, star, spot] is what
+    was read there wrongly, "is" what stood there, from "frame" to before "until". Units that only stand elsewhere are left as read, and
+    so is a board that adds up to the trait panel when the settled one doesn't.
+    """
+    out, fit = [], fitter(game)
+    where = lambda c: Counter((n, star, p[0]) for n, star, p in c.elements())
+    told = lambda c: [[n, star, list(p)] for n, star, p in sorted(c.elements())]
+    for i, (r, s) in enumerate(zip(rows, snaps)):
+        if s is None:
+            continue
+        raw, settled = Counter(_snapshot(r, skip)), Counter(s)
+        was, now = raw - settled, settled - raw
+        if where(was) == where(now):
+            continue
+        until = rows[i + 1]["frame"] if i + 1 < len(rows) else r["frame"] + 1
+        a = {"kind": "misread", "name": None, "state_frame": r["frame"], "frame": r["frame"], "until": until, "was": told(was), "is": told(now),
+             "confirmed": False, "stretch": None, "check": "misread"}
+        panel, extra = r.get("traits_raw"), tuple(r.get("traits_extra") or ())
+        if panel and fit.adds_up(r.get("board") or [], panel, extra) and not fit.adds_up(put_right([r], [a])[0].get("board") or [], panel, extra):
+            continue
+        if out and out[-1]["until"] == r["frame"] and (out[-1]["was"], out[-1]["is"]) == (a["was"], a["is"]):
+            out[-1]["until"] = until
+        else:
+            out.append(a)
+    return out
+
+
+def put_right(rows: list[dict], actions: list[dict]) -> list[dict]:
+    """The rows with the units the action reader settled on where a picture was misread (misreads). A unit put back holds what it last held there."""
+    wrong = sorted((a for a in actions if a["kind"] == "misread"), key=lambda a: a["frame"])
+    if not wrong:
+        return rows
+    out, last, k = [], {}, 0
+    for r in rows:
+        units = [u for part in ("board", "bench") for u in r.get(part) or []]
+        last.update({(u.get("name"), _pos(u)): u for u in units if _spot(u)})
+        while k < len(wrong) and wrong[k]["until"] <= r["frame"]:
+            k += 1
+        if k == len(wrong) or r["frame"] < wrong[k]["frame"]:
+            out.append(r)
+            continue
+        there = {_pos(u): u for u in units if _spot(u)}
+        was, now = ([(n, star, tuple(p)) for n, star, p in wrong[k][x]] for x in ("was", "is"))
+        taken = {p for _, _, p in now}
+        new = {part: [u for u in r.get(part) or [] if not (_spot(u) and ((u.get("name"), int(u.get("star") or 1), _pos(u)) in was or _pos(u) in taken))]
+               for part in ("board", "bench")}
+        for name, star, p in now:
+            u = there.get(p) or last.get((name, p)) or next((x for x in units if x.get("name") == name), {})
+            u = {"items": [], **{x: v for x, v in u.items() if x not in ("hex", "slot")}, "name": name, "star": star}
+            new["board" if p[0] == "h" else "bench"].append({**u, **({"hex": list(p[1:])} if p[0] == "h" else {"slot": p[1]})})
+        out.append({**r, **new})
+    return out
+
+
 def _missing_s(rows: list[dict], f0: float, f1: float) -> float:
     """Seconds of his own board in planning between two frames, a picture that stood counted for 2 s at most."""
     return sum(min(2.0, (q["frame"] - r["frame"]) / 2) for r, q in zip(rows, rows[1:])
@@ -1343,7 +1403,9 @@ def derive_actions(rows: list[dict], game, debug: list | None = None, seen: dict
     picks, pick_stats = pick_actions(rows, seen or {}, game)
     stats.update(pick_stats)
     items = items + [dict(a, stretch=None) for a in picks]
-    actions = sorted(actions + ghosts + items, key=lambda a: a["frame"])      # each list is in order already: ties keep theirs
+    wrong = misreads(rows, snaps, _not_units(game), game)
+    stats["misread_pictures"] = len(wrong)
+    actions = sorted(actions + ghosts + wrong + items, key=lambda a: a["frame"])      # each list is in order already: ties keep theirs
     return actions, stats
 
 
