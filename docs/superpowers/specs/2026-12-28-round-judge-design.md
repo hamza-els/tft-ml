@@ -125,3 +125,12 @@ the order of units doesn't matter, Akali at 1 star is closer to Akali at 2 than 
 - ~12 different end boards among 60. 1.4 s a round for 60 plays when 40 rounds run at once; one round alone was not timed.
 - Not in it: the plays saw the player's own next shops. A live planner doesn't know them.
 Scripts `~/tft_data/set19/judge/best60{,_report}.py`, plays `experiments/next_action/best60_*.pkl`.
+
+## Step 2, state (2026-12-28 night)
+
+Built, not trained (the laptop's cooling is to be looked at first): `src/models/next_action/board_space.py` (exact count, matching in pairs, the embedding `Space`), training script
+`~/tft_data/set19/judge/space.py [SEED]` (round starts of the 372 training games; dry run on 12 games only). Hamza's page: `python scripts/compare_boards.py` -> `data/raw/review/compare_boards.html`,
+answers read with `--report compare_boards.json`.
+
+Changed: the 30 disputed sets are those where the two measures **without training** disagree, as there is no trained embedding yet; the answers judge all three. Half of the sets are a real board
+against two plays from the same start (what the judge has to tell apart), half boards of other games at the same level. Validation games only.
