@@ -106,6 +106,9 @@ def test_a_card_bought_before_any_row_showed_it_is_in_the_shop(game):
 def test_a_card_seen_before_his_board_was_is_there_unless_he_bought_it(game):
     rows = [row(1, planning=False), row(3, shop_slots=[None] * 5, shop_prices=[None] * 5, bench=[unit("Vi")])]
     got, = his_rounds(rows, [act("buy", 2, name="Vi", slot=0, cost=5)], game)
+    assert got["world"].shops[0] == [("Vi", 5), ("Jax", 2), None, None, None] and got["steps"][0]["key"] == ("buy", "Vi") and got["start"]["bench"] == []
+    rows[1]["bench"] = []                                    # his first look doesn't show the unit: then the card alone is gone
+    got, = his_rounds(rows, [act("buy", 2, name="Vi", slot=0, cost=5)], game)
     assert got["world"].shops[0] == [None, ("Jax", 2), None, None, None] and got["steps"] == []
 
 
@@ -311,11 +314,11 @@ def test_an_item_only_seen_after_the_next_start_counts_there(game):
     assert not [s for s in a["steps"] if "key" in s] and [s["key"] for s in b["steps"] if "key" in s] == [("equip", "Red Buff", "Vi")]
 
 
-def test_what_comes_between_the_rounds_is_no_choice_of_the_round(game):
+def test_what_he_does_before_his_board_is_seen_is_the_new_rounds(game):
     from src.models.next_action.replay import leads_on
     acts = [act("gain", 10, name="Bard"), act("buy", 11, name="Jax", cost=2), act("sell", 11, name="Vi", star=1, value=5, **{"from": "h01"})]
-    a, _ = his_rounds(two_rounds([], bench=[unit("Bard"), unit("Jax")]), acts, game)
-    assert not a["steps"] and {"unit": ("Bard", 1)} in a["between"] and {"unit": ("Jax", 1)} in a["between"]
+    a, b = his_rounds(two_rounds([], bench=[unit("Bard"), unit("Jax")]), acts, game)
+    assert not a["steps"] and a["between"] == [{"unit": ("Bard", 1)}] and sorted(keys(b)) == [("buy", "Jax"), ("sell", "Vi", 1)]
     assert leads_on(a, game)["units"] and leads_on(a, game)["board"]
 
 
@@ -389,3 +392,71 @@ def test_a_copy_that_was_never_there_is_not_in_the_start(game):
     rows = [row(1, board=both), row(2, board=both), row(3, board=both), row(5, board=one)]
     assert his_rounds(rows, [ghost], game)[0]["start"]["board"] == one
     assert his_rounds(rows, [{**ghost, "until": 1}], game)[0]["start"]["board"] == both
+
+
+def early(rows, acts, game):
+    """The last round, and whether played it gives its last row."""
+    got = his_rounds(rows, acts, game)[-1]
+    r, missed = replay(got, game)
+    c = compare(r.row, got["last"])
+    assert missed == [] and c["board"] and c["units"] and c["items"] and c["level"], (missed, c)
+    return got
+
+
+def keys(rnd):
+    return [s["key"] for s in rnd["steps"] if "key" in s]
+
+
+def test_a_purchase_before_his_board_was_seen_is_the_rounds_first_step(game):
+    """Hamza, 2026-12-29: the shop shows it, so the round starts before it."""
+    empty = {"shop_slots": [None, "Jax", None, None, None], "shop_prices": [None, 2, None, None, None]}
+    got = early([row(1, planning=False), row(2, planning=False, gold=15, **empty), row(3, gold=15, bench=[unit("Vi", slot=0)], **empty),
+                 row(4, gold=15, bench=[unit("Vi", slot=0)], **empty)], [act("buy", 2, name="Vi", cost=5)], game)
+    assert keys(got) == [("buy", "Vi")] and got["start"]["bench"] == [] and got["start"]["gold"] == 20 and got["start"]["shop_slots"][:2] == ["Vi", "Jax"]
+    assert got["start"]["frame"] < 2
+
+
+def test_an_early_purchase_that_made_two_stars_leaves_three_copies(game):
+    both = [unit("Vi", 2, ["Red Buff"], hex=[0, 1])]
+    got = early([row(1, planning=False), row(3, gold=15, board=both), row(4, gold=15, board=both)], [act("buy", 2, name="Vi", cost=5), act("star_up", 2, name="Vi", star=2)], game)
+    assert [(u["name"], u["star"], u["items"]) for u in got["start"]["board"]] == [("Vi", 1, ["Red Buff"])] and [u["star"] for u in got["start"]["bench"]] == [1]
+
+
+def test_early_moves_sales_xp_items_and_rerolls_are_steps_too(game):
+    now = dict(gold=20, level=5, xp_current=2, xp_needed=20, board=[unit("Jax", items=["Red Buff"], hex=[0, 1])], shop_slots=["Zac"] + [None] * 4, shop_prices=[1] + [None] * 4)
+    acts = [act("sell", 2, name="Vi", star=1, value=5, **{"from": ["s", 0]}), act("to_board", 3, name="Jax", star=1), act("equip", 3, item="Red Buff", name="Jax"),
+            act("buy_xp", 4), act("reroll", 5)]
+    got = early([row(1, planning=False), row(5, planning=False, **now), row(6, **now), row(7, **now)], acts, game)
+    s = got["start"]
+    assert keys(got) == [("sell", "Vi", 1), ("to_board", "Jax", 1), ("equip", "Red Buff", "Jax"), ("buy_xp",), ("reroll",)]
+    assert (s["level"], s["xp_current"], s["gold"]) == (4, 8, 21) and s["board"] == [] and sorted(u["name"] for u in s["bench"]) == ["Jax", "Vi"] and s["bench_items"] == ["Red Buff"]
+    assert got["world"].shops[0][:2] == [("Vi", 5), ("Jax", 2)] and got["world"].shops[1][0] == ("Zac", 1)
+
+
+def test_an_early_augment_is_a_step(game):
+    got = early([row(1, planning=False), row(3, augments=["Magic Roll"]), row(4, augments=["Magic Roll"])], [act("pick_augment", 2, name="Magic Roll", options=["Magic Roll", "Pilfer"])], game)
+    assert keys(got) == [("pick", "Magic Roll")] and got["start"]["augments"] == [] and got["world"].choices == [["Magic Roll", "Pilfer"]]
+
+
+def test_an_early_step_the_first_look_does_not_bear_out_stays_out(game):
+    # the unit he is said to have bought isn't there: the round starts with what was seen
+    got = early([row(1, planning=False), row(3), row(4)], [act("buy", 2, name="Vi", cost=5)], game)
+    assert keys(got) == [] and got["start"]["frame"] == 3
+    # only the later of two fits: the round starts between them
+    seen = [unit("Jax", slot=0)]
+    got = early([row(1, planning=False), row(4, bench=seen), row(5, bench=seen)], [act("buy", 2, name="Vi", cost=5), act("buy", 3, name="Jax", cost=2)], game)
+    assert keys(got) == [("buy", "Jax")]
+
+
+def test_what_came_in_by_itself_before_his_first_look_is_handed_out_once(game):
+    seen = [unit("Bard", slot=0), unit("Vi", slot=1)]
+    got = early([row(1, planning=False), row(4, bench=seen), row(5, bench=seen)], [act("buy", 2, name="Vi", cost=5), act("gain", 3, name="Bard")], game)
+    assert keys(got) == [("buy", "Vi")] and got["start"]["bench"] == [] and got["world"].outside == {0: [{"unit": ("Bard", 1)}]}
+
+
+def test_the_round_before_leads_to_the_start_before_his_early_steps(game):
+    from src.models.next_action.replay import leads_on
+    acts = [act("buy", 11, name="Jax", cost=2), act("to_board", 11.5, name="Jax", star=1)]
+    a, b = his_rounds(two_rounds([unit("Vi", hex=[0, 1]), unit("Jax", hex=[0, 2])]), acts, game)
+    assert keys(b) == [("buy", "Jax"), ("to_board", "Jax", 1)] and a["between"] == []
+    assert [u["name"] for u in a["next"]["board"]] == ["Vi"] and a["next"]["bench"] == []

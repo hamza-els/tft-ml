@@ -10,9 +10,10 @@ from __future__ import annotations
 
 from collections import Counter
 
-from src.models.next_action.simulator import Round, World
+from src.models.next_action.simulator import REROLL, XP_BUY, XP_NEEDED, Round, World
 from src.models.next_action.windows import CARD_GONE, key
-from src.state.actions import _not_units
+from src.state.actions import _not_units, sell_value
+from src.state.economy import xp_cost
 from src.state.units import sell_panel
 
 ORDER = ("give", "sell", "buy", "to_board", "to_bench", "equip", "pick", "buy_xp", "reroll")      # tried in this order when one frame holds several
@@ -131,49 +132,180 @@ def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
         start = _without_phantoms(start, actions)
         if out and _right_after(out[-1]["round"], rd):
             start = _agreeing(out[-1], start, mine, actions, game)
-        acts = sorted((a for a in actions if (a.get("confirmed") or a.get("check") == "no_drop") and start["frame"] < a["frame"] <= end + LATE),
-                      key=lambda a: a["frame"])
-        start = _with_icons(start, mine, [a for a in actions if a["kind"] in ("equip", "unequip") and a["frame"] <= end + LATE])
-        turns = [a["frame"] for a in acts if a["kind"] == "reroll"]
-        before = [a for a in actions if a.get("confirmed") and mine[0]["frame"] <= a["frame"] <= start["frame"]]
-        since = max([a["frame"] for a in before if a["kind"] == "reroll"], default=mine[0]["frame"])
-        edges = [since, *turns, float("inf")]
-        shops = [_shop([r for r in mine if a <= r["frame"] < b]) for a, b in zip(edges, edges[1:])]
-        for a in before:
-            if a["kind"] == "buy" and a["frame"] > since and shops[0]:
-                i = next((i for i, c in enumerate(shops[0]) if c and c[0] == a.get("name")), None)
-                if i is not None:
-                    shops[0][i] = None
-        acts = _with_cards(acts, turns, shops)
-        first = [*(shops[0] or []), *[None] * 5][:5]
-        start = {**start, **_purse(mine, acts, start), "shop_slots": [c and c[0] for c in first], "shop_prices": [c and c[1] for c in first],
-                 "free_rerolls": sum(a["kind"] == "reroll" and bool(a.get("free")) for a in acts)}
-        steps, choices = [], []
-        for a in acts:
-            shop, k = sum(t < a["frame"] for t in turns), key(a) if a.get("confirmed") else None
-            if k:
-                if a.get("from_unit"):
-                    steps.append({"frame": a["frame"], "shop": shop, "give": {"off": (a["item"], a["from_unit"])}})
-                if k[0] == "sell" and (a.get("from") or "s")[0] == "h" and _both_places(mine, a):
-                    steps.append({"frame": a["frame"], "shop": shop, "key": ("to_bench", *k[1:])})      # that copy, not the one on the bench
-                steps.append({"frame": a["frame"], "shop": shop, "key": k})
-                if k[0] == "pick":
-                    choices.append(list(a.get("options") or [k[1]]))
-            else:
-                steps += [{"frame": a["frame"], "shop": shop, "give": g} for g in _outside(a)]
-        got = {"round": rd, "start": start, "last": {**last, "not_his": sorted(_not_units(game))}, "end": end, "steps": steps, "world": World(shops=shops, choices=choices)}
-        found: list = []
-        replay(got, game, until=float("inf"), found=found)
-        got["steps"] = sorted(steps + found, key=lambda s: s["frame"])
-        for s in got["steps"]:
-            if "give" in s:
-                got["world"].outside.setdefault(s["shop"], []).append(s["give"])
-        out.append(got)
+        out.append(_with_early(rd, mine, start, last, actions, game))
     for a, b in zip(out, [*out[1:], None]):
         after = b is not None and _right_after(a["round"], b["round"])
         a["next"] = {**b["start"], "not_his": a["last"]["not_his"]} if after else None
         a["between"] = _between(a, b["start"], actions) if after else []
     return out
+
+
+def _put_together(rd: tuple, mine: list[dict], start: dict, last: dict, actions: list[dict], game, purse: dict | None = None) -> dict:
+    """One round from a start: what his_rounds() gives, without the next round. purse: the start's gold, level and XP where they are known."""
+    end = mine[-1]["frame"]
+    acts = sorted((a for a in actions if (a.get("confirmed") or a.get("check") == "no_drop") and start["frame"] < a["frame"] <= end + LATE),
+                  key=lambda a: a["frame"])
+    if purse is None:
+        start = _with_icons(start, mine, [a for a in actions if a["kind"] in ("equip", "unequip") and a["frame"] <= end + LATE])
+    turns = [a["frame"] for a in acts if a["kind"] == "reroll"]
+    before = [a for a in actions if a.get("confirmed") and mine[0]["frame"] <= a["frame"] <= start["frame"]]
+    since = max([a["frame"] for a in before if a["kind"] == "reroll"], default=mine[0]["frame"])
+    edges = [since, *turns, float("inf")]
+    shops = [_shop([r for r in mine if a <= r["frame"] < b]) for a, b in zip(edges, edges[1:])]
+    for a in before:
+        if a["kind"] == "buy" and a["frame"] > since and shops[0]:
+            i = next((i for i, c in enumerate(shops[0]) if c and c[0] == a.get("name")), None)
+            if i is not None:
+                shops[0][i] = None
+    acts = _with_cards(acts, turns, shops)
+    first = [*(shops[0] or []), *[None] * 5][:5]
+    start = {**start, **(purse or _purse(mine, acts, start)), "shop_slots": [c and c[0] for c in first], "shop_prices": [c and c[1] for c in first],
+             "free_rerolls": sum(a["kind"] == "reroll" and bool(a.get("free")) for a in acts)}
+    steps, choices = [], []
+    for a in acts:
+        shop, k = sum(t < a["frame"] for t in turns), key(a) if a.get("confirmed") else None
+        if k:
+            if a.get("from_unit"):
+                steps.append({"frame": a["frame"], "shop": shop, "give": {"off": (a["item"], a["from_unit"])}})
+            if k[0] == "sell" and (a.get("from") or "s")[0] == "h" and _both_places(mine, a):
+                steps.append({"frame": a["frame"], "shop": shop, "key": ("to_bench", *k[1:])})      # that copy, not the one on the bench
+            steps.append({"frame": a["frame"], "shop": shop, "key": k})
+            if k[0] == "pick":
+                choices.append(list(a.get("options") or [k[1]]))
+        else:
+            steps += [{"frame": a["frame"], "shop": shop, "give": g} for g in _outside(a)]
+    got = {"round": rd, "start": start, "last": {**last, "not_his": sorted(_not_units(game))}, "end": end, "steps": steps, "world": World(shops=shops, choices=choices)}
+    found: list = []
+    replay(got, game, until=float("inf"), found=found)
+    got["steps"] = sorted(steps + found, key=lambda s: s["frame"])
+    for s in got["steps"]:
+        if "give" in s:
+            got["world"].outside.setdefault(s["shop"], []).append(s["give"])
+    return got
+
+
+def _with_early(rd: tuple, mine: list[dict], start: dict, last: dict, actions: list[dict], game) -> dict:
+    """
+    The round from before what he did ahead of his board's first sure picture (Hamza, 2026-12-29): often he buys in the round's first second,
+    and the shop shows it. The picture is taken back action by action; of the starts whose actions lead to the picture again the earliest counts.
+    """
+    got = _put_together(rd, mine, start, last, actions, game)
+    early = sorted((a for a in actions if (a.get("confirmed") or a.get("check") == "no_drop") and mine[0]["frame"] <= a["frame"] <= start["frame"]
+                    and (key(a) or _outside(a))), key=lambda a: a["frame"])
+    seen, row, starts = got["start"], got["start"], []
+    for i in reversed(range(len(early))):
+        row = _taken_back(row, early[i], game)
+        if row is None:
+            break
+        if key(early[i]) and (i == 0 or early[i - 1]["frame"] < early[i]["frame"]):
+            starts.append({**row, "frame": early[i]["frame"] - LATE})
+    for first in reversed(starts):
+        sooner = _put_together(rd, mine, first, last, actions, game, purse={k: first[k] for k in ("gold", "level", "xp_current", "xp_needed")})
+        r, missed = replay(sooner, game, until=seen["frame"])
+        c = compare(r.row, {**seen, "not_his": got["last"]["not_his"]})
+        if not missed and c["board"] and c["units"] and c["items"] and c["level"]:
+            return sooner
+    return got
+
+
+def _taken_back(row: dict, a: dict, game) -> dict | None:
+    """The row as it was before an action, None when it doesn't show what the action did."""
+    row = {**row, **{k: [{**u, "items": list(u.get("items") or [])} for u in row.get(k) or []] for k in ("board", "bench")},
+           "bench_items": list(row.get("bench_items") or []), "augments": list(row.get("augments") or []), "gold": row.get("gold") or 0}
+    star = int(a.get("star") or 1)
+
+    def add(name: str, star: int, where: str, items=()) -> None:
+        row[where].append({"name": name, "star": star, "items": list(items), "hex" if where == "board" else "slot": None, "p": 1.0})
+
+    def take(name: str, star: int, first: str, only: bool = False) -> dict | None:
+        """A copy away, the one without items first; where three have merged they stand apart again."""
+        for where in (first,) if only else (first, "board" if first == "bench" else "bench"):
+            u = min((u for u in row[where] if u["name"] == name and int(u.get("star") or 1) == star), key=lambda u: len(u["items"]), default=None)
+            if u is not None:
+                row[where] = [v for v in row[where] if v is not u]
+                return u
+        merged = None if only or star >= 3 else take(name, star + 1, "board")
+        if merged is None:
+            return None
+        add(name, star, "board" if "hex" in merged else "bench", merged["items"])
+        add(name, star, "bench")
+        return {**merged, "star": star, "items": []}
+
+    def take_off(item: str, name: str) -> bool:
+        """The item off a holder; of one it was made into, the other component stays."""
+        about = [n for n, i in game.items.items() if item in (i.get("recipe") or ())]
+        for u in row["board"] + row["bench"]:
+            if u["name"] == name:
+                made = next((i for i in u["items"] if i == item), None) or next((i for i in u["items"] if i in about), None)
+                if made:
+                    u["items"].remove(made)
+                    if made != item:
+                        left = list(game.items[made]["recipe"])
+                        left.remove(item)
+                        u["items"] += left
+                    return True
+        return False
+
+    def put_on(item: str, name: str) -> bool:
+        u = next((u for u in row["board"] + row["bench"] if u["name"] == name), None)
+        if u is not None:
+            u["items"].append(item)
+        return u is not None
+
+    def out_of_column(item: str) -> bool:
+        there = item in row["bench_items"]
+        if there:
+            row["bench_items"].remove(item)
+        return there
+    k = key(a) if a.get("confirmed") else None
+    if k is None:
+        for what, v in (p for g in _outside(a) for p in g.items()):
+            if what == "gold":
+                row["gold"] = max(0, row["gold"] - v)
+            elif what == "unit" and take(*v, "bench") is None:
+                return None
+            elif what == "gone":
+                add(*v[:2], v[2] if len(v) > 2 else "bench")
+            elif what == "on" and not take_off(*v):
+                return None
+            elif what in ("off", "lost") and not (put_on(*v) and (what == "lost" or out_of_column(v[0]))):
+                return None
+            elif what == "take_item":
+                row["bench_items"].append(v)
+        return row
+    kind = k[0]
+    if kind == "buy":
+        if take(k[1], star, "bench") is None:
+            return None
+        row["gold"] += a.get("cost") or game.cost(k[1])
+    elif kind == "sell":
+        add(k[1], k[2], "board" if (a.get("from") or "s")[0] == "h" else "bench")
+        row["gold"] = max(0, row["gold"] - sell_value(game.cost(k[1]), k[2]))
+    elif kind in ("to_board", "to_bench"):
+        old, new = ("bench", "board") if kind == "to_board" else ("board", "bench")
+        u = take(k[1], k[2], new, only=True)
+        if u is None:
+            return None
+        add(k[1], k[2], old, u["items"])
+    elif kind == "equip":
+        if not take_off(k[1], k[2]) or a.get("from_unit") and not put_on(k[1], a["from_unit"]):
+            return None
+        if not a.get("from_unit"):
+            row["bench_items"].append(k[1])
+    elif kind == "buy_xp":
+        level, now = int(row.get("level") or 1), int(row.get("xp_current") or 0) - XP_BUY
+        while now < 0 and level > 1:
+            level -= 1
+            now += XP_NEEDED[level]
+        row.update(level=level, xp_current=max(0, now), xp_needed=XP_NEEDED.get(level, 0), gold=row["gold"] + xp_cost(row["augments"]))
+    elif kind == "reroll":
+        row["gold"] += 0 if a.get("free") else REROLL
+    elif kind == "pick":
+        if k[1] in row["augments"]:
+            row["augments"].remove(k[1])
+        elif not out_of_column(k[1]):
+            return None
+    return row
 
 
 CHANGES = ("buy", "sell", "gain", "vanished", "star_up", "to_board", "to_bench", "equip", "unequip")
