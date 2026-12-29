@@ -174,6 +174,26 @@ def _move_kind(a: tuple, b: tuple) -> str:
             ("s", "s"): "move_bench"}[(a[0], b[0])]
 
 
+def _first_shown(e: dict, snaps: list, between: list[int], settled: int) -> int:
+    """
+    The first of the rows `between` two settled sets from which on every row shows what this unit event did: other units may
+    still have been moving when it was over. The settled row when none does.
+    """
+    def there(i: int) -> bool:
+        if e["kind"] in ("buy", "gain", "sell", "vanished"):
+            return sum(WEIGHT.get(s, 1) for n, s, _ in snaps[i] if n == e["name"]) == want
+        # another copy may stand where this one goes: the move is over once its old spot is free
+        return bool(e.get("to") and e.get("star")) and (e["name"], e["star"], tuple(e["to"])) in snaps[i] and not (
+            e.get("from") and (e["name"], e["star"], tuple(e["from"])) in snaps[i])
+    want = sum(WEIGHT.get(s, 1) for n, s, _ in snaps[settled] if n == e["name"])
+    first = settled
+    for i in reversed(between):
+        if not there(i):
+            break
+        first = i
+    return first
+
+
 def _xp_table(rows: list[dict]) -> dict[int, int]:
     """XP needed per level, as read (most common reading)."""
     seen = defaultdict(Counter)
@@ -591,6 +611,172 @@ def fill_unread(snaps: list, rows: list[dict]) -> int:
     return count
 
 
+def drop_doubles(snaps: list, rows: list[dict], shops: list) -> list[dict]:
+    """
+    A unit pushed about is read at one spot while the cleaning still fills it in at the other: one copy more for a moment,
+    never read together with the rest, none of its cards gone, and as many as before within PHANTOM. In between it stands
+    where it stood. So does a unit already gone that the cleaning carries on for a moment (LTMieHzCBSw/game_04 24849: Ekko and
+    Taric sold, on the board once more, gone). Changes snaps in place; returns what was drawn as phantoms (as `phantoms` does).
+    """
+    ok, ghosts = [i for i, s in enumerate(snaps) if s is not None], []
+    filled = {i: {(u["name"], int(u.get("star") or 1), _pos(u)) for u in (rows[i].get("board") or []) + (rows[i].get("bench") or [])
+                  if u.get("filled") or u.get("carried")}
+              for i in ok}
+    at = lambda i, key: {x for x in snaps[i] if x[:2] == key}
+    read = lambda r, key: sum((u.get("name"), int(u.get("star") or 1)) == key and not u.get("filled") and not u.get("carried")
+                              for u in (r.get("board") or []) + (r.get("bench") or []))
+    for k in range(1, len(ok)):
+        for key in {x[:2] for x in filled[ok[k]]}:
+            had = at(ok[k - 1], key)
+            if len(at(ok[k], key)) <= len(had):
+                continue
+            run = []
+            for i in ok[k:]:
+                if len(at(i, key)) <= len(had) or rows[i]["frame"] - rows[ok[k]]["frame"] > PHANTOM:
+                    break
+                run.append(i)
+            between = [read(r, key) for r in rows[ok[k - 1] + 1:i] if r.get("home_board")]       # in his hand too, over the sell panel
+            if len(at(i, key)) != len(had) or max(between, default=0) > len(had):
+                continue
+            cards = [sum(c == key[0] for c in shops[q]) for q in range(ok[k - 1], i + 1) if shops[q] is not None]
+            if any(b < a for a, b in zip(cards, cards[1:])):
+                continue
+            after = at(i, key)
+            for q, nxt in zip(run, run[1:] + [i]):
+                over = sorted(at(q, key) & filled[q], key=lambda x: (x in after, x in had))[:len(at(q, key)) - len(had)]
+                for x in over:
+                    last = next((g for g in ghosts if g["name"] == key[0] and g["from"] == list(x[2]) and g["until"] == rows[q]["frame"]), None)
+                    if last:
+                        last["until"] = rows[nxt]["frame"]
+                    else:
+                        ghosts.append({"kind": "phantom", "name": key[0], "star": key[1], "from": list(x[2]), "state_frame": rows[ok[ok.index(q) - 1]]["frame"],
+                                       "frame": rows[q]["frame"], "until": rows[nxt]["frame"], "confirmed": False, "stretch": None, "check": "phantom"})
+                rest = [x for x in snaps[q] if x[:2] != key]
+                free = not {x[2] for x in had} & {x[2] for x in rest}
+                snaps[q] = tuple(sorted(rest + list(had if free else at(q, key) - set(over))))
+    return ghosts
+
+
+def drop_merged(snaps: list, rows: list[dict], shops: list) -> list[dict]:
+    """
+    Three copies become one: when a champion's star goes up, a lower copy the cleaning still fills in at its old spot, never read
+    after that picture and gone within PHANTOM, went into it (11q1c-qgT18/game_02 12472.5: Zac drawn for 2 s more, a second Zac
+    "bought" and "sold"). It stays when the copies he had and the cards that left the shop are enough for the new star and it.
+    Changes snaps in place; returns what was drawn as phantoms (as `phantoms` does).
+    """
+    ok, ghosts = [i for i, s in enumerate(snaps) if s is not None], []
+    units = lambda r: (r.get("board") or []) + (r.get("bench") or [])
+    drawn = lambda i, x: any((u.get("name"), int(u.get("star") or 1), _pos(u)) == x and (u.get("filled") or u.get("carried")) for u in units(rows[i]))
+    for k in range(1, len(ok)):
+        a, b = snaps[ok[k - 1]], snaps[ok[k]]
+        for name, star in {x[:2] for x in b if x[1] > 1}:
+            if sum(x[:2] == (name, star) for x in b) <= sum(x[:2] == (name, star) for x in a):
+                continue
+            run, gone = {}, None                                                  # lower copy -> the rows it is still drawn on
+            for x in (x for x in b if x[0] == name and x[1] < star and x in a):
+                on, gone = [], None
+                for q in ok[k:]:
+                    if x not in snaps[q]:
+                        gone = q
+                        break
+                    if rows[q]["frame"] - rows[ok[k]]["frame"] > PHANTOM or q != ok[k] and not drawn(q, x):
+                        break
+                    on.append(q)
+                if gone is not None and (len(on) > 1 or drawn(ok[k], x)):
+                    run[x] = (on, gone)
+            if not run:
+                continue
+            end = max(g for _, g in run.values())
+            cards = [sum(c == name for c in shops[q]) for q in range(ok[k - 1], end + 1) if shops[q] is not None]
+            had = sum(WEIGHT.get(x[1], 1) for x in a if x[0] == name) + sum(max(0, p - q) for p, q in zip(cards, cards[1:]))
+            if had >= sum(WEIGHT.get(x[1], 1) for x in b if x[0] == name):
+                continue
+            for x, (on, gone) in run.items():
+                ghosts.append({"kind": "phantom", "name": name, "star": x[1], "from": list(x[2]), "state_frame": rows[ok[k - 1]]["frame"],
+                               "frame": rows[ok[k]]["frame"], "until": rows[gone]["frame"], "confirmed": False, "stretch": None, "check": "phantom"})
+                for q in on:
+                    snaps[q] = tuple(y for y in snaps[q] if y != x)
+    return ghosts
+
+
+def _without(rows: list[dict], ghosts: list[dict]) -> list[dict]:
+    """The rows without the units drawn there that weren't (drop_doubles): nor were their items."""
+    out = list(rows)
+    for g in ghosts:
+        for i, r in enumerate(out):
+            if g["frame"] <= r["frame"] < g["until"]:
+                out[i] = {**r, **{k: [u for u in r.get(k) or [] if (u.get("name"), list(_pos(u))) != (g["name"], g["from"])] for k in ("board", "bench")}}
+    return out
+
+
+def fill_misread(snaps: list, rows: list[dict], shops: list) -> int:
+    """
+    A unit whose spot shows another name and, within HIDDEN_S, itself again never left: an effect or a tooltip over it was read
+    as a champion (v2961688740/game_07 32708: Akali as Mel, then Kennen, then Akali: "sold", and "bought back" without a card).
+    Not when a copy of it stood elsewhere meanwhile (moved there and back), or a card of either left the shop. What was read over it
+    goes; missing from its own old spot, it is put back there. Changes snaps in place; returns how many were put back.
+    """
+    ok, count = [i for i, s in enumerate(snaps) if s is not None], 0
+    held = lambda i, name: sum(x[0] == name for x in snaps[i])
+    for k, i in enumerate(ok[:-1]):
+        for u in snaps[i]:
+            gap, back = [], False
+            for j in ok[k + 1:]:
+                if rows[j]["frame"] - rows[i]["frame"] > 2 * HIDDEN_S:
+                    break
+                if u in snaps[j]:
+                    back = True
+                    break
+                gap.append(j)
+            if not back or not any(x[2] == u[2] for q in gap for x in snaps[q]) or any(held(q, u[0]) >= held(i, u[0]) for q in gap):
+                continue
+            over = {u[0]} | {x[0] for q in gap for x in snaps[q] if x[2] == u[2]}
+            cards = [[sum(c == name for c in shops[q]) for q in range(i, j + 1) if shops[q] is not None] for name in over]
+            if any(b < a for n in cards for a, b in zip(n, n[1:])):
+                continue
+            for q in gap:
+                over = [x for x in snaps[q] if x[2] == u[2]]
+                units = [x for x in snaps[q] if x[2] != u[2]] + [u]
+                for x in over:
+                    there = {y[2] for y in units}
+                    old = [y for y in snaps[i] if y[0] == x[0] and y[2] not in there]
+                    if old and sum(y[0] == x[0] for y in units) < held(i, x[0]):
+                        units.append(old[0])
+                snaps[q] = tuple(sorted(units))
+            count += 1
+    return count
+
+
+def name_unread(snaps: list, rows: list[dict]) -> int:
+    """
+    A unit put down where it couldn't be read, named there later: when one copy of that champion had just left another
+    spot as the unread unit came, it stood there all along (11q1c-qgT18/game_04 18804: Jax off the bench onto a hex, "can't
+    tell" until the next round: booked as a reread, his move lost). Changes snaps in place; returns how many were named.
+    """
+    ok, count = [i for i, s in enumerate(snaps) if s is not None], 0
+    unread = [{_pos(u) for u in (rows[i].get("board") or []) + (rows[i].get("bench") or [])
+               if u.get("name") == "_unknown" and (u.get("hex") is not None or u.get("slot") is not None)} for i in ok]
+
+    def copies(k: int, name: str) -> int:
+        return sum(WEIGHT.get(star, 1) for nm, star, _ in snaps[ok[k]] if nm == name)
+    for k in range(1, len(ok)):
+        for u in snaps[ok[k]]:
+            first = k
+            while first and u[2] in unread[first - 1] and not any(x[2] == u[2] for x in snaps[ok[first - 1]]):
+                first -= 1
+            if first == k:
+                continue
+            since = rows[ok[first]]["frame"] - 2 * HIDDEN_S
+            had = max((copies(q, u[0]) for q in range(first) if rows[ok[q]]["frame"] >= since), default=0)
+            had = had or (copies(first - 1, u[0]) if first else 0)
+            if any(copies(q, u[0]) + WEIGHT.get(u[1], 1) > had for q in range(first, k)):
+                continue
+            for q in range(first, k):
+                snaps[ok[q]] = tuple(sorted(snaps[ok[q]] + (u,)))
+            count += 1
+    return count
+
+
 def steady_stars(snaps: list) -> int:
     """
     A unit's star never goes down. Along each stretch of rows where a champion stands there exactly once, its
@@ -696,6 +882,7 @@ def panel_sales(rows: list[dict], gold: list) -> list[tuple[int, int, int]]:
     """
     Sales the sell panel proves: it showed a price (`sell_price`, src/vision/sell_price.py) and the gold then
     rose by exactly that. [(row of the last panel frame, row of the first reading with the gold in, price)].
+    One rise is one sale: of the unit last in his hand, when he carried another of that price just before.
     """
     out, i, n = [], 0, len(rows)
     while i < n:
@@ -712,6 +899,7 @@ def panel_sales(rows: list[dict], gold: list) -> list[tuple[int, int, int]]:
                 break
             if gold[q] is not None and gold[q] != before:
                 if before is not None and gold[q] - before == price:
+                    out = [f for f in out if f[1] != q]
                     out.append((min(j, max(i, q - 1)), q, price))
                 break
         i = j + 1
@@ -764,9 +952,11 @@ def _hidden_pairs(actions: list[dict]) -> list[tuple]:
     out = []
     back = [a for a in actions if a["kind"] in ("buy", "gain") and a.get("slot") is None and a.get("to")]
     # a sale and a purchase of one unit close the gold between them: that proves neither when the shop never had its card
-    unsold = {(y["name"], tuple(y["to"])) for y in back if y.get("no_card")}
+    # (nor need it come back to the same spot: nkFgoUAcU-w/game_00 3421.5)
+    # ... in one stretch of gold or within a second: a purchase later than that is another copy (9UQXNhcp0Xc/game_03 16449)
+    unsold = [y for y in back if y.get("no_card")]
     gone = [a for a in actions if a["kind"] == "vanished" or a["kind"] == "sell" and (
-        not proven(a) or a.get("from") and (a.get("name"), tuple(a["from"])) in unsold)]
+        not proven(a) or any(y["name"] == a.get("name") and (y.get("stretch") == a.get("stretch") or 0 <= y["frame"] - a["frame"] <= 2) for y in unsold))]
     for x in (x for x in gone if x["from"] is not None):
         for y in back:
             start = x.get("unit_state_frame", x["state_frame"])
@@ -865,6 +1055,7 @@ def once(actions: list[dict], rows: list[dict]) -> list[dict]:
         if any(x["kind"] == "reroll" and first["frame"] <= x["frame"] <= b["state_frame"] for x in actions):
             continue
         first.setdefault("slot", b["slot"])
+        first.pop("no_card", None)
         drop |= {id(b), id(made_up)}
     return [a for a in actions if id(a) not in drop]
 
@@ -891,6 +1082,43 @@ def placed(actions: list[dict]) -> list[dict]:
     return out
 
 
+LAND = 240                       # half seconds within which a copy nobody saw land must show up somewhere
+
+
+def landed(actions: list[dict], rows: list[dict], snaps: list) -> list[dict]:
+    """
+    The purchases and gains without a spot, with the one the copy then stands on for two looks running and none did before, no other
+    action putting one there: from there on it is followed like any other (2026-12-29: on the board without a move).
+    """
+    ok = [i for i, s in enumerate(snaps) if s is not None]
+    at = [rows[i]["frame"] for i in ok]
+    out = []
+    for a in actions:
+        if a["kind"] not in ("buy", "gain") or a.get("to") or a.get("into") or not a.get("name"):
+            out.append(a)
+            continue
+        star = int(a.get("star") or 1)
+        others = [x for x in actions if x is not a and x.get("name") == a["name"]]
+        if any(x["kind"] in ("sell", "vanished") and x["frame"] == a["frame"] for x in others):
+            out.append(a)                                   # came and went at once
+            continue
+        end = min([x["frame"] for x in others if x["kind"] in TRADES and x["frame"] > a["frame"]] + [a["frame"] + LAND])
+        known = {tuple(x["to"]) for x in others if x.get("to") and x["frame"] <= end and x.get("unit_frame", x["frame"]) >= a["state_frame"]}
+        k = bisect_left(at, a["frame"])
+        spots = [{x[2] for x in snaps[i] if x[:2] == (a["name"], star)} for i in ok[k - 1 if k else 0:]]
+        had = spots.pop(0) if k else set()
+        new = next(((q, p) for q, (x, y) in enumerate(zip(spots, spots[1:])) if at[k + q] < end and len(x) > len(had)
+                    for p in sorted((x & y) - had - known)), None)
+        out.append(a if new is None else {**a, "to": list(new[1]), "unit_frame": at[k + new[0]]})
+    return out
+
+
+def sure_moves(actions: list[dict]) -> list[dict]:
+    """The moves the gold left open made sure where no copy of that champion came or went meanwhile: there was only this one to move."""
+    return [{**a, "confirmed": True, "check": "books"} if a["kind"] in MOVES and not a.get("confirmed") and not any(
+        x["kind"] in TRADES and x.get("name") == a["name"] and a["state_frame"] < x["frame"] <= a["frame"] for x in actions) else a for a in actions]
+
+
 PHANTOM = 20                     # half seconds between a unit "gained" and "gone" that was never there
 
 
@@ -902,10 +1130,13 @@ def phantoms(actions: list[dict]) -> tuple[list[dict], int]:
     between was there. What was drawn stays in the list as "phantom", with its spot ("from") and the first frame without it ("until").
     """
     star, there = lambda a: int(a.get("star") or 1), lambda a: a.get("to") or a.get("into")
-    gains = [a for a in actions if a["kind"] == "gain" and a.get("name")]
-    gone = [a for a in actions if a["kind"] == "vanished" and a.get("name")]
+    # a purchase the shop never had a card for and a sale that pays for it, in one stretch of gold, are as little
+    gains = [a for a in actions if (a["kind"] == "gain" or a["kind"] == "buy" and a.get("no_card")) and a.get("name")]
+    gone = [a for a in actions if a["kind"] in ("vanished", "sell") and a.get("name")]
+    fits = lambda g, v: (g["kind"] == "gain" and v["kind"] == "vanished" or g["kind"] == "buy" and v["kind"] == "sell" and g.get("cost") == v.get("value")
+                         and g.get("stretch") is not None and g.get("stretch") == v.get("stretch"))
     pairs = sorted(((there(g) != v.get("from"), abs(v["frame"] - g["frame"]), i, j) for i, g in enumerate(gains) for j, v in enumerate(gone)
-                    if g["name"] == v["name"] and star(g) == star(v) and abs(v["frame"] - g["frame"]) <= PHANTOM))
+                    if g["name"] == v["name"] and star(g) == star(v) and fits(g, v) and abs(v["frame"] - g["frame"]) <= PHANTOM))
     drop, moves, ghosts, n = set(), {}, [], 0
     for elsewhere, _, i, j in pairs:
         g, v = gains[i], gone[j]
@@ -990,6 +1221,50 @@ def carried(actions: list[dict], rows: list[dict]) -> list[dict]:
 PUT_BACK_S = 10.0                # a unit clearly missing for longer than this was gone, not out of view
 
 
+def never_left(actions: list[dict], rows: list[dict]) -> tuple[list[dict], int]:
+    """
+    A copy bought in a fight that only the books lost (nobody saw it go: it is unread on the first pictures after the fight) and that
+    "came" without a card in the next planning phase was there all along: the loss and the gain go, the purchase gets the spot.
+    Not when another copy came or went in between, or it was clearly missing for PUT_BACK_S. -> (actions, how many)
+    """
+    drop, spot, moved = set(), {}, []
+    for v in (a for a in actions if a["kind"] == "vanished" and a.get("source") == "ledger"):
+        same = [a for a in actions if a.get("name") == v["name"] and a["kind"] in TRADES and a is not v and id(a) not in drop]
+        b = max((a for a in same if a["kind"] == "buy" and 0 <= v["frame"] - a["frame"] <= UNIT_LATE and id(a) not in spot), key=lambda a: a["frame"], default=None)
+        g = min((a for a in same if a["frame"] > v["frame"]), key=lambda a: a["frame"], default=None)
+        if b is None or g is None or g["kind"] != "gain" or int(g.get("star") or 1) != int(v.get("star") or 1) or int(b.get("star") or 1) != int(v.get("star") or 1):
+            continue
+        if g["frame"] - v["frame"] > LAND or _missing_s(rows, v["frame"], g["frame"]) > PUT_BACK_S:
+            continue
+        drop |= {id(v), id(g)}
+        i = next((i for i, r in enumerate(rows) if r["frame"] >= b["frame"]), len(rows))
+        had = {tuple(_pos(u)) for u in (rows[i - 1].get("bench") or [] if i else []) if u.get("name") == b["name"]}
+        seen = next(((r["frame"], list(_pos(u))) for r in rows[i:] if r["frame"] <= b["frame"] + UNIT_LATE for u in r.get("bench") or []
+                     if u.get("name") == b["name"] and not u.get("filled") and tuple(_pos(u)) not in had), None)
+        spot[id(b)] = {} if not g.get("to") else {"to": seen[1], "unit_frame": seen[0]} if seen else {} if b.get("to") else {"to": g["to"], "unit_frame": g["frame"]}
+        if seen and g.get("to") and list(g["to"]) != seen[1]:
+            moved.append({"kind": _move_kind(tuple(seen[1]), tuple(g["to"])), "name": g["name"], "star": int(g.get("star") or 1), "from": seen[1], "to": g["to"],
+                          "state_frame": g["state_frame"], "frame": g["frame"], "confirmed": True, "stretch": g.get("stretch"), "check": "linked", "source": "never_left"})
+    out = [{**a, **spot.get(id(a), {})} for a in actions if id(a) not in drop] + moved
+    return (sorted(out, key=lambda a: a["frame"]) if moved else out), len(drop) // 2
+
+
+def told_apart(actions: list[dict]) -> list[dict]:
+    """
+    A champion read as another at one spot (`reread`) whose copies the books then miss or have too many of was a real change there:
+    the books' loss and gain take over the spot, the reread goes.
+    """
+    same = lambda a, b: a["name"] == b.get("name") and int(a.get("star") or 1) == int(b.get("star") or 1) and abs(a["frame"] - b["frame"]) <= 2
+    drop, spot = set(), {}
+    for r in (a for a in actions if a["kind"] == "reread" and a.get("name")):
+        side, kind = ("to", "gain") if r.get("to") else ("from", "vanished")
+        a = next((a for a in actions if a["kind"] == kind and a.get("source") == "ledger" and not a.get(side) and id(a) not in spot and same(r, a)), None)
+        if a is not None and r.get(side):
+            drop.add(id(r))
+            spot[id(a)] = {side: r[side]}
+    return [{**a, **spot.get(id(a), {})} for a in actions if id(a) not in drop]
+
+
 def _missing_s(rows: list[dict], f0: float, f1: float) -> float:
     """Seconds of his own board in planning between two frames, a picture that stood counted for 2 s at most."""
     return sum(min(2.0, (q["frame"] - r["frame"]) / 2) for r, q in zip(rows, rows[1:])
@@ -1017,7 +1292,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None, seen: dict
         if doubt(a) < doubt(actions):
             actions, stats, put_back = a, s, put_back + [pair]
     stats["put_back"] = len(put_back)
-    snaps = stats.pop("snaps")
+    snaps, ghosts = stats.pop("snaps"), stats.pop("ghosts")
     kept = once(actions, rows)
     ids = {id(a) for a in kept}
     for a in actions:
@@ -1031,12 +1306,21 @@ def derive_actions(rows: list[dict], game, debug: list | None = None, seen: dict
         stats.update({f"ledger_{k}": v for k, v in fixed.items()})
     before = Counter((a["kind"], bool(a["confirmed"])) for a in actions)
     actions, stats["phantoms"] = phantoms(actions)
+    actions, stats["never_left"] = never_left(actions, rows)
+    actions = told_apart(actions)
     for (kind, sure), n in (Counter((a["kind"], bool(a["confirmed"])) for a in actions) - before).items():
         stats[kind] += n
         stats[kind + "_confirmed"] += n * sure
     for (kind, sure), n in (before - Counter((a["kind"], bool(a["confirmed"])) for a in actions)).items():
         stats[kind] -= n
         stats[kind + "_confirmed"] -= n * sure
+    was = sum(bool(a.get("to")) for a in actions)
+    actions = landed(actions, rows, snaps)
+    stats["landed"] = sum(bool(a.get("to")) for a in actions) - was
+    unsure = Counter(a["kind"] for a in actions if not a["confirmed"])
+    actions = sure_moves(actions)
+    for kind, n in (unsure - Counter(a["kind"] for a in actions if not a["confirmed"])).items():
+        stats[kind + "_confirmed"] += n
     stats.update(trait_witness(actions, rows, game))
     moved = placed(actions)
     for a in moved:
@@ -1050,7 +1334,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None, seen: dict
         stats[kind + "_confirmed"] += max(more, 0)
     for a in actions:
         a.pop("unit_state_frame", None)
-    items, item_stats = equip_actions(rows, game)
+    items, item_stats = equip_actions(_without(rows, ghosts), game)
     stats.update(item_stats)
     for a in items:
         a["stretch"] = None
@@ -1059,7 +1343,7 @@ def derive_actions(rows: list[dict], game, debug: list | None = None, seen: dict
     picks, pick_stats = pick_actions(rows, seen or {}, game)
     stats.update(pick_stats)
     items = items + [dict(a, stretch=None) for a in picks]
-    actions = sorted(actions + items, key=lambda a: a["frame"])      # each list is in order already: ties keep theirs
+    actions = sorted(actions + ghosts + items, key=lambda a: a["frame"])      # each list is in order already: ties keep theirs
     return actions, stats
 
 
@@ -1075,12 +1359,15 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
     snaps = [None if sell_panel(r) or not r.get("home_board") or not r.get("planning") else _snapshot(r, skip)
              for r in rows]
     shops = read_shops(rows)
+    stats["ghosts"] = drop_merged(snaps, rows, shops) + drop_doubles(snaps, rows, shops)
     stats["unread_put_back"] = fill_unread(snaps, rows)
+    stats["unread_named"] = name_unread(snaps, rows)
     stats["hidden_put_back"] = fill_hidden(snaps, rows, shops)
     for name, star, spot, f0, f1 in put_back:
         for i in range(n):
             if snaps[i] is not None and f0 < rows[i]["frame"] < f1:
                 snaps[i] = tuple(sorted(snaps[i] + ((name, star, spot),)))
+    stats["misread_put_back"] = fill_misread(snaps, rows, shops)
     stats["star_dips"] = steady_stars(snaps)
     plan_snaps = snaps
     shop_buys = purchases(rows, game)
@@ -1177,9 +1464,13 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
             if e["kind"] == "buy" and e.get("to") and tuple(e["to"]) in nameless and not in_shop[e["name"]]:
                 e["kind"] = "reread"
                 stats["reread_named"] += 1
+        between = [i for i in range(a[1] + 1, b[0]) if snaps[i] is not None]
         for e in ev:
             e["state_frame"], e["frame"] = rows[a[1]]["frame"], rows[b[0]]["frame"]
             e["_row"], e["_srow"] = b[0], a[1]
+            first = _first_shown(e, snaps, between, b[0])
+            if first < b[0]:
+                e["_shown"] = (first, rows[b[0]]["frame"])
             # first seen at a planning frame after a fight: it can have happened any time since the
             # planning frame before it (the fight's bench may not have shown it)
             if plan_snaps[b[0]] is not None and plan_snaps[a[1]] is None:
@@ -2045,6 +2336,12 @@ def _derive(rows: list[dict], game, debug: list | None = None, put_back: list = 
             e["unit_frame"] = e.get("unit_frame", e["frame"])
             e["_row"], e["frame"], e["state_frame"] = near[at], rows[near[at]]["frame"], rows[near[at - 1]]["frame"]
             stats["sell_dated_by_bench"] += 1
+    for e in actions:                                        # dated by the settled set only: it counts from the first row that shows it
+        first, at = e.pop("_shown", (None, None))
+        if first is not None and e["frame"] == at:
+            before = next((i for i in range(first - 1, -1, -1) if snaps[i] is not None), first)
+            e["_row"], e["frame"], e["state_frame"] = first, rows[first]["frame"], max(e["state_frame"], rows[before]["frame"])
+            stats["dated_first_shown"] += 1
     order = {"sell": 0, "buy": 1, "gain": 1, "buy_special": 1, "star_up": 2, "reroll": 3, "buy_xp": 4}
     actions.sort(key=lambda e: (e["_row"], order.get(e["kind"], 5)))
     for e in actions:
