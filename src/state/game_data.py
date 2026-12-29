@@ -70,6 +70,7 @@ class GameData:
     def __init__(self, raw: dict, items: dict | None = None, extra_units: list[str] | None = None,
                  augments: dict | None = None, unit_aliases: dict[str, str] | None = None, max_level: int = 10, cloned=(), split_forms=()):
         self.cloned: set[str] = set(cloned)          # champions whose trait puts clones of them on the board
+        self.dummy: dict = {}                        # {"augments", "read_as"}: the straw dummy (units.name_dummies)
         self.set_name: str = raw["set"]
         # Bundles ("2 Reforgers") fold into their item; loot rewards ("10 gold") are no items.
         self.items, self.item_aliases = fold_item_bundles(items or {})
@@ -348,6 +349,7 @@ def load_game_data(set_name: str | None = None) -> GameData:
     aliases = own.get("unit_aliases") or {}
     game = GameData(json.loads(path.read_text(encoding="utf-8")), items, extra, augments, aliases,
                     own.get("max_level", 10), own.get("cloned") or (), own.get("split_forms") or ())
+    game.dummy = own.get("dummy") or {}
     game.item_aliases.update(second_names)
     game.item_aliases.update(own.get("same_items") or {})          # these stay in game.items: trained models hold item numbers
     return game
