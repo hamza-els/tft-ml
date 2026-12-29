@@ -721,3 +721,91 @@ def test_a_component_picked_up_put_back_and_then_built_in(game):
     assert game.items["Blue Buff"]["recipe"] == [tear] * 2
     rows = _rows(*[([BOW, tear], {"Ziggs": [tear]}, True)] * 2, ([BOW], {"Ziggs": [tear]}, True), ([BOW, tear], {"Ziggs": [tear]}, True), *[([BOW], {"Ziggs": ["Blue Buff"]}, True)] * 8)
     assert _short(equip_actions(rows, game)[0]) == [("equip", tear, "Ziggs", "Blue Buff", True)]
+
+
+def test_an_item_built_on_one_unit_and_moved_to_another_right_away(game):
+    """v2950395716/game_04 23275: rod and cloak become an Ionic Spark on Vladimir, the remover takes it off, after the fight Thresh has it."""
+    rod = "Needlessly Large Rod"
+    off, on = {"Vladimir": [], "Thresh": ["Crownguard"]}, {"Vladimir": [], "Thresh": ["Crownguard", "Ionic Spark"]}
+    rows = _rows(*[([BOW, rod, CLOAK], off, True)] * 3, ([BOW], {**off, "Vladimir": ["Ionic Spark"]}, True), ([BOW], off, True), *[([BOW], {}, False)] * 6,
+                 *[([BOW], on, True)] * 4)
+    got = [(a["item"], a["name"], a.get("from_unit"), a["confirmed"]) for a in equip_actions(rows, game)[0]]
+    assert sorted(got[:2]) == sorted([(rod, "Vladimir", None, True), (CLOAK, "Vladimir", None, True)]) and got[2:] == [("Ionic Spark", "Thresh", "Vladimir", True)]
+
+
+def test_an_item_moved_to_a_unit_and_back_much_later(game):
+    """LTMieHzCBSw/game_04 23952: the Spear of Shojin goes from Lux to Malzahar; a round later she wears it again."""
+    spear = "Spear of Shojin"
+    lux, malz = {"Lux": [spear], "Malzahar": []}, {"Lux": [], "Malzahar": [spear]}
+    rows = _rows(*[([], lux, True)] * 3, *[([], malz, True)] * 5, *[([], {}, False)] * 20, *[([], malz, True)] * 2, *[([], lux, True)] * 6)
+    assert [(a["item"], a["name"], a.get("from_unit")) for a in equip_actions(rows, game)[0]] == [(spear, "Malzahar", "Lux"), (spear, "Lux", "Malzahar")]
+
+
+def test_a_second_component_seen_in_the_column_on_one_row(game):
+    """v2949270678/game_13 54100: a second B.F. Sword lies there for one reading and goes onto Mel with the other one."""
+    glove, tear = "Sparring Gloves", "Tear Of The Goddess"
+    rows = _rows(([SWORD, glove], {"Mel": []}, True), ([SWORD, glove, SWORD], {}, False), ([SWORD, glove, tear], {}, False), ([SWORD, glove], {}, False), ([glove], {}, False),
+                 *[([], {}, False)] * 6, *[([], {"Mel": ["Infinity Edge", "Spear of Shojin"]}, True)] * 5)
+    del rows[3:5]
+    assert sorted((a["item"], a["name"], a["confirmed"]) for a in equip_actions(rows, game)[0]) == sorted((x, "Mel", True) for x in (SWORD, SWORD, glove, tear))
+
+
+def test_an_item_seen_for_a_second_long_before_it_goes_on(game):
+    """11q1c-qgT18/game_00 2254: a Blue Buff is read on Zac for a second; he gets one much later."""
+    blue = "Blue Buff"
+    rows = _rows(*[([], {"Zac": []}, True)] * 3, ([], {"Zac": [blue]}, True), *[([], {"Zac": []}, True)] * 10, *[([blue], {"Zac": []}, True)] * 3, *[([], {"Zac": [blue]}, True)] * 6)
+    assert [(a["item"], a["name"], a["frame"]) for a in equip_actions(rows, game)[0]] == [(blue, "Zac", 151)]
+
+
+def test_an_item_out_of_sight_on_the_unit_before_it_came_off(game):
+    """v2959917226/game_00 2936: Ziggs' third icon is covered at the end of planning; in the fight all three fall into the column."""
+    void, more = "Void Staff", "Morellonomicon"
+    rows = _rows(*[([BOW], {"Ziggs": [more, void]}, True)] * 3, *[([BOW], {"Ziggs": [more]}, True)] * 2, *[([BOW], {}, False)] * 2, *[([BOW, void, more], {}, False)] * 4,
+                 *[([BOW, void, more], {"Ziggs": []}, True)] * 4)
+    assert sorted((a["kind"], a["item"], a["name"]) for a in equip_actions(rows, game)[0]) == [("unequip", more, "Ziggs"), ("unequip", void, "Ziggs")]
+
+
+def test_a_component_did_not_change_into_a_selector(game):
+    """v2948418081/game_09 45228: the gloves go onto Alune in the moment a Bias Selector falls in."""
+    glove, pick = "Sparring Gloves", "Bias Selector #1"
+    rows = _rows(*[([BOW, glove], {"Alune": [VEST]}, True)] * 2, *[([BOW, pick], {}, False)] * 12, ([BOW, pick], {"Alune": [VEST]}, True), *[([BOW, pick], {"Alune": ["Steadfast Heart"]}, True)] * 6)
+    assert _short(equip_actions(rows, game)[0]) == [("equip", glove, "Alune", "Steadfast Heart", True)]
+
+
+def test_a_component_without_a_name_after_everything_came_off(game):
+    """v2952394183/game_09 58904: Zoe's items came off; then tear and rod (its slot can't be read) go on: the rod is hers though she had rods before."""
+    tear, rod = "Tear Of The Goddess", "Needlessly Large Rod"
+    rows = _rows(*[([BOW, tear], {"Zoe": ["Jeweled Gauntlet"]}, True)] * 4, *[([BOW, tear, "Jeweled Gauntlet"], {"Zoe": []}, True)] * 2, *[([BOW, "Jeweled Gauntlet"], {"Zoe": ["Archangel's Staff"]}, True)] * 4)
+    assert sorted((a["item"], a["name"], a["confirmed"]) for a in equip_actions(rows, game)[0] if a["kind"] == "equip") == [(rod, "Zoe", False), (tear, "Zoe", True)]
+
+
+def test_an_item_shown_on_a_unit_and_put_back(game):
+    """v2965352748/game_05 25939: Thief's Gloves are held over Kennen, lie in the column again and go onto Lillia."""
+    tool = "Thief's Gloves"
+    rows = _rows(*[([BOW, tool], {"Kennen": [], "Lillia": []}, True)] * 5, *[([BOW], {"Kennen": [], "Lillia": []}, True)] * 2, *[([BOW, tool], {"Kennen": [], "Lillia": []}, True)] * 3,
+                 *[([BOW], {"Kennen": [], "Lillia": [tool]}, True)] * 8)
+    rows[17]["board"][0]["items"] = [tool]
+    assert _by(equip_actions(rows, game)[0], "equip") == [(tool, "Lillia")]
+
+
+def test_everything_in_the_column_changes_when_the_round_does(game):
+    """v2959917226/game_12 51977: vest and Sunfire Cape are gone for a second as the round ends, then a cloak and an Infinity Edge lie there."""
+    rows = _rows(*[([BOW, VEST, "Sunfire Cape"], {"Kennen": [VEST]}, True)] * 5, ([BOW], {}, False), *[([BOW, CLOAK, "Infinity Edge"], {"Kennen": [VEST]}, True)] * 12)
+    for r in rows[15:]:
+        r["round_num"] = 3
+    assert equip_actions(rows, game)[0] == []
+
+
+def test_an_icon_left_behind_when_two_units_change_places(game):
+    """v2948143748/game_12 49905: Alune takes Yunara's hex and shows her tear for a second; then the remover takes the tear off Yunara."""
+    tear = "Tear Of The Goddess"
+    a, b = {"Yunara": [tear, "Void Staff"], "Alune": []}, {"Yunara": [tear, "Void Staff"], "Alune": [tear]}
+    rows = _rows(*[([BOW], a, True)] * 5, ([BOW], b, True), ([BOW], a, True), ([BOW], {**a, "Yunara": []}, True), *[([BOW, tear, "Void Staff"], {**a, "Yunara": []}, True)] * 8)
+    assert sorted((a["kind"], a["item"], a["name"]) for a in equip_actions(rows, game)[0]) == [("unequip", tear, "Yunara"), ("unequip", "Void Staff", "Yunara")]
+
+
+def test_a_component_hidden_before_it_became_part_of_an_item(game):
+    """v2949346794/game_05 48709: the bow on Jhin is out of sight when the sword is dropped on it: one bow, not two."""
+    rows = _rows(*[([BOW, SWORD, VEST], {"Jhin": []}, True)] * 4, *[([SWORD, VEST], {"Jhin": [BOW]}, True)] * 5, ([SWORD, VEST], {"Jhin": []}, True), ([VEST], {"Jhin": []}, True),
+                 *[([VEST], {"Jhin": ["Giant Slayer"]}, True)] * 8)
+    assert _by(equip_actions(rows, game)[0], "equip") == [(BOW, "Jhin"), (SWORD, "Jhin")]

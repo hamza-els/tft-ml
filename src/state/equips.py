@@ -128,7 +128,7 @@ def _glimpses(rows: list[dict], column: list[tuple[int, int, Counter]]) -> list[
         around = [c for a, b, c in column if a <= i <= b] or (
             [c for a, b, c in column if b < i][-1:] + [c for a, b, c in column if a > i][:1])
         for x in (Counter(x for x in rows[i]["bench_items"] if x) - Counter(x for x in rows[j]["bench_items"] if x)).elements():
-            if not any(c[x] for c in around):
+            if not any(c[x] >= rows[i]["bench_items"].count(x) for c in around):
                 out.append({"item": x, "before": i, "row": j, "had": 1, "swap": False, "glimpse": True})
     return out
 
@@ -251,14 +251,18 @@ class _Equips:
         rows, drops, backs = self.rows, [], []
         pandora = {i for i, r in enumerate(rows) if any((x or "").startswith("Pandora's Items") for x in r.get("augments") or [])}
         round_of = lambda i: (rows[i].get("stage"), rows[i].get("round_num"))
-        size = lambda x: sum(self.parts(x).values())
-        for (_, b0, old), (a1, _, new) in zip(self.column, self.column[1:]):
+        size = lambda x: 0 if CONSUMABLE.search(x) else sum(self.parts(x).values())
+        for k, ((_, b0, old), (a1, _, new)) in enumerate(zip(self.column, self.column[1:])):
             off, came = old - new, new - old
+            if k + 2 < len(self.column) and not came and round_of(b0) != round_of(self.column[k + 2][0]):      # all of it changes with the round (Pandora)
+                a2, _, then = self.column[k + 2]
+                sizes = lambda c: Counter(size(x) for x in c.elements())
+                came = then - new if self.frame(a2) - self.frame(a1) <= SLACK / 2 and sum(off.values()) > 1 and sizes(off) == sizes(then - new) else came
             for x in off.elements():               # as many of its kind came in the same moment: changed into those
                 swap = b0 in pandora and round_of(b0) != round_of(a1) or sum(
                     n for y, n in off.items() if size(y) == size(x)) <= sum(n for y, n in came.items() if size(y) == size(x))
                 drops.append({"item": x, "before": b0, "row": a1, "had": old[x], "swap": swap})
-            backs += [{"item": x, "before": b0, "row": a1} for x in came.elements() if x != "?"]
+            backs += [{"item": x, "before": b0, "row": a1} for x in (new - old).elements() if x != "?"]
         return [d for d in drops if d["item"] != "?"] + _glimpses(rows, self.column), backs
 
     def _unit_changes(self):
@@ -331,8 +335,8 @@ class _Equips:
     def lasts(self, c: dict, left: Counter) -> bool:
         """Whether the champion holds as much of it for a while (a unit in the hand is drawn twice for a moment)."""
         full = self.flat(c["items"])
-        return sum(1 for a, b, x in c["runs"] if x is not None and all(self.flat(x)[k] >= full[k] for k in left)
-                   for i in self.looks if a <= i <= b) >= STAYS
+        first = [x for a, b, x in c["runs"][:LOOKS] if x is not None for i in self.looks if a <= i <= b][:LOOKS]
+        return sum(all(self.flat(x)[k] >= full[k] for k in left) for x in first) >= STAYS
 
     def after(self, i: int) -> list[int]:
         return [j for j in self.looks if j >= i and self.frame(j) <= self.frame(i) + LATE]
@@ -350,7 +354,8 @@ class _Equips:
         Whether the item left the one unit for good and stays on the other: "unit", or "sold" when the one is gone altogether. A unit fewer of the
         one name and the item in the same place, or no copy of the other name before: one unit read under two names.
         """
-        after = self.after(max(c["row"], l["row"]))[:MOVE]
+        at = max(c["row"], l["row"])
+        after = [i for k, i in enumerate(self.after(at)) if k < LOOKS or self.frame(i) <= self.frame(at) + MOVE][:MOVE]
         to = [w for i in after if (w := self._where(i, c["name"], item, inside)) is not None]
         fro = [w for i in after if (w := self._where(i, l["name"], item, inside)) is not None]
         if len(to) < STAYS or sum(map(bool, to)) < 0.8 * len(to) or any(fro):
@@ -494,9 +499,12 @@ class _Equips:
                 l = self._lost_to(x, c) if not (self.parts(x) - left) else None
                 if not l or self._rows_held(l["name"], x, l["since"]) > HOVER:
                     continue
-                l["by"] = c                        # never on that unit: no move either
                 d, giver = next(((d, g) for g in self.gains if g["name"] == l["name"] and g["row"] <= l["since"]
                                  for d in g["taken"] if self.base(d["item"]) == x and self.near(d, c)), (None, None))
+                built = any(self.parts(e["item"]) - Counter([x]) and not self.parts(e["item"]) - self.parts(x) for g in self.gains
+                            if g["name"] == l["name"] and 0 <= self.frame(l["since"]) - self.frame(g["row"]) <= SLACK for e in g["taken"])
+                if d or not built:
+                    l["by"] = c                    # never on that unit: no move either
                 if d:
                     giver["taken"] = [e for e in giver["taken"] if e is not d]
                     c["taken"].append(d)
@@ -614,7 +622,8 @@ class _Equips:
         before, now = Counter(), total(c["row"])
         for i in self.looks:
             if self.frame(c["since"]) - SLACK <= self.frame(i) < at:
-                before |= total(i)
+                came_off = Counter({x: 1 for o in self.offs if i < o["row"] <= c["row"] for y in o["off"] if y != "?" for x in self.parts(y) if self._lay_there(y, o)})
+                before |= Counter({x: n for x, n in total(i).items() if not came_off[x]})      # not what he took off since
         left = Counter({x: n for x, n in left.items() if now[x] > before[x]})
         for x in list(made.elements()):
             if c["ever"][x] > self.bases(c["old"])[x]:                    # it was only out of sight
@@ -659,7 +668,7 @@ class _Equips:
 
     def _emit_offs(self):
         """What came into the column at that moment, then what no unit explains that came a while before: icons can stay on a unit for seconds."""
-        offs = [(o, o["off"] - self._built_in(o), []) for o in sorted(self.offs, key=lambda o: o["row"])]
+        offs = [(o, Counter({x: n for x, n in (o["off"] - self._built_in(o)).items() if not self._never_on(x, o)}), []) for o in sorted(self.offs, key=lambda o: o["row"])]
         for stale in (False, True):
             for o, off, hit in offs:
                 for b in sorted(self.backs, key=lambda b: abs(b["row"] - o["row"])):
@@ -675,7 +684,12 @@ class _Equips:
             self._taken_off(o, who, Counter(b["item"] for b in hit))
 
     def _stale(self, b: dict, o: dict) -> bool:
-        """Whether the unit held the item before it came into the column and kept showing it until a little later, all within one planning phase."""
+        """
+        Whether the unit held the item before it came into the column and kept showing it until a little later, all within one planning phase;
+        or its icon went out of sight a little before and never came back.
+        """
+        if 0 < self.frame(b["row"]) - self.frame(o["row"]) <= STALE:
+            return not any(self.holding(i).get(o["name"], Counter())[self.base(b["item"])] for i in self.after(o["row"]) if i <= b["row"])
         first = next((i for i in reversed(self.looks) if i <= b["before"]), None)
         return first is not None and 0 <= self.frame(o["since"]) - self.frame(b["row"]) <= STALE and all(
             r.get("planning") for r in self.rows[first:o["since"]] if r.get("home_board")) and all(
@@ -690,6 +704,12 @@ class _Equips:
             d["by"] = {"name": o["name"], "row": o["row"]}
             self._linked(d, d["item"], who, o["row"], via="round trip")
             self.stats["round_trip"] += 1
+
+    def _never_on(self, x: str, o: dict) -> bool:
+        """Whether the item showed on the unit for a moment only and nothing he dropped explains it: another unit's icon, or one in his hand."""
+        n = self._rows_held(o["name"], self.base(x), o["since"])
+        return 0 < n <= HOVER and self.looks.index(o["since"]) >= n and not any(
+            d.get("by", {}).get("name") == o["name"] and self.parts(d["item"]) & self.parts(x) and self.near(d, o) for d in self.drops)
 
     def _put_on_since(self, b: dict, o: dict) -> bool:
         """Whether what came into the column went onto the unit before this one came off it: it can't be the same."""
@@ -811,6 +831,8 @@ class _Equips:
         """A unit shows the dropped item on a single row, then it is gone again (reforged, sold)."""
         for d in self.open():
             x = self.base(d["item"])
+            if self.back_again(d) and not any(TAKES_OFF.search(r.get("item_in_hand") or "") for r in self.rows[d["row"]:d["row"] + LOOKS]):
+                continue                           # only held over the unit
             has = lambda i, n: self.flat(self.holding(i).get(n, Counter()))[x] + self.holding(i).get(n, Counter())[x]
             prior = [i for i in self.looks if i <= d["before"]][-LOOKS:]
             for i in [i for i in self.looks if i >= d["before"] and self.frame(i) <= self.frame(d["row"]) + SLACK] if prior else []:
