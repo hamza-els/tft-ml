@@ -168,7 +168,7 @@ def _put_together(rd: tuple, mine: list[dict], start: dict, last: dict, actions:
             if a.get("from_unit"):
                 steps.append({"frame": a["frame"], "shop": shop, "give": {"off": (a["item"], a["from_unit"])}})
             if k[0] == "sell" and (a.get("from") or "s")[0] == "h" and _both_places(mine, a):
-                steps.append({"frame": a["frame"], "shop": shop, "key": ("to_bench", *k[1:])})      # that copy, not the one on the bench
+                steps.append({"frame": a["frame"], "shop": shop, "key": ("to_bench", *k[1:]), "added": True})      # that copy, not the one on the bench
             steps.append({"frame": a["frame"], "shop": shop, "key": k})
             if k[0] == "pick":
                 choices.append(list(a.get("options") or [k[1]]))
@@ -176,7 +176,11 @@ def _put_together(rd: tuple, mine: list[dict], start: dict, last: dict, actions:
             steps += [{"frame": a["frame"], "shop": shop, "give": g} for g in _outside(a)]
     got = {"round": rd, "start": start, "last": {**last, "not_his": sorted(_not_units(game))}, "end": end, "steps": steps, "world": World(shops=shops, choices=choices)}
     found: list = []
-    replay(got, game, until=float("inf"), found=found)
+    _, missed = replay(got, game, until=float("inf"), found=found)
+    if any(s.get("added") and s["key"] in missed for s in steps):                                     # he had taken it there himself
+        steps[:] = [s for s in steps if not (s.get("added") and s["key"] in missed)]
+        found.clear()
+        replay(got, game, until=float("inf"), found=found)
     got["steps"] = sorted(steps + found, key=lambda s: s["frame"])
     for s in got["steps"]:
         if "give" in s:

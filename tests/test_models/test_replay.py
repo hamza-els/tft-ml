@@ -534,3 +534,15 @@ def test_the_gold_before_his_early_steps_is_one_the_screen_showed(game):
     assert his_rounds(rows, [act("buy", 3, name="Vi", cost=5, state_frame=2)], game)[0]["start"]["gold"] == 29
     rows = [row(1, planning=False, gold=50), row(3, gold=63, augments=["Gain 13 Gold"]), row(4, gold=63, augments=["Gain 13 Gold"])]
     assert his_rounds(rows, [act("pick_augment", 3, name="Gain 13 Gold", options=[], state_frame=1)], game)[0]["start"]["gold"] == 50
+
+
+def test_a_sale_off_the_board_needs_no_step_to_the_bench_when_he_took_it_there(game):
+    # 11q1c-qgT18/game_04 at 5-1: the copy sold stood on the board a moment ago, and he had carried it to the bench himself
+    two = {"board": [unit("Jax", hex=[0, 1])], "bench": [unit("Jax", slot=3)]}
+    left = {"bench": [unit("Jax", slot=3)], "gold": 22}
+    rows = [row(1, **two), row(2, **two), row(4, **left), row(5, **left)]
+    acts = [act("to_bench", 3, name="Jax", star=1), act("sell", 4, name="Jax", star=1, value=2, **{"from": ["h", 0, 1]})]
+    got, = his_rounds(rows, acts, game)
+    r, missed = replay(got, game)
+    assert missed == [] and compare(r.row, got["last"])["units"] and compare(r.row, got["last"])["board"]
+    assert keys(got) == [("to_bench", "Jax", 1), ("sell", "Jax", 1)]
