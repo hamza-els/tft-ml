@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from src.state.actions import derive_actions  # noqa: E402
+from src.state.actions import derive_actions, proven  # noqa: E402
 from src.state.economy import is_next, round_income, win_rows  # noqa: E402
 from test_actions import GAME, SHOP_A, SHOP_B, _kinds, _row  # noqa: E402
 
@@ -51,7 +51,9 @@ def test_sale_at_the_round_change_is_priced_against_the_income():
 
 def test_gold_that_does_not_fit_the_income_stays_unchecked():
     actions, stats = derive_actions(_over_a_round([("Azir", 1, 0)], [("Azir", 1, 4)], 24), GAME)
-    assert stats["stretch_rounds"] == 1 and not next(a for a in actions if a["kind"] == "move_bench")["confirmed"]
+    move = next(a for a in actions if a["kind"] == "move_bench")
+    # the gold proves nothing here; that the only copy there is moved is told by the pictures alone (2026-12-29)
+    assert stats["stretch_rounds"] == 1 and move["check"] == "books" and not proven(move)
 
 
 def test_win_gold_is_not_the_sale_of_a_one_cost():
