@@ -20,3 +20,15 @@ log of the probability on the target set.
 **Test.** ~30 held-out games from whole recordings never trained on. 25 / 50 / 100 / ~150 training games, several draws each.
 Scores: first guess right (type, full action), a right one in the top 3, and per window how much of the set is found.
 Compared with the commonest action and simple rules.
+
+## Income as an input (Hamza, 2026-12-28; for the big retraining, not built)
+
+Already in the state: gold, interest, gold to the next interest step (46 -> 4; 0 from 50 on), streak, stage and round. Per action: gold left, and whether it costs an interest step.
+Missing, to be added:
+
+- **state:** expected income at the next round's start, `economy.round_income` with the gold held now (base + interest + streak gold, no income at x-5, interest caps of augments).
+  Without the +1 for a won fight and loot, which nobody knows yet;
+- **per action:** the income after it, the change against now, and the gold to the next step after it;
+- **selling:** it counts as price 0 today, so a sale that reaches the next interest step isn't shown. The unit's sell value goes in.
+
+It changes the input size, so the stored models can't use it. Checked by training the copying model with and without it on the same games and seeds.
