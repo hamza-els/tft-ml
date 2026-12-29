@@ -676,7 +676,7 @@ class _Equips:
             for o, off, hit in offs:
                 for b in sorted(self.backs, key=lambda b: abs(b["row"] - o["row"])):
                     if off[b["item"]] > sum(h["item"] == b["item"] for h in hit) and "by" not in b and not self._put_on_since(b, o) and (
-                            self.near(b, o) or stale and self._stale(b, o)):
+                            self.near(b, o) or stale and self._stale(b, o)) and not self._still_on(b, o):
                         b["by"] = o
                         hit.append(b)
         for o, off, hit in offs:
@@ -685,6 +685,10 @@ class _Equips:
                 self._off(b, who, o)
                 self._on_again(b, who, o)
             self._taken_off(o, who, Counter(b["item"] for b in hit))
+
+    def _still_on(self, b: dict, o: dict) -> bool:
+        """Whether the unit lost the item once more before it came into the column: it was only out of sight the first time."""
+        return any(p["name"] == o["name"] and p["off"][b["item"]] and o["row"] < p["row"] <= b["row"] for p in self.offs)
 
     def _stale(self, b: dict, o: dict) -> bool:
         """
@@ -756,7 +760,7 @@ class _Equips:
                 continue
             if self._shown_again(y, o):
                 continue
-            if not cut and not self._reforged(x, o, via) and self._rows_held(o["name"], y, o["since"]) <= HOVER and o["since"] - self.looks[0] >= HOVER:
+            if not cut and not self._reforged(x, o, via) and self._never_on(x, o):
                 continue                           # in the hand over the unit, never on it
             self.out.append({"kind": "unequip", "item": x, "name": who["name"], "star": who["star"], "from": who["to"], "_row": o["row"],
                              "state_frame": self.frame(o["since"]), "frame": self.frame(o["row"]), "unit_frame": self.frame(o["row"]),

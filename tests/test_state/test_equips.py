@@ -857,3 +857,25 @@ def test_an_icon_that_could_not_be_read_a_moment_before_it_came_off(game):
     vow, belt = "Protector's Vow", "Warmog's Armor"
     rows = _rows(*[([BOW], {"Annie": [None, belt]}, True)] * 5, ([BOW], {"Annie": [vow, belt]}, True), ([BOW], {"Annie": [None, belt]}, True), ([BOW], {"Annie": [vow, belt]}, True), *[([BOW, belt, vow], {"Annie": []}, True)] * 6)
     assert sorted(_by(equip_actions(rows, game)[0], "unequip")) == [(vow, "Annie"), (belt, "Annie")]
+
+
+def test_an_item_put_on_in_a_fight_and_moved_on_at_once(game):
+    """v2949270678/game_13 54168: Mel got a sword and a Shojin in the fight; both come off, the sword is in his hand after one row and goes onto Vladimir."""
+    edge, shojin = "Infinity Edge", "Spear of Shojin"
+    none, both = {"Mel": [], "Vladimir": []}, {"Mel": [edge, shojin], "Vladimir": []}
+    rows = _rows(*[([BOW, shojin, edge], none, True)] * 3, *[([BOW, shojin, edge], {}, False)] * 2, *[([BOW, shojin], {}, False)] * 2, *[([BOW], {}, False)] * 6, ([BOW], both, True),
+                 ([BOW, shojin], none, True), *[([BOW, shojin], {"Mel": [], "Vladimir": [edge]}, True)] * 6)
+    rows[42]["bench_items"] = [BOW, shojin, edge]
+    for r in rows[39:]:
+        r["round_num"] = 3
+    assert sorted(_by(equip_actions(rows, game)[0], "unequip")) == [(edge, "Mel"), (shojin, "Mel")]
+
+
+def test_icons_out_of_sight_for_a_moment_just_before_they_come_off(game):
+    """v2950469140/game_20 84300: K'Sante's items aren't seen for a second, are there again and then come off: each once."""
+    visage = "Spirit Visage"
+    rows = _rows(*[([BOW], {"K'Sante": [visage, VEST]}, True)] * 5, ([BOW], {"K'Sante": []}, True), ([BOW], {"K'Sante": [visage, VEST]}, True), ([BOW], {"K'Sante": []}, True),
+                 *[([BOW, visage, VEST], {"K'Sante": []}, True)] * 6)
+    for k, r in enumerate(rows):
+        r["frame"] = 100 + k / 2
+    assert sorted(_by(equip_actions(rows, game)[0], "unequip")) == [(VEST, "K'Sante"), (visage, "K'Sante")]
