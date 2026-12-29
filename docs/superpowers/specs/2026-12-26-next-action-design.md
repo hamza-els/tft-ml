@@ -72,3 +72,18 @@ Copying only, 372 training / 40 validation / 49 test games (29 shoma, 20 BoxBox)
 
 History carries nearly the whole gain; the board score is not clearly better with any. Rerolls stay too many (4.2 a round, the players 1.8). How often quiet rounds are left alone and how much it rolls differ a lot between two runs of the same version, so single runs say little about them. All four stay on for the next models.
 Scripts `~/tft_data/set19/inputs/{prep3,run3,queue3,report3}.py`, weights `play_v3_copy_{base,all}_{0,1}.pt`.
+
+### Does noise in the actions hold the model back? (Hamza, 2026-12-28): hardly
+
+90 random games (45 per player), 2,412 rounds: the actions replayed from a round's start give the board read at its end in 92%, all units 91%, items 89%, level 99%, everything 77%. Proven actions 95.4% (equip 88.3%).
+All new inputs, copying, one run each, 49 test games:
+
+| Trained on | Examples | First guess | Board score |
+|---|---|---|---|
+| rounds whose replay matches the screen | 68,341 | 60.6% | 39.5% |
+| as many examples from rounds at random | ~68,300 | 59.9% | 39.9% |
+| everything (`all_0`) | 94,197 | 61.6% | 40.4% |
+
+Matching minus random: first guess +0.7 (-0.4..+1.9), board -0.4 (-2.7..+2.1); validation +0.2 and -2.4. Everything minus random: first guess +1.7 (+0.9..+2.5). So the noisy rounds are worth keeping, and more games help more than cleaner ones.
+The finished models guess no worse on test rounds whose replay does not match (63.6 against 60.9%). Not covered: misreads that are the same at a round's start and end.
+Scripts `~/tft_data/set19/inputs/{queue_noise,noise_free}.py` (`run3.py 0 all@clean all@random`), `~/tft_data/set19/judge/noise.py`.
