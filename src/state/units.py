@@ -97,7 +97,7 @@ from bisect import bisect_left
 from collections import Counter, defaultdict
 
 from src.state.game_data import split_form
-from src.state.items import track_items
+from src.state.items import bring_back, track_items
 from src.state.required_level import too_early, without_too_early
 from src.state.trait_fit import fitter
 from src.vision.bench import BENCH_OBJECTS
@@ -822,6 +822,20 @@ def name_hidden(out: list[dict], read: list[int], rounds: list) -> int:
     return n
 
 
+def _still_unread(row: dict, board: list[dict], game) -> list:
+    """The emblems only the trait panel showed on a frame (traits_extra), without those cleaning has put back on a unit since."""
+    def emblems(units) -> Counter:
+        return Counter(game.emblems[x] for u in units for x in set(u.get("items") or []) if x in game.emblems)
+    back = emblems(board) - emblems(u for u in row.get("units_raw") or [] if u["at"][0] == "h") if game is not None else Counter()
+    out = []
+    for t in row["traits_extra"]:
+        if back[t] > 0:
+            back[t] -= 1
+        else:
+            out.append(t)
+    return out
+
+
 def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None = None,
                 gold: list | None = None, augments: list | None = None,
                 bought: list | None = None) -> tuple[list[dict], dict]:
@@ -884,7 +898,7 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
              "loose_kept": 0, "loose_dropped": 0,
              "stretch_removed": 0, "stretch_filled": 0, "stretch_stars": 0, "stretch_stacked": 0,
              "doubted": 0, "doubted_renamed": 0, "loose_standing": 0,
-             "items_kept": 0, "item_equip": 0, "item_combine": 0, "item_removed": 0, "item_reforged": 0,
+             "items_kept": 0, "items_brought_back": 0, "item_equip": 0, "item_combine": 0, "item_removed": 0, "item_reforged": 0,
              "item_sold": 0, "item_lost": 0, "bought_renamed": 0, "bought_filled": 0,
              **{"trait_" + k: fitted["trait_" + k] for k in ("confirmed", "changed", "ambiguous", "unexplained", "renamed",
                                                              "dropped", "placed", "missing")}}
@@ -1117,14 +1131,16 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
     stats["hidden_named"] = name_hidden(out, read, rounds)
 
     if ITEM_TRACKS:
+        bring_back(out, rows, read, game, stats)
         track_items(out, rows, read, game, stats)
 
     objects = _bench_objects([evidence[i][2] for i in read], w)
     for k, i in enumerate(read):
         out[i]["bench_objects"] = [{"name": n, "slot": s} for s, n in sorted(objects[k].items())]
         out[i]["bench_read"] = rows[i].get("bench_slots") is not None
-        if rows[i].get("traits_extra"):
-            out[i]["traits_extra"] = rows[i]["traits_extra"]
+        extra = _still_unread(rows[i], out[i]["board"], game) if rows[i].get("traits_extra") else None
+        if extra:
+            out[i]["traits_extra"] = extra
 
     # A game has one form of a champion (config split_forms): the one read most surely over the game.
     votes: dict[str, Counter] = defaultdict(Counter)
