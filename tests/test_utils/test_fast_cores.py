@@ -38,9 +38,25 @@ def test_a_process_that_is_gone_is_no_error():
     assert use_fast_cores(2 ** 31 - 4) is False
 
 
+def opts_out(text: str, pool: str) -> bool:
+    """The pool's workers start with use_fast_cores, or with a function of the file that calls it."""
+    start = re.search(r"initializer=(\w+)", pool)
+    if not start:
+        return False
+    body = re.search(rf"^def {start[1]}\(.*?(?=^\S|\Z)", text, re.M | re.S)
+    return start[1] == "use_fast_cores" or bool(body and re.search(r"^\s+use_fast_cores\(\)", body[0], re.M))
+
+
+def test_a_starter_that_forgets_it_is_caught():
+    pool = "ProcessPoolExecutor(2, initializer=_start)"
+    assert opts_out("def _start(card):\n    use_fast_cores()\n    x = 1\n\ndef other():\n    pass\n", pool)
+    assert not opts_out("def _start(card):\n    x = 1\n\ndef other():\n    use_fast_cores()\n", pool)
+    assert not opts_out("", "ProcessPoolExecutor(2)")
+
+
 @pytest.mark.parametrize("path", ["src/data_collection/stream_extract.py", "scripts/extract_states.py",
                                   "scripts/clean_states.py", "scripts/read_units.py", "scripts/infer_unit_labels.py"])
 def test_every_worker_pool_of_the_pipeline_opts_out(path):
     text = (ROOT / path).read_text(encoding="utf-8")
     pools = re.findall(r"ProcessPoolExecutor\(.*", text)
-    assert pools and all("initializer=use_fast_cores" in p for p in pools)
+    assert pools and all(opts_out(text, p) for p in pools)
