@@ -109,8 +109,8 @@ class Encoder:
         others = [h for h in row.get("other_hp") or [] if h is not None]
         board, stage, rnd = _named(row.get("board")), int(row.get("stage") or 0), int(row.get("round_num") or 0)
         xp_left = max(0, (row.get("xp_needed") or 0) - (row.get("xp_current") or 0))
-        out = [gold / 50, min(gold // 10, 5) / 5, (10 - gold % 10) / 10 if gold < 50 else 0, hp / 100, level / 10, xp_left / 60,
-               (row.get("streak") or 0) / 6, self.clock and bool(row.get("planning")), self.clock and (row.get("timer_fill") or 0), stage / 7, rnd / 7, len(board) / 10,
+        out = [gold / 50, min(gold // 10, 5) / 5, (10 - gold % 10) / 10 if gold < 50 else 0, hp / 100, level / 10, min(xp_left, 100) / 60,
+               np.clip(row.get("streak") or 0, -15, 15) / 6, self.clock and bool(row.get("planning")), self.clock and (row.get("timer_fill") or 0), stage / 7, rnd / 7, len(board) / 10,
                len(row.get("bench") or []) / 9, len(_items(row)) / 10, min(row.get("free_rerolls") or 0, 5) / 5,
                np.clip(level - len(board), -3, 5) / 5, sum(h > hp for h in others) / 7, sum(h > 0 for h in others) / 7,
                min(sum(k[0] == "reroll" for k in before), 20) / 20, min(len(before), 30) / 30,

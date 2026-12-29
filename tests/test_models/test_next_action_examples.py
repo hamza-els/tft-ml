@@ -86,3 +86,11 @@ def test_a_state_can_be_described_without_knowing_what_was_done(game):
     known = enc.example(row(), {"targets": {("reroll",)}, "before": [("reroll",)]})
     assert set(seen) == set(known) and not seen["target"].any()
     assert all((seen[k] == known[k]).all() for k in ("state", "cand", "cand_id", "tok", "past")) and seen["keys"] == known["keys"]
+
+
+def test_a_misread_streak_or_xp_stays_in_range(game):
+    """v2947419635/game_11 reads a streak of 210 on one frame, y9MEXIgsZhw/game_00 999 XP at level 10."""
+    enc = Encoder(game)
+    s = dict(zip(enc.STATE, enc.view(row(streak=210, xp_current=1, xp_needed=999), [("end",)], [])["state"].tolist()))
+    assert s["streak"] == 2.5 and s["xp_left"] < 1.7
+    assert dict(zip(enc.STATE, enc.view(row(streak=-7), [("end",)], [])["state"].tolist()))["streak"] == pytest.approx(-7 / 6)
