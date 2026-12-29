@@ -626,7 +626,7 @@ def drop_doubles(snaps: list, rows: list[dict], shops: list) -> list[dict]:
     read = lambda r, key: sum((u.get("name"), int(u.get("star") or 1)) == key and not u.get("filled") and not u.get("carried")
                               for u in (r.get("board") or []) + (r.get("bench") or []))
     for k in range(1, len(ok)):
-        for key in {x[:2] for x in filled[ok[k]]}:
+        for key in sorted({x[:2] for x in filled[ok[k]]}):
             had = at(ok[k - 1], key)
             if len(at(ok[k], key)) <= len(had):
                 continue
@@ -669,7 +669,7 @@ def drop_merged(snaps: list, rows: list[dict], shops: list) -> list[dict]:
     drawn = lambda i, x: any((u.get("name"), int(u.get("star") or 1), _pos(u)) == x and (u.get("filled") or u.get("carried")) for u in units(rows[i]))
     for k in range(1, len(ok)):
         a, b = snaps[ok[k - 1]], snaps[ok[k]]
-        for name, star in {x[:2] for x in b if x[1] > 1}:
+        for name, star in sorted({x[:2] for x in b if x[1] > 1}):
             if sum(x[:2] == (name, star) for x in b) <= sum(x[:2] == (name, star) for x in a):
                 continue
             run, gone = {}, None                                                  # lower copy -> the rows it is still drawn on
