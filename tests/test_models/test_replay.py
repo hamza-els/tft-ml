@@ -283,3 +283,57 @@ def test_the_shine_of_a_radiant_item_is_not_compared(game):
     a, b = {"board": [unit("Vi", 1, ["Radiant Warmog's Armor"], hex=[0, 1])]}, {"board": [unit("Vi", 1, ["Warmog's Armor"], hex=[0, 1])]}
     got, = his_rounds([row(1, **a), row(2, **a), row(6, **b), row(7, **b)], [], game)
     assert compare(replay(got, game)[0].row, got["last"])["items"]
+
+
+# --- a round goes on to the start of the next one (Hamza, 2026-12-28)
+
+def two_rounds(next_board, **kw):
+    """Round 3-2: planning until frame 3, a fight until 9; round 3-3 begins at 10, his board is seen from 12."""
+    rows = [row(1, bench_items=["Red Buff"], board=[unit("Vi", hex=[0, 1])]), row(3, bench_items=["Red Buff"], board=[unit("Vi", hex=[0, 1])]),
+            row(6, planning=False, bench_items=["Red Buff"], board=[unit("Vi", hex=[0, 1])]), row(9, planning=False, board=[unit("Vi", hex=[0, 1])])]
+    return rows + [row(10, round_num=3, planning=False, board=[unit("Vi", hex=[0, 1])]), row(12, round_num=3, board=next_board, **kw), row(14, round_num=3, board=next_board, **kw)]
+
+
+def test_an_item_put_on_in_the_fight_counts_for_that_round(game):
+    from src.models.next_action.replay import leads_on
+    acts = [act("equip", 8, item="Red Buff", name="Vi", unit_frame=12)]          # it left the column in the fight; the unit shows it in the next planning
+    a, b = his_rounds(two_rounds([unit("Vi", 1, ["Red Buff"], hex=[0, 1])]), acts, game)
+    assert [s["key"] for s in a["steps"] if "key" in s] == [("equip", "Red Buff", "Vi")] and not [s for s in b["steps"] if "key" in s]
+    r, missed = replay(a, game, until=float("inf"))
+    assert missed == [] and r.row["board"][0]["items"] == ["Red Buff"]
+    assert replay(a, game)[0].row["board"][0]["items"] == []                     # not yet at the end of planning
+    assert leads_on(a, game) == {"board": True, "units": True, "items": True, "level": True}
+
+
+def test_an_item_only_seen_after_the_next_start_counts_there(game):
+    acts = [act("equip", 8, item="Red Buff", name="Vi", unit_frame=14)]          # else it would be in neither round, or the next start would lack it
+    a, b = his_rounds(two_rounds([unit("Vi", hex=[0, 1])]), acts, game)
+    assert not [s for s in a["steps"] if "key" in s] and [s["key"] for s in b["steps"] if "key" in s] == [("equip", "Red Buff", "Vi")]
+
+
+def test_what_comes_between_the_rounds_is_no_choice_of_the_round(game):
+    from src.models.next_action.replay import leads_on
+    acts = [act("gain", 10, name="Bard"), act("buy", 11, name="Jax", cost=2), act("sell", 11, name="Vi", star=1, value=5, **{"from": "h01"})]
+    a, _ = his_rounds(two_rounds([], bench=[unit("Bard"), unit("Jax")]), acts, game)
+    assert not a["steps"] and {"unit": ("Bard", 1)} in a["between"] and {"unit": ("Jax", 1)} in a["between"]
+    assert leads_on(a, game)["units"] and leads_on(a, game)["board"]
+
+
+def test_a_round_that_does_not_lead_to_the_next_start_is_told(game):
+    from src.models.next_action.replay import leads_on
+    a, b = his_rounds(two_rounds([unit("Zac", hex=[0, 1])]), [], game)
+    assert not leads_on(a, game)["board"] and leads_on(b, game) is None          # nothing after the last one
+
+
+def test_the_two_xp_of_a_new_round_can_make_the_level(game):
+    from src.models.next_action.replay import leads_on
+    rows = two_rounds([unit("Vi", hex=[0, 1])], level=5, xp_current=0, xp_needed=20)
+    rows = [{**r, "xp_current": 8} if r["round_num"] == 2 else r for r in rows]
+    assert leads_on(his_rounds(rows, [], game)[0], game)["level"]
+    assert not leads_on(his_rounds(two_rounds([unit("Vi", hex=[0, 1])], level=5), [], game)[0], game)["level"]
+
+
+def test_a_round_that_was_skipped_leaves_no_next_start(game):
+    rows = [{**r, "round_num": 4} if r["round_num"] == 3 else r for r in two_rounds([unit("Vi", hex=[0, 1])])]
+    a, _ = his_rounds(rows, [], game)
+    assert a["next"] is None and a["between"] == []

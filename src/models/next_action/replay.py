@@ -3,6 +3,7 @@ His rounds, put on the simulator: his_rounds() takes a game apart, replay() does
 result is what stood there. Where it isn't, an action was misread, a rule is missing, or something came in that nobody saw.
 
 A round begins with the first row of it that shows his own board in planning: before, the stored board can be a round old.
+It goes on through the fight: leads_on() says whether what he did leads to the start of the next one (Hamza, 2026-12-28).
 """
 
 from __future__ import annotations
@@ -17,6 +18,8 @@ from src.state.units import sell_panel
 ORDER = ("give", "sell", "buy", "to_board", "to_bench", "equip", "pick", "buy_xp", "reroll")      # tried in this order when one frame holds several
 PURSE = ("buy", "sell", "reroll", "buy_xp", "income")
 WAIT = 12                                                  # half seconds something that isn't possible yet waits for what makes it possible
+LATE = 0.25                                                # half seconds: after a round's last frame, before the next one's first
+ROUND_XP = 2                                               # every new round
 CREDIT = 1000                                              # a sale's gold can be read after what it paid for
 
 
@@ -103,15 +106,15 @@ def _same_units(a: dict, b: dict) -> bool:
 def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
     """
     Per round he can be followed in: {"round", "start": the row it begins with, "last": the last row that shows his board
-    in planning, "end": the round's last frame, "steps": what happened, "world": what the simulator can't know}.
+    in planning, "end": the round's last frame, "steps": what happened, "world": what the simulator can't know,
+    "next": the row the next round begins with, None when that isn't the round right after, "between": what happened from "end" to there, as gifts}.
     """
     out, now, by = [], None, {}
     for r in rows:
         if r.get("stage") and r.get("round_num"):
             now = (int(r["stage"]), int(r["round_num"]))
         by.setdefault(now, []).append(r)
-    # an item leaves the column when he picks it up; the units show it from when it lands
-    actions = [{**a, "frame": a["unit_frame"]} if a["kind"] in ("equip", "unequip") and a.get("unit_frame") else a for a in actions]
+    followed = []
     for rd, mine in by.items():
         seen = [r for r in mine if r.get("planning") and r.get("home_board") and r.get("gold") is not None]
         if rd is None or not seen:
@@ -121,10 +124,13 @@ def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
         after = {id(r): q["frame"] for r, q in zip(mine, mine[1:])}
         sure = [r for k, r in enumerate(seen) if after.get(id(r), 0) - r["frame"] >= STOOD
                 or any(_same_units(r, q) for q in seen[max(0, k - 1):k] + seen[k + 1:k + 2])] or seen
-        start, last, end = sure[0], sure[-1], mine[-1]["frame"]
-        acts = sorted((a for a in actions if (a.get("confirmed") or a.get("check") == "no_drop") and start["frame"] < a["frame"] <= end),
+        followed.append((rd, mine, sure[0], sure[-1]))
+    actions = _dated(actions, [(mine[-1]["frame"], start["frame"]) for _, mine, start, _ in followed])
+    for rd, mine, start, last in followed:
+        end = mine[-1]["frame"]
+        acts = sorted((a for a in actions if (a.get("confirmed") or a.get("check") == "no_drop") and start["frame"] < a["frame"] <= end + LATE),
                       key=lambda a: a["frame"])
-        start = _with_icons(start, mine, [a for a in actions if a["kind"] in ("equip", "unequip") and a["frame"] <= end])
+        start = _with_icons(start, mine, [a for a in actions if a["kind"] in ("equip", "unequip") and a["frame"] <= end + LATE])
         turns = [a["frame"] for a in acts if a["kind"] == "reroll"]
         before = [a for a in actions if a.get("confirmed") and mine[0]["frame"] <= a["frame"] <= start["frame"]]
         since = max([a["frame"] for a in before if a["kind"] == "reroll"], default=mine[0]["frame"])
@@ -160,7 +166,39 @@ def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
             if "give" in s:
                 got["world"].outside.setdefault(s["shop"], []).append(s["give"])
         out.append(got)
+    for a, b in zip(out, [*out[1:], None]):
+        after = b is not None and b["round"] in ((a["round"][0], a["round"][1] + 1), (a["round"][0] + 1, 1))
+        a["next"] = {**b["start"], "not_his": a["last"]["not_his"]} if after else None
+        a["between"] = [g for x in sorted(actions, key=lambda x: x["frame"]) if a["end"] + LATE < x["frame"] <= b["start"]["frame"] for g in _as_gifts(x)] if after else []
     return out
+
+
+def _dated(actions: list[dict], rounds: list[tuple[float, float]]) -> list[dict]:
+    """
+    Items put on (or taken off) count from when the unit shows it: they leave the column when he picks them up. Those of a fight show only in the
+    next planning; they count for the fight's round when the next round's start already shows them. rounds: (last frame, start frame) of each.
+    """
+    out = []
+    for a in actions:
+        if a["kind"] in ("equip", "unequip") and a.get("unit_frame"):
+            frame = a["unit_frame"]
+            for (end, _), (_, start) in zip(rounds, [*rounds[1:], (0, float("inf"))]):
+                if a["frame"] <= end < frame <= start:
+                    frame = end + LATE
+                    break
+            a = {**a, "frame": frame}
+        out.append(a)
+    return out
+
+
+def _as_gifts(a: dict) -> list[dict]:
+    """An action between two rounds, as something that comes to every end alike: it is the new round's, made before its first sure picture."""
+    k = key(a) if a.get("confirmed") else None
+    if not k:
+        return _outside(a) if a.get("confirmed") or a.get("check") == "no_drop" else []
+    if k[0] == "sell":
+        return [{"gone": (*k[1:], *(["board"] if (a.get("from") or "s")[0] == "h" else []))}]
+    return {"buy": [{"unit": (k[-1], 1)}], "equip": [{"on": k[1:]}], "buy_xp": [{"xp": 4}], "to_board": [{"do": k}], "to_bench": [{"do": k}]}.get(k[0], [])
 
 
 def _with_icons(start: dict, rows: list[dict], item_steps: list[dict]) -> dict:
@@ -220,6 +258,21 @@ def replay(rnd: dict, game, until: float | None = None, found: list | None = Non
     missed += [_told(s) for s in waiting]
     r.row["gold"] -= CREDIT
     return r, missed
+
+
+def leads_on(rnd: dict, game) -> dict | None:
+    """Whether his round, played to its end with what came between, gives the next round's start: board, units, items, level. None without a next one."""
+    if rnd["next"] is None:
+        return None
+    r, _ = replay(rnd, game, until=float("inf"))
+    gifts = [{"xp": ROUND_XP}, *rnd["between"]]
+    while True:                                             # what isn't possible yet waits for the others
+        left = [g for g in gifts if not (r.do(g["do"]) if "do" in g else r.give(g))]
+        if len(left) in (0, len(gifts)):
+            break
+        gifts = left
+    got = compare(r.row, rnd["next"])
+    return {k: got[k] for k in ("board", "units", "items", "level")}
 
 
 def _units(units, skip=()) -> Counter:
