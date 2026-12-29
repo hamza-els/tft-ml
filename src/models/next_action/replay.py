@@ -132,7 +132,7 @@ def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
         start = _without_phantoms(start, actions)
         if out and _right_after(out[-1]["round"], rd):
             start = _agreeing(out[-1], start, mine, actions, game)
-        out.append(_with_early(rd, mine, start, last, actions, game))
+        out.append(_with_early(rd, mine, start, last, actions, game, out[-1] if out and _right_after(out[-1]["round"], rd) else None))
     for a, b in zip(out, [*out[1:], None]):
         after = b is not None and _right_after(a["round"], b["round"])
         a["next"] = {**b["start"], "not_his": a["last"]["not_his"]} if after else None
@@ -184,32 +184,64 @@ def _put_together(rd: tuple, mine: list[dict], start: dict, last: dict, actions:
     return got
 
 
-def _with_early(rd: tuple, mine: list[dict], start: dict, last: dict, actions: list[dict], game) -> dict:
+def _with_early(rd: tuple, mine: list[dict], start: dict, last: dict, actions: list[dict], game, before: dict | None = None) -> dict:
     """
     The round from before what he did ahead of his board's first sure picture (Hamza, 2026-12-29): often he buys in the round's first second,
     and the shop shows it. The picture is taken back action by action; of the starts whose actions lead to the picture again the earliest counts.
+    before: the round before; where it ends in another start that leads to the picture as well, that one is right (which copy, whose item).
     """
     got = _put_together(rd, mine, start, last, actions, game)
-    early = sorted((a for a in actions if (a.get("confirmed") or a.get("check") == "no_drop") and mine[0]["frame"] <= a["frame"] <= start["frame"]
-                    and (key(a) or _outside(a))), key=lambda a: a["frame"])
-    seen, row, starts = got["start"], got["start"], []
-    for i in reversed(range(len(early))):
-        row = _taken_back(row, early[i], game)
-        if row is None:
-            break
-        if key(early[i]) and (i == 0 or early[i - 1]["frame"] < early[i]["frame"]):
-            starts.append({**row, "frame": early[i]["frame"] - LATE})
-    for first in reversed(starts):
-        sooner = _put_together(rd, mine, first, last, actions, game, purse={k: first[k] for k in ("gold", "level", "xp_current", "xp_needed")})
-        r, missed = replay(sooner, game, until=seen["frame"])
-        c = compare(r.row, {**seen, "not_his": got["last"]["not_his"]})
-        if not missed and c["board"] and c["units"] and c["items"] and c["level"]:
-            return sooner
+    seen, not_his = got["start"], got["last"]["not_his"]
+    near = sorted((a for a in actions if (a.get("confirmed") or a.get("check") == "no_drop") and mine[0]["frame"] <= a["frame"] <= seen["frame"] + STOOD
+                   and (key(a) or _outside(a))), key=lambda a: a["frame"])
+    merged = [a for a in actions if a["kind"] == "star_up" and mine[0]["frame"] <= a["frame"] <= seen["frame"] + STOOD]
+    if not any(key(a) and a["frame"] <= seen["frame"] for a in near):
+        return got
+    for until in sorted({seen["frame"], *(a["frame"] for a in near if a["frame"] > seen["frame"])}):       # a move can be dated just after the picture that shows it
+        early, row, starts = [a for a in near if a["frame"] <= until], seen, []
+        for i in reversed(range(len(early))):
+            row = _taken_back(row, early[i], game, merged)
+            if row is None:
+                break
+            if (i == 0 or early[i - 1]["frame"] < early[i]["frame"]) and any(key(a) for a in early[i:] if a["frame"] == early[i]["frame"]):
+                starts.append({**row, "frame": early[i]["frame"] - LATE})
+        for first in reversed(starts):
+            for begins in ([_as_ended(before, first, actions, game)] if before else []) + [first]:
+                if begins is None or begins["frame"] >= seen["frame"]:
+                    continue
+                sooner = _put_together(rd, mine, begins, last, actions, game, purse={k: first[k] for k in ("gold", "level", "xp_current", "xp_needed")})
+                r, missed = replay(sooner, game, until=until)
+                c = compare(r.row, {**seen, "not_his": not_his})
+                if not missed and c["board"] and c["units"] and c["items"] and c["level"]:
+                    return sooner
     return got
 
 
-def _taken_back(row: dict, a: dict, game) -> dict | None:
-    """The row as it was before an action, None when it doesn't show what the action did."""
+def _as_ended(before: dict, start: dict, actions: list[dict], game) -> dict | None:
+    """The start with the units and items the round before ends with, None when they are the same. What stands in both keeps its place."""
+    end = _played_on(before, _between(before, start, actions), game)
+    c = compare(end, {**start, "not_his": before["last"]["not_his"]})
+    if c["board"] and c["units"] and c["items"]:
+        return None
+    out, left = {**start, "bench_items": list(end["bench_items"])}, {k: list(start.get(k) or []) for k in ("board", "bench")}
+    for k in ("board", "bench"):
+        out[k] = []
+        for u in end[k]:
+            same = next((v for v in left[k] if v["name"] == u["name"] and int(v.get("star") or 1) == int(u.get("star") or 1)), None)
+            if same is not None:
+                left[k].remove(same)
+            out[k].append({**(same or u), "items": list(u["items"])})
+    return out
+
+
+def _at(row: dict, name: str, star: int, pos: list | None) -> dict | None:
+    """The copy at a place as the actions name it (["h", row, col] / ["s", slot])."""
+    return next((u for u in row["board"] + row["bench"] if pos and u["name"] == name and int(u.get("star") or 1) == star
+                 and (["h", *u["hex"]] if u.get("hex") else ["s", u.get("slot")]) == list(pos)), None)
+
+
+def _taken_back(row: dict, a: dict, game, merged: list = ()) -> dict | None:
+    """The row as it was before an action, None when it doesn't show what the action did. merged: the star-ups read, for where the copies stood."""
     row = {**row, **{k: [{**u, "items": list(u.get("items") or [])} for u in row.get(k) or []] for k in ("board", "bench")},
            "bench_items": list(row.get("bench_items") or []), "augments": list(row.get("augments") or []), "gold": row.get("gold") or 0}
     star = int(a.get("star") or 1)
@@ -224,20 +256,28 @@ def _taken_back(row: dict, a: dict, game) -> dict | None:
             if u is not None:
                 row[where] = [v for v in row[where] if v is not u]
                 return u
-        merged = None if only or star >= 3 else take(name, star + 1, "board")
-        if merged is None:
+        up = next((m for m in merged if m["name"] == name and int(m.get("star") or 2) == star + 1), {})
+        made = None if only or star >= 3 else _at(row, name, star + 1, up.get("to")) or take(name, star + 1, "board")
+        if made is None:
             return None
-        add(name, star, "board" if "hex" in merged else "bench", merged["items"])
-        add(name, star, "bench")
-        return {**merged, "star": star, "items": []}
+        for where in ("board", "bench"):
+            row[where] = [v for v in row[where] if v is not made]
+        stood = (["board" if q[0] == "h" else "bench" for q in up.get("from") or []] or ["board" if made.get("hex") else "bench"]) + ["bench"]
+        for i, where in enumerate(sorted(stood[:2], reverse=True)):
+            add(name, star, where, [] if i else made["items"])
+        return {**made, "star": star, "items": []}
 
     def take_off(item: str, name: str) -> bool:
         """The item off a holder; of one it was made into, the other component stays."""
         about = [n for n, i in game.items.items() if item in (i.get("recipe") or ())]
         for u in row["board"] + row["bench"]:
             if u["name"] == name:
-                made = next((i for i in u["items"] if i == item), None) or next((i for i in u["items"] if i in about), None)
+                gloves = GLOVES in u["items"]                       # the other two are dealt
+                held = [GLOVES] if gloves else u["items"]
+                made = next((i for i in held if i == item), None) or next((i for i in held if i in about), None)
                 if made:
+                    if gloves:
+                        u["items"] = [GLOVES]
                     u["items"].remove(made)
                     if made != item:
                         left = list(game.items[made]["recipe"])
@@ -301,10 +341,11 @@ def _taken_back(row: dict, a: dict, game) -> dict | None:
     elif kind == "reroll":
         row["gold"] += 0 if a.get("free") else REROLL
     elif kind == "pick":
-        if k[1] in row["augments"]:
-            row["augments"].remove(k[1])
-        elif not out_of_column(k[1]):
-            return None
+        same = next((i for i in row["augments"] if i == k[1]), None) or next((i for i in row["augments"] if i and game.augment_base(i) == game.augment_base(k[1])), None)
+        if a["kind"] == "pick_augment" and same:
+            row["augments"].remove(same)
+        elif not out_of_column(k[1]) and any(k[1] in u["items"] for u in row["board"] + row["bench"]):
+            return None                                     # nowhere at all: the picture was taken before it came
     return row
 
 

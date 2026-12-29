@@ -460,3 +460,66 @@ def test_the_round_before_leads_to_the_start_before_his_early_steps(game):
     a, b = his_rounds(two_rounds([unit("Vi", hex=[0, 1]), unit("Jax", hex=[0, 2])]), acts, game)
     assert keys(b) == [("buy", "Jax"), ("to_board", "Jax", 1)] and a["between"] == []
     assert [u["name"] for u in a["next"]["board"]] == ["Vi"] and a["next"]["bench"] == []
+
+
+def test_the_copies_an_early_purchase_merged_stand_where_they_stood(game):
+    """9UQXNhcp0Xc/game_13 58637: the two star Kai'Sa on the board was there before; the new one came from the bench."""
+    old = unit("Vi", 2, ["Red Buff"], hex=[0, 1])
+    rows = [row(1, planning=False), row(3, gold=15, board=[old], bench=[unit("Vi", 2, slot=1)]), row(4, gold=15, board=[old], bench=[unit("Vi", 2, slot=1)])]
+    acts = [act("buy", 2, name="Vi", cost=5), act("star_up", 2, name="Vi", star=2, to=["s", 1], **{"from": [["s", 1], ["s", 3]]})]
+    s = early(rows, acts, game)["start"]
+    assert [(u["star"], u["items"]) for u in s["board"]] == [(2, ["Red Buff"])] and [u["star"] for u in s["bench"]] == [1, 1]
+    # v2968286197/game_00 3870: both others stood on the board
+    rows = [row(1, planning=False), row(3, gold=15, board=[unit("Vi", 2, hex=[0, 3])]), row(4, gold=15, board=[unit("Vi", 2, hex=[0, 3])])]
+    acts = [act("buy", 2, name="Vi", cost=5), act("star_up", 2, name="Vi", star=2, to=["h", 0, 3], **{"from": [["h", 0, 3], ["h", 1, 2]]})]
+    s = early(rows, acts, game)["start"]
+    assert [u["star"] for u in s["board"]] == [1, 1] and s["bench"] == []
+
+
+def test_where_the_picture_leaves_it_open_the_round_before_says_how_his_early_steps_began(game):
+    # a unit sold early took its item back to the column: only the round before still knows it wore one
+    worn = [unit("Vi", 1, ["Red Buff"], hex=[0, 1]), unit("Jax", hex=[0, 2])]
+    rows = [row(1, board=worn), row(3, board=worn), row(9, planning=False, board=worn),
+            row(10, round_num=3, planning=False, board=worn), *[row(f, round_num=3, gold=25, board=worn[1:], bench_items=["Red Buff"]) for f in (12, 14)]]
+    a, b = his_rounds(rows, [act("sell", 11, name="Vi", star=1, value=5, **{"from": ["h", 0, 1]})], game)
+    assert [(u["name"], u["items"]) for u in sorted(b["start"]["board"], key=lambda u: u["name"])] == [("Jax", []), ("Vi", ["Red Buff"])]
+    assert b["start"]["bench_items"] == [] and keys(b) == [("sell", "Vi", 1)]
+    from src.models.next_action.replay import leads_on
+    assert leads_on(a, game) == {"board": True, "units": True, "items": True, "level": True}
+
+
+def test_taking_back_gloves_leaves_what_they_dealt_alone(game):
+    now = [unit("Vi", 1, ["Thief's Gloves", "Last Whisper", "Quicksilver"], hex=[0, 1])]
+    rows = [row(1, planning=False), row(3, board=now), row(4, board=now)]
+    s = early(rows, [act("equip", 2, item="Sparring Gloves", name="Vi")], game)["start"]
+    assert s["board"][0]["items"] == ["Sparring Gloves"] and s["bench_items"] == ["Sparring Gloves"]
+
+
+def test_a_gift_in_the_same_moment_as_an_early_purchase_does_not_keep_it_out(game):
+    seen = [unit("Bard", slot=0), unit("Vi", slot=1)]
+    got = early([row(1, planning=False), row(4, bench=seen), row(5, bench=seen)], [act("gain", 2, name="Bard"), act("buy", 2, name="Vi", cost=5)], game)
+    assert keys(got) == [("buy", "Vi")] and got["start"]["bench"] == []
+
+
+def test_an_early_pick_the_row_shows_under_another_name_or_not_yet_is_a_step_too(game):
+    """11q1c-qgT18/game_00 3-2: "The Trait Tree+" was picked, the row's icon says "The Trait Tree"; v2951624825/game_00 5-1: the item isn't in the column yet."""
+    got = early([row(1, planning=False), row(3, augments=["Pilfer", "The Trait Tree"]), row(4, augments=["Pilfer", "The Trait Tree"])],
+                [act("pick_augment", 2, name="The Trait Tree+", options=[])], game)
+    assert keys(got) == [("pick", "The Trait Tree+")] and got["start"]["augments"] == ["Pilfer"]
+    got = early([row(1, planning=False), row(3), row(4)], [act("pick_item", 2, name="Sparring Gloves", options=["Sparring Gloves"])], game)
+    assert keys(got) == [("pick", "Sparring Gloves")] and got["start"]["bench_items"] == []
+
+
+def test_a_move_dated_just_after_the_picture_that_shows_it_is_an_early_step(game):
+    """v2949270678/game_05 18821: Samira stands on the board on the first picture, the move there is dated half a second later."""
+    seen = [unit("Vi", hex=[3, 1])]
+    got = early([row(1, planning=False), row(4, board=seen), row(5, board=seen), row(6, board=seen)],
+                [act("buy", 2, name="Vi", cost=5), act("to_board", 4.5, name="Vi", star=1)], game)
+    assert keys(got) == [("buy", "Vi"), ("to_board", "Vi", 1)] and got["start"]["bench"] == [] and got["start"]["board"] == []
+
+
+def test_an_early_pick_already_on_a_unit_with_no_step_for_it_stays_out(game):
+    """v2960828999/game_04 6-1: the picked Adaptive Helm is on Illaoi in the first picture, how it got there wasn't read."""
+    seen = [unit("Vi", 1, ["Adaptive Helm"], hex=[0, 1])]
+    got = early([row(1, planning=False), row(3, board=seen), row(4, board=seen)], [act("pick_item", 2, name="Adaptive Helm", options=[])], game)
+    assert keys(got) == [] and got["start"]["bench_items"] == []
