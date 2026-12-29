@@ -1652,3 +1652,68 @@ def test_a_move_dated_after_the_picture_that_shows_it_is_the_same_move():
     move = {"kind": "to_board", "name": "Vi", "star": 1, "state_frame": 10.5, "frame": 13, "confirmed": True}
     assert actions.carried([move], rows) == [move]
     assert [(a["state_frame"], a["frame"]) for a in actions.carried([], rows)] == [(10.5, 12)]
+
+
+def _act(kind, frame, name="Kayn", **more):
+    return {"kind": kind, "name": name, "star": 1, "state_frame": frame - 0.5, "frame": frame, "confirmed": True, "check": "confirmed", **more}
+
+
+def _real(got):
+    return [a for a in got[0] if a["kind"] != "phantom"], got[1]
+
+
+def test_where_and_how_long_a_phantom_stood_is_told():
+    """11q1c-qgT18/game_06 26809: the next round's first picture still shows the copy that is not there."""
+    got, _ = actions.phantoms([_act("gain", 10, into=["h", 3, 5], star=None), _act("vanished", 19, **{"from": ["h", 1, 4]})])
+    assert [(a["kind"], a["name"], a["star"], a["from"], a["frame"], a["until"], a["confirmed"]) for a in got] == [("phantom", "Kayn", 1, ["h", 1, 4], 10, 19, False)]
+
+
+def test_a_unit_he_moved_in_between_was_there():
+    """v2948418081/game_07 37202: Locke came, went from slot 0 to slot 5 and was sold."""
+    acts = [_act("gain", 10, to=["s", 0]), _act("move_bench", 14, **{"from": ["s", 0]}, to=["s", 5]), _act("vanished", 18, **{"from": ["s", 5]})]
+    assert actions.phantoms(acts) == (acts, 0)
+
+
+def test_a_unit_gained_and_gone_at_one_spot_was_never_there():
+    """9UQXNhcp0Xc/game_09 38567: Nasus on slot 7 for three seconds, no card gone, no gold."""
+    other = _act("buy", 11, "Vi")
+    acts = [_act("gain", 10, to=["s", 7], source="card_stayed", star=None), other, _act("vanished", 13, **{"from": ["s", 7]})]
+    assert _real(actions.phantoms(acts)) == ([other], 1)
+
+
+def test_a_unit_gained_at_one_spot_and_gone_at_another_was_moved():
+    """v2947479150/game_02 7772: Kayn from slot 1 back to slot 0, drawn at both for a moment."""
+    got, n = _real(actions.phantoms([_act("gain", 10, to=["s", 0], star=None), _act("vanished", 13, **{"from": ["s", 1]})]))
+    assert n == 1 and [(a["kind"], a["name"], a["star"], a["from"], a["to"], a["frame"], a["confirmed"]) for a in got] == [
+        ("move_bench", "Kayn", 1, ["s", 1], ["s", 0], 10, True)]
+    got, _ = actions.phantoms([_act("gain", 10, to=["h", 2, 0]), _act("vanished", 13, **{"from": ["s", 1]})])
+    assert got[0]["kind"] == "to_board"
+
+
+def test_a_made_up_copy_in_a_star_up_is_the_one_that_was_gone_after():
+    """9UQXNhcp0Xc/game_01 4855: two Ziggs and a bought one merge; one of the two is still drawn for 3 s."""
+    buy, up = _act("buy", 10, "Ziggs", into=["h", 3, 1]), _act("star_up", 10, "Ziggs", star=2, to=["h", 3, 1])
+    assert _real(actions.phantoms([buy, _act("gain", 10, "Ziggs", into=["h", 3, 1], star=None), up, _act("vanished", 17, "Ziggs", **{"from": ["h", 3, 0]})])) == ([buy, up], 1)
+
+
+def test_the_pair_at_one_spot_goes_first():
+    """v2947479150/game_02 8849: a Sett that came (slot 1) and one that was never there (slot 2)."""
+    real = _act("gain", 10, "Sett", to=["s", 1])
+    assert _real(actions.phantoms([real, _act("gain", 12, "Sett", to=["s", 2]), _act("vanished", 18, "Sett", **{"from": ["s", 2]})])) == ([real], 1)
+
+
+def test_what_is_no_phantom():
+    far = [_act("gain", 10, to=["s", 7]), _act("vanished", 60, **{"from": ["s", 7]})]
+    assert actions.phantoms(far) == (far, 0)
+    stars = [_act("gain", 10, to=["s", 7]), _act("vanished", 12, star=2, **{"from": ["s", 7]})]
+    assert actions.phantoms(stars) == (stars, 0)
+    names = [_act("gain", 10, to=["s", 7]), _act("vanished", 12, "Vi", **{"from": ["s", 7]})]
+    assert actions.phantoms(names) == (names, 0)
+
+
+def test_a_move_seen_in_the_hand_is_not_booked_again_when_it_is_read():
+    """v2947419635/game_12 53630: Locke stands on the board from 53630, the move is read at 53653."""
+    rows = _looks((10, [], ["Vi"]), (12, [], []), (14, ["Vi"], []), (24, ["Vi"], []), (26, ["Vi"], []), (40, ["Vi"], []), (42, ["Vi"], []))
+    read = _act("to_board", 41, "Vi", **{"from": ["s", 0]}, to=["h", 0, 0])
+    got = actions.carried([read], rows)
+    assert [(a["kind"], a["frame"]) for a in got] == [("to_board", 14)] and got[0]["from"] == ["s", 0]

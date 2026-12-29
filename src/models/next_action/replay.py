@@ -128,6 +128,9 @@ def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
     actions = _dated(actions, [(mine[-1]["frame"], start["frame"]) for _, mine, start, _ in followed])
     for rd, mine, start, last in followed:
         end = mine[-1]["frame"]
+        start = _without_phantoms(start, actions)
+        if out and _right_after(out[-1]["round"], rd):
+            start = _agreeing(out[-1], start, mine, actions, game)
         acts = sorted((a for a in actions if (a.get("confirmed") or a.get("check") == "no_drop") and start["frame"] < a["frame"] <= end + LATE),
                       key=lambda a: a["frame"])
         start = _with_icons(start, mine, [a for a in actions if a["kind"] in ("equip", "unequip") and a["frame"] <= end + LATE])
@@ -167,10 +170,69 @@ def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
                 got["world"].outside.setdefault(s["shop"], []).append(s["give"])
         out.append(got)
     for a, b in zip(out, [*out[1:], None]):
-        after = b is not None and b["round"] in ((a["round"][0], a["round"][1] + 1), (a["round"][0] + 1, 1))
+        after = b is not None and _right_after(a["round"], b["round"])
         a["next"] = {**b["start"], "not_his": a["last"]["not_his"]} if after else None
-        a["between"] = [g for x in sorted(actions, key=lambda x: x["frame"]) if a["end"] + LATE < x["frame"] <= b["start"]["frame"] for g in _as_gifts(x)] if after else []
+        a["between"] = _between(a, b["start"], actions) if after else []
     return out
+
+
+CHANGES = ("buy", "sell", "gain", "vanished", "star_up", "to_board", "to_bench", "equip", "unequip")
+
+
+def _agreeing(before: dict, start: dict, rows: list[dict], actions: list[dict], game) -> dict:
+    """
+    The start as another picture shows it that stood and was taken before he changed anything, when the round before leads to that one
+    and not to the first: for a moment after a fight some units or icons aren't drawn, or a unit is that isn't there (2026-12-29).
+    """
+    ends = _played_on(before, _between(before, start, actions), game)
+    def agrees(r: dict) -> int:                             # 2: units and items, 1: units
+        c = compare(ends, {**r, "not_his": before["last"]["not_his"]})
+        return (c["board"] and c["units"]) * (1 + c["items"])
+    as_is = agrees(start)
+    if as_is == 2:
+        return start
+    first = min((a["frame"] for a in actions if a["kind"] in CHANGES and a["frame"] > start["frame"]), default=float("inf"))
+    own = [r for r in rows if start["frame"] < r["frame"] < first and r.get("planning") and r.get("home_board") and not sell_panel(r) and not r.get("choice")]
+    after = {id(r): q["frame"] for r, q in zip(rows, rows[1:])}
+    fits = [r for k, r in enumerate(own) if agrees(r) > as_is and (min(after.get(id(r), 0), first) - r["frame"] >= STOOD or any(_same_units(r, q) for q in own[max(0, k - 1):k] + own[k + 1:k + 2]))]
+    if not fits:
+        return start
+    r = max(fits, key=agrees)                               # the first of the best
+    return {**start, "board": r.get("board") or [], "bench": r.get("bench") or []}
+
+
+def _between(rnd: dict, start: dict, actions: list[dict]) -> list[dict]:
+    """What happened from a round's end to the next one's start, as gifts."""
+    return [g for x in sorted(actions, key=lambda x: x["frame"]) if rnd["end"] + LATE < x["frame"] <= start["frame"] for g in _as_gifts(x)]
+
+
+def _played_on(rnd: dict, between: list[dict], game) -> dict:
+    """The row his round ends with when it is played to its end and what came between is added."""
+    r, _ = replay(rnd, game, until=float("inf"))
+    gifts = [{"xp": ROUND_XP}, *between]
+    while True:                                             # what isn't possible yet waits for the others
+        left = [g for g in gifts if not (r.do(g["do"]) if "do" in g else r.give(g))]
+        if len(left) in (0, len(gifts)):
+            return r.row
+        gifts = left
+
+
+def _without_phantoms(row: dict, actions: list[dict]) -> dict:
+    """The row without copies that were drawn but never there (actions.phantoms)."""
+    for a in actions:
+        if a["kind"] == "phantom" and a["frame"] <= row["frame"] < a["until"]:
+            for k in ("board", "bench"):
+                us = row.get(k) or []
+                i = next((i for i, u in enumerate(us) if u["name"] == a["name"] and int(u.get("star") or 1) == a["star"]
+                          and (["h", *u["hex"]] if "hex" in u else ["s", u.get("slot")]) == list(a["from"])), None)
+                if i is not None:
+                    row = {**row, k: us[:i] + us[i + 1:]}
+                    break
+    return row
+
+
+def _right_after(a: tuple, b: tuple) -> bool:
+    return tuple(b) in ((a[0], a[1] + 1), (a[0] + 1, 1))
 
 
 def _dated(actions: list[dict], rounds: list[tuple[float, float]]) -> list[dict]:
@@ -233,7 +295,7 @@ def _told(step: dict) -> tuple:
 def replay(rnd: dict, game, until: float | None = None, found: list | None = None) -> tuple[Round, list]:
     """
     His round done again up to a frame (rnd["last"] by default), and his actions that weren't possible.
-    found: gets the items he put on without having them; they are handed out then.
+    found: gets the items he put on or used up without having them; they are handed out then.
     """
     until = rnd["last"]["frame"] if until is None else until
     r = Round(rnd["start"], game, World(shops=rnd["world"].shops, choices=rnd["world"].choices))
@@ -251,6 +313,11 @@ def replay(rnd: dict, game, until: float | None = None, found: list | None = Non
                     found.append({"frame": k["frame"], "shop": k["shop"], "give": {"item": k["key"][1]}})
                     r.give(found[-1]["give"])
                     continue
+                k = next((s for s in left if "take_item" in s.get("give", ())), None)      # used up before any picture showed it in the column
+                if k:
+                    found.append({"frame": k["frame"], "shop": k["shop"], "give": {"item": k["give"]["take_item"]}})
+                    r.give(found[-1]["give"])
+                    continue
             if done is None:
                 break
             left.remove(done)
@@ -264,14 +331,7 @@ def leads_on(rnd: dict, game) -> dict | None:
     """Whether his round, played to its end with what came between, gives the next round's start: board, units, items, level. None without a next one."""
     if rnd["next"] is None:
         return None
-    r, _ = replay(rnd, game, until=float("inf"))
-    gifts = [{"xp": ROUND_XP}, *rnd["between"]]
-    while True:                                             # what isn't possible yet waits for the others
-        left = [g for g in gifts if not (r.do(g["do"]) if "do" in g else r.give(g))]
-        if len(left) in (0, len(gifts)):
-            break
-        gifts = left
-    got = compare(r.row, rnd["next"])
+    got = compare(_played_on(rnd, rnd["between"], game), rnd["next"])
     return {k: got[k] for k in ("board", "units", "items", "level")}
 
 

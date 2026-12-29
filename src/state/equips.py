@@ -296,16 +296,16 @@ class _Equips:
     def after(self, i: int) -> list[int]:
         return [j for j in self.looks if j >= i and self.frame(j) <= self.frame(i) + LATE]
 
-    def _where(self, i: int, name: str, item: str) -> list | None:
-        """Where the champion's copies with the item stand; None: the champion isn't there."""
+    def _where(self, i: int, name: str, item: str, inside: bool = False) -> list | None:
+        """Where the champion's copies with the item (inside: or one made of it) stand; None: the champion isn't there."""
         us = [u for u in self.rows[i]["board"] + self.rows[i]["bench"] if u["name"] == name]
-        return [u.get("hex") or [u.get("slot")] for u in us if any(x and self.base(x) == item for x in u.get("items") or [])] if us else None
+        return [u.get("hex") or [u.get("slot")] for u in us if any(x and (self.base(x) == item or inside and self.parts(x)[item]) for x in u.get("items") or [])] if us else None
 
-    def _moved(self, item: str, l: dict, c: dict) -> bool:
+    def _moved(self, item: str, l: dict, c: dict, inside: bool = False) -> bool:
         """Whether the item left the one unit for good and stays on the other, somewhere else (same place: one unit, two names)."""
         after = self.after(max(c["row"], l["row"]))[:MOVE]
-        to = [w for i in after if (w := self._where(i, c["name"], item)) is not None]
-        fro = [w for i in after if (w := self._where(i, l["name"], item)) is not None]
+        to = [w for i in after if (w := self._where(i, c["name"], item, inside)) is not None]
+        fro = [w for i in after if (w := self._where(i, l["name"], item, inside)) is not None]
         if len(to) < STAYS or sum(map(bool, to)) < 0.8 * len(to) or len(fro) < 2 or any(fro):
             return False
         was = self._where(l["since"], l["name"], item) or []
@@ -404,13 +404,13 @@ class _Equips:
         if undone:
             self._match()
 
-    def _lost_to(self, x: str, c: dict) -> dict | None:
-        """The unit that lost this item for good just before the champion showed it."""
+    def _lost_to(self, x: str, c: dict, inside: bool = False) -> dict | None:
+        """The unit that lost this item for good just before the champion showed it (inside: or an item made of it)."""
         if c["ever"][x] > self.bases(c["old"])[x]:                        # held before: it was only out of sight
             return None
         return next((l for l in self.losses if "by" not in l and l["item"] == x and l["name"] != c["name"]
                      and self.frame(l["row"]) >= self.frame(c["since"]) - MOVE and self.frame(l["since"]) <= self.frame(c["row"]) + SLACK
-                     and self._moved(x, l, c)), None)
+                     and self._moved(x, l, c, inside)), None)
 
     def _hovers(self):
         """An item in the hand is drawn over a unit for a moment and seems to be on it: the drop is the next holder's."""
@@ -479,6 +479,14 @@ class _Equips:
             if l:
                 l["by"] = c
                 left, made = left - self.parts(x), made - Counter([x])
+                self.out.append({"kind": "equip", "item": x, **who, "_row": c["row"], **since, "confirmed": True, "check": "linked",
+                                 "from_unit": l["name"]})
+                self.stats["moved"] += 1
+        for x in list(left.elements()):            # a component straight from another unit into an item
+            l = self._lost_to(x, c, inside=True) if left[x] else None
+            if l:
+                l["by"] = c
+                left = left - Counter([x])
                 self.out.append({"kind": "equip", "item": x, **who, "_row": c["row"], **since, "confirmed": True, "check": "linked",
                                  "from_unit": l["name"]})
                 self.stats["moved"] += 1

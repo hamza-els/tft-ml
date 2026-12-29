@@ -41,6 +41,17 @@ Items: old inputs (2 runs) 39.8 / 37.9 -> 36.0 / 36.5%, all inputs (2 runs) 40.3
 Best of 60 plays, all inputs, 190 validation rounds: best for each part on its own board 83.8, units 85.7, items 85.6 -> 80.7%; **one** play that is best over all three: board 77.6, units 80.9,
 items 70.7% (likeliest play 45.1 / 52.6 / 44.6; plays drawn from a random model 44.9 / 52.3 / 34.7). The last is what a judge of the whole state can reach at best.
 
+**Action reader against the next start (2026-12-29, Hamza: "I want our action accuracy to go up").** "All right" = board, units, items, level, and nothing he did was impossible.
+All 461 games: 8,685 -> 9,138 of 12,426 rounds (69.9 -> 73.5%; without items 77.5 -> 81.0%), 472 fixed, 19 broken. 45 tuning games 72.0 -> 75.7%; 45 others 67.6 -> 71.7% (47 fixed, 1 broken;
+70.1% before their 7 broken rounds were looked at, two causes of which were fixed). Same check as the day before, except that a consumable used without having been seen in the column is now handed out.
+- `actions.phantoms`: a unit gained and vanished within 10 s was drawn twice (~2 a game), or moved. Kept as "phantom" with its spot and time, so a round's start leaves it out.
+- `replay._agreeing`: a round's start is another steady picture taken before his first change, when the round before leads to that one and not to the first. So a start is partly chosen by
+  the check itself; the picture has to have been seen. Taking what most pictures show was tried and dropped (73.9 -> 73.2%).
+- `actions.carried`: a move seen in his hand is no longer booked again when it is read. `equips`: a component straight from one unit into an item on another.
+Left (tuning games, before the last steps, 265 rounds): units 112, items 87, board alone 28, level 10; no large repeating cause found. Proven shares hardly moved (equip 89%).
+Tools `~/tft_data/set19/judge/{acteval,left,unconf,imposs,startdiff,dbg,utl,itl,pairs}.py`; old actions `~/tft_data/backup/set19_actions_2026-12-29_before_phantoms`.
+Not done: the examples for single actions (`play/*.pkl`) are still from the old actions; rebuild them before the next training.
+
 Known limit: a round starts at its first sure own-board planning frame (median 1.2 s in, 90% within 10 s). Buys before it (about 14% of all buys) are part of the start, not choices of a round.
 The examples for single actions do hold them.
 

@@ -891,6 +891,40 @@ def placed(actions: list[dict]) -> list[dict]:
     return out
 
 
+PHANTOM = 20                     # half seconds between a unit "gained" and "gone" that was never there
+
+
+def phantoms(actions: list[dict]) -> tuple[list[dict], int]:
+    """
+    The actions without units that were never there, and how many: a copy drawn twice for a moment (dragged, kept by the
+    cleaning) was booked as gained, and as vanished when it was gone again (2026-12-29: ~2 a game). Gained at one spot and gone
+    at another is one unit that moved; a made-up copy in a star-up stands for the one that was gone after. A unit he moved in
+    between was there. What was drawn stays in the list as "phantom", with its spot ("from") and the first frame without it ("until").
+    """
+    star, there = lambda a: int(a.get("star") or 1), lambda a: a.get("to") or a.get("into")
+    gains = [a for a in actions if a["kind"] == "gain" and a.get("name")]
+    gone = [a for a in actions if a["kind"] == "vanished" and a.get("name")]
+    pairs = sorted(((there(g) != v.get("from"), abs(v["frame"] - g["frame"]), i, j) for i, g in enumerate(gains) for j, v in enumerate(gone)
+                    if g["name"] == v["name"] and star(g) == star(v) and abs(v["frame"] - g["frame"]) <= PHANTOM))
+    drop, moves, ghosts, n = set(), {}, [], 0
+    for elsewhere, _, i, j in pairs:
+        g, v = gains[i], gone[j]
+        if id(g) in drop or id(v) in drop or g.get("to") and any(
+                a["kind"] in ("move_bench", "move_board", "to_board", "to_bench") and a.get("name") == g["name"] and a.get("from") == g["to"]
+                and g["frame"] < a["frame"] <= v["frame"] for a in actions):
+            continue
+        if v.get("from") and v["frame"] > g["frame"]:
+            ghosts.append({"kind": "phantom", "name": g["name"], "star": star(g), "from": list(v["from"]), "state_frame": g["state_frame"], "frame": g["frame"],
+                           "until": v["frame"], "confirmed": False, "stretch": None, "check": "phantom"})
+        drop |= {id(g), id(v)}
+        n += 1
+        if elsewhere and g.get("to") and v.get("from"):
+            moves[id(g)] = {"kind": _move_kind(tuple(v["from"]), tuple(g["to"])), "name": g["name"], "star": star(g), "from": list(v["from"]), "to": list(g["to"]),
+                            "state_frame": g["state_frame"], "frame": g["frame"], "confirmed": True, "stretch": g.get("stretch"), "check": "linked", "source": "drawn_twice"}
+    kept = [moves.get(id(a), a) for a in actions if id(a) not in drop or id(a) in moves]
+    return sorted(kept + ghosts, key=lambda a: a["frame"]) if ghosts else kept, n
+
+
 TRADES = ("buy", "sell", "gain", "vanished", "star_up")
 STEP_LAG = 8                     # half seconds a move may be dated after the first picture that shows it
 
@@ -931,6 +965,11 @@ def carried(actions: list[dict], rows: list[dict]) -> list[dict]:
                 continue
             more = now[0] - base[1][0] - sum((a["kind"] == "to_board") - (a["kind"] == "to_bench") for a in since if (a.get("star") or 1) == star)
             if more * (now[0] - base[1][0]) <= 0:                     # explained (moves known beyond what the pictures show stand)
+                again = [a for a in since if a["kind"] in ("to_board", "to_bench") and (a.get("star") or 1) == star]
+                first = next((a for a in reversed(new) if a["name"] == name and a["star"] == star), None)
+                if len(again) == 1 and now == base[1] and first and first["kind"] == again[0]["kind"] and first["from"] is None:
+                    first["from"] = again[0].get("from")              # the move already booked when the pictures showed it
+                    drop.add(id(again[0]))
                 base, odd = (r["frame"], now), None
                 continue
             odd = odd or (r["frame"], at)
@@ -990,6 +1029,14 @@ def derive_actions(rows: list[dict], game, debug: list | None = None, seen: dict
     if LEDGER:
         actions, fixed = balance(actions, rows, snaps, game, sell_value)
         stats.update({f"ledger_{k}": v for k, v in fixed.items()})
+    before = Counter((a["kind"], bool(a["confirmed"])) for a in actions)
+    actions, stats["phantoms"] = phantoms(actions)
+    for (kind, sure), n in (Counter((a["kind"], bool(a["confirmed"])) for a in actions) - before).items():
+        stats[kind] += n
+        stats[kind + "_confirmed"] += n * sure
+    for (kind, sure), n in (before - Counter((a["kind"], bool(a["confirmed"])) for a in actions)).items():
+        stats[kind] -= n
+        stats[kind + "_confirmed"] -= n * sure
     stats.update(trait_witness(actions, rows, game))
     moved = placed(actions)
     for a in moved:

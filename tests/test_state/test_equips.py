@@ -496,3 +496,20 @@ def test_an_item_seen_off_the_unit_for_one_row_was_taken_off(game, lies, hand):
     rows = _rows((["Item Remover"], {"Sett": ["Red Buff"]}, True), (["Item Remover"], {"Sett": []}, True), (["Item Remover"], {"Sett": []}, True))
     rows[4].update(bench_items=["Item Remover", *lies], item_in_hand=hand)
     assert [(a["item"], a["name"], a["via"]) for a in equip_actions(rows, game)[0] if a["kind"] == "unequip"] == [("Red Buff", "Sett", "removed")]
+
+
+def test_a_component_from_one_unit_goes_into_an_item_on_another(game):
+    """9UQXNhcp0Xc/game_01 at 2-5: gloves off Ziggs straight onto Yunara, the sword from the column on top: Infinity Edge."""
+    gloves = "Sparring Gloves"
+    assert set(game.items["Infinity Edge"]["recipe"]) == {SWORD, gloves}
+    rows = _rows(([SWORD], {"Ziggs": [gloves], "Yunara": []}, True), ([], {"Ziggs": [], "Yunara": ["Infinity Edge"]}, True), *[([], {"Ziggs": [], "Yunara": ["Infinity Edge"]}, True)] * 3)
+    acts, stats = equip_actions(rows, game)
+    got = sorted((a["kind"], a["item"], a["name"], a.get("from_unit"), a["confirmed"]) for a in acts)
+    assert got == [("equip", SWORD, "Yunara", None, True), ("equip", gloves, "Yunara", "Ziggs", True)] and stats["moved"] == 1
+
+
+def test_a_component_another_unit_still_holds_did_not_go_into_the_item(game):
+    gloves = "Sparring Gloves"
+    rows = _rows(([SWORD], {"Ziggs": [gloves], "Yunara": []}, True), *[([], {"Ziggs": [gloves], "Yunara": ["Infinity Edge"]}, True)] * 4)
+    acts, _ = equip_actions(rows, game)
+    assert not any(a.get("from_unit") for a in acts)

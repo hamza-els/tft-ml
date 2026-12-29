@@ -337,3 +337,55 @@ def test_a_round_that_was_skipped_leaves_no_next_start(game):
     rows = [{**r, "round_num": 4} if r["round_num"] == 3 else r for r in two_rounds([unit("Vi", hex=[0, 1])])]
     a, _ = his_rounds(rows, [], game)
     assert a["next"] is None and a["between"] == []
+
+
+def test_a_chest_used_before_any_picture_showed_it_was_handed_out(game):
+    """v2948143748/game_00 3-2: a Lucky Item Chest leaves without ever having lain in the column of a round's start."""
+    rnd, = his_rounds([row(1), row(3)], [act("use_item", 2, item="Lucky Item Chest", name=None)], game)
+    assert replay(rnd, game)[1] == []
+
+
+def _second_start(first: list, *pictures, acts=(), game=None):
+    """The bench at the start of 3-3, after a 3-2 that showed `first`; pictures: (frame, bench)."""
+    rows = [row(f, bench=[unit(n, slot=k) for k, n in enumerate(names)], round_num=rd)
+            for rd, pics in ((2, [(1, first), (2, first)]), (3, pictures)) for f, names in pics]
+    got = his_rounds(rows, list(acts), game)
+    assert got[1]["start"]["frame"] == pictures[0][0] and got[0]["next"]["bench"] == got[1]["start"]["bench"]
+    return sorted(u["name"] for u in got[1]["start"]["bench"])
+
+
+def test_a_start_picture_that_hides_a_unit_gives_way_to_one_the_round_before_leads_to(game):
+    """11q1c-qgT18/game_04 19259: one of two Galios isn't drawn for five seconds, nobody touched them."""
+    assert _second_start(["Vi", "Jax"], (11, ["Vi"]), (12, ["Vi"]), (13, ["Vi", "Jax"]), (14, ["Vi", "Jax"]), game=game) == ["Jax", "Vi"]
+    assert _second_start(["Vi"], (11, ["Vi", "Jax"]), (12, ["Vi", "Jax"]), (13, ["Vi"]), (14, ["Vi"]), game=game) == ["Vi"]
+
+
+def test_the_first_picture_stays_the_start_when_nothing_better_is_seen(game):
+    # it agrees itself; no picture agrees; the one that agrees was seen once only
+    assert _second_start(["Vi"], (11, ["Vi"]), (12, ["Vi"]), (13, ["Vi", "Jax"]), (14, ["Vi", "Jax"]), (15, ["Vi", "Jax"]), game=game) == ["Vi"]
+    assert _second_start(["Zac"], (11, ["Vi"]), (12, ["Vi"]), (13, ["Vi", "Jax"]), (14, ["Vi", "Jax"]), game=game) == ["Vi"]
+    assert _second_start(["Vi", "Jax"], (11, ["Vi"]), (12, ["Vi"]), (13, ["Vi", "Jax"]), (14, ["Vi"]), (15, ["Vi"]), game=game) == ["Vi"]
+
+
+def test_what_he_changed_himself_is_not_the_start(game):
+    bought = [act("buy", 13, name="Jax", cost=2)]
+    assert _second_start(["Vi", "Jax"], (11, ["Vi"]), (12, ["Vi"]), (13, ["Vi", "Jax"]), (14, ["Vi", "Jax"]), acts=bought, game=game) == ["Vi"]
+
+
+def test_a_start_picture_without_an_items_icon_gives_way_too(game):
+    """v2948143748/game_12 48755: the icon under Olaf's bar is drawn a moment after the round begins."""
+    worn, bare = [unit("Vi", 1, ["Red Buff"], hex=[0, 1])], [unit("Vi", 1, [], hex=[0, 1])]
+    rows = [row(1, board=worn), row(2, board=worn), *[row(f, board=b, round_num=3) for f, b in ((11, bare), (12, bare), (13, worn), (14, worn))]]
+    assert his_rounds(rows, [], game)[1]["start"]["board"] == worn
+    off = [act("unequip", 13, item="Red Buff", name="Vi", via="removed")]                      # a picture after his own step says nothing
+    rows = [row(1, board=bare), row(2, board=bare), *[row(f, board=b, round_num=3) for f, b in ((11, worn), (12, worn), (13, bare), (14, bare))]]
+    assert his_rounds(rows, off, game)[1]["start"]["board"] == worn
+
+
+def test_a_copy_that_was_never_there_is_not_in_the_start(game):
+    """11q1c-qgT18/game_06 26809: Annie merged, and one of the copies is still drawn on the round's first pictures."""
+    both, one = [unit("Annie", 2, hex=[3, 5]), unit("Annie", 1, hex=[1, 4])], [unit("Annie", 2, hex=[3, 5])]
+    ghost = {"kind": "phantom", "name": "Annie", "star": 1, "from": ["h", 1, 4], "state_frame": 0, "frame": 1, "until": 5, "confirmed": False}
+    rows = [row(1, board=both), row(2, board=both), row(3, board=both), row(5, board=one)]
+    assert his_rounds(rows, [ghost], game)[0]["start"]["board"] == one
+    assert his_rounds(rows, [{**ghost, "until": 1}], game)[0]["start"]["board"] == both
