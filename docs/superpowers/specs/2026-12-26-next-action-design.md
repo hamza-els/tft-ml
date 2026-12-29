@@ -56,3 +56,19 @@ and not the board score. To be added, as a short summary and not as whole earlie
 
 Tested in groups, same games and seeds, each kept only if it helps on validation games: income and leveling (1, 3, 4 and the section above), traits (2), fit (5, 6), history (7, 8).
 Order of the games in training doesn't change; the simulator has to carry 7 and 8 along in played rounds, with a test that they equal what the recording gives.
+
+### Result of the extra inputs (2026-12-28)
+
+Copying only, 372 training / 40 validation / 49 test games (29 shoma, 20 BoxBox), 256x4 model; the off groups are zeros. Old inputs and all four groups twice (two seeds), single groups once (Hamza). Minus the old inputs of the same seed, 95% interval over the test games:
+
+| Inputs | First guess | Board score |
+|---|---|---|
+| old | 58.7% | 39.3% |
+| + income | +0.2 (-0.6..+1.0) | +0.0 (-1.6..+1.6) |
+| + traits | -0.6 (-1.4..+0.3) | -0.3 (-2.5..+2.0) |
+| + fit | +0.7 (-0.2..+1.6) | +0.4 (-1.6..+2.6) |
+| + history | +2.5 (+1.6..+3.3) | -0.1 (-1.8..+1.9) |
+| all four | +2.7 (+1.8..+3.6), 61.4% | +1.1 (-0.7..+2.7), 40.4% |
+
+History carries nearly the whole gain; the board score is not clearly better with any. Rerolls stay too many (4.2 a round, the players 1.8). How often quiet rounds are left alone and how much it rolls differ a lot between two runs of the same version, so single runs say little about them. All four stay on for the next models.
+Scripts `~/tft_data/set19/inputs/{prep3,run3,queue3,report3}.py`, weights `play_v3_copy_{base,all}_{0,1}.pt`.
