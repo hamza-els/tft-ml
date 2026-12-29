@@ -30,6 +30,20 @@ and given to **every** end alike, the real one and the 31 others; given to the r
 Where the replayed actions don't lead to the next start that was read, the round is left out of the judge's training. How many rounds that costs is counted first.
 In the simulator, actions during the fight are played with the last shop, without board moves.
 
+**Done (2026-12-28 night).** Until then the code did not follow this: a round's target was his own actions replayed to its end, and the replay was checked against the last planning frame.
+47% of the items put on units belonged to no round (they leave the item column in a fight and show on the unit in the next planning phase). Now `replay.his_rounds` counts them in the round
+they were placed in, and `replay.leads_on` checks a round against the next round's start (his actions + 2 XP + gifts in between). 90 games, before -> after, equal to the next start:
+board 80 -> 90%, all units 57 -> 88%, items 64 -> 86%, level 99%; 97% of the items put on units are now in a round (3,246 of 3,331).
+All 461 games: 12,426 rounds, 9,635 lead to the next start (78%), 8,685 with items (70%). `datasets/next_action_v3/rounds_next.pkl`; `rounds.pkl` = the old targets, only for the comparison page.
+
+Same models, same plays, old -> new target (974 test rounds right by both rules; items on 877): board and units don't move (all those actions were counted before), item changes to get right 869 -> 1,274.
+Items: old inputs (2 runs) 39.8 / 37.9 -> 36.0 / 36.5%, all inputs (2 runs) 40.3 / 40.5 -> 36.8 / 37.7%, whole2 (1 run) 36.4 -> 29.8%. Nothing was trained for this.
+Best of 60 plays, all inputs, 190 validation rounds: best for each part on its own board 83.8, units 85.7, items 85.6 -> 80.7%; **one** play that is best over all three: board 77.6, units 80.9,
+items 70.7% (likeliest play 45.1 / 52.6 / 44.6; plays drawn from a random model 44.9 / 52.3 / 34.7). The last is what a judge of the whole state can reach at best.
+
+Known limit: a round starts at its first sure own-board planning frame (median 1.2 s in, 90% within 10 s). Buys before it (about 14% of all buys) are part of the start, not choices of a round.
+The examples for single actions do hold them.
+
 ## How one decision is made
 
 1. **Propose:** the next-action model plays the rest of the round ~60 times from here, drawing its actions by chance.

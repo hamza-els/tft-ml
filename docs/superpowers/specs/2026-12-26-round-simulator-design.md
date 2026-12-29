@@ -118,3 +118,7 @@ so the sizes are nested. The 15 validation games per seed are the same for every
   while training; validation and the held-out games use the pool of all 153 for every row.
 - Read as: only a gap of about 2 points of board F1 that shows in all three runs counts. A -> B -> C is the curve; D near C would mean that whole rounds
   need the games and copying doesn't.
+
+## A round goes on to the next round's start (Hamza, 2026-12-28)
+
+Target and check are the start of the next round, not the last planning frame; numbers in `2026-12-28-round-judge-design.md`. Item scores from before are against the old, incomplete targets: don't compare across.
