@@ -339,3 +339,28 @@ def test_a_clone_read_wrong_is_named_and_its_emblem_not_counted_again(fit):
               {**u("Vi", 0.23, [("Rakan", 0.11)], **held), "at": "h14"}]
     got = fit.fit([u(n) for n in names[:3]] + clones, p)
     assert got.status == "changed" and got.names[-1] == "Rakan"
+
+
+def test_a_unit_misread_for_most_of_a_stretch_stays_when_the_panel_shows_it(fit):
+    """v2947479150/game_02 at 4-6: Aphelios read as Alune, Ekko and Samira in turn, then by his name, panel and all;
+    nothing bought, sold or benched meanwhile. The misreads outvoted him."""
+    board = ["Lucian", "Bard", "Galio", "Aphelios"]
+    rows = []
+    for k in range(16):
+        right = k >= 12
+        last = u("Aphelios", 0.86) if right else dict(u(["Ekko", "Samira", "Mel"][k % 3], 0.3), at="hAphelios")
+        units = [dict(x, at=at) for x, at in zip([u(n) for n in board[:3]] + [last], ("h31", "h32", "h33", "h04"))]
+        rows.append({"frame": 2 * k, "units_raw": units, **({"traits_raw": panel(fit, board)} if right else {})})
+    out, _ = clean_units(rows, [4] * 16, fit.game, [(4, 6)] * 16, [1] * 16)
+    assert sorted(x["name"] for x in out[-1]["board"]) == sorted(board)
+    assert sorted(x["name"] for x in out[2]["board"]) == sorted(board)
+
+
+def test_two_misread_counters_do_not_take_off_a_unit_the_panel_shows_throughout(fit):
+    """The same place, as it was: the counter read as 7 on two frames of a stretch with 8 units."""
+    board = ["Lucian", "Bard", "Galio", "Aphelios"]
+    rows = [{"frame": 2 * k, "traits_raw": panel(fit, board), "units_raw": [
+        dict(u(n, 0.95 if n != "Aphelios" else 0.85), at=at) for n, at in zip(board, ("h31", "h32", "h33", "h04"))],
+        **({"board_counter": [3, None]} if k in (5, 6) else {})} for k in range(16)]
+    out, _ = clean_units(rows, [4] * 16, fit.game, [(4, 6)] * 16, [1] * 16)
+    assert sorted(x["name"] for x in out[-1]["board"]) == sorted(board)

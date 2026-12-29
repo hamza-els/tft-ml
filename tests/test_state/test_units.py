@@ -729,3 +729,15 @@ def test_a_slot_with_another_champion_than_its_bar_showed_keeps_nobody():
         r["bench_slots"] = [["Ashe" if k < 3 else "Vi", 0.96]] + [["_none", 0.8]] * 8
     out, _ = clean_units(rows, [5] * 7)
     assert [_names(o) for o in out] == [["Ashe"]] * 3 + [[]] * 4
+
+
+def test_copies_merged_into_a_higher_star_are_not_carried():
+    """Three 1-stars become a 2-star: the copies gone are in it, though the board now has a free place
+    (v2947419635/game_08: two Yunaras 1 beside the new Yunara 2)."""
+    def u(at, name, star):
+        return {"at": at, "name": name, "star": star, "p": 0.95, "items": []}
+    before = [u("h01", "Vi", 1), u("h02", "Vi", 1), u("h03", "Ekko", 1)]
+    after = [u("h01", "Vi", 2), u("h03", "Ekko", 1)]
+    rows = [{"frame": 2 * k, "units_raw": before if k < 6 else after} for k in range(12)]
+    out, _ = clean_units(rows, [3] * 12, load_game_data("TFTSet18"), [(2, 1)] * 12, [10] * 6 + [9] * 6)
+    assert [(x["name"], x["star"]) for x in out[8]["board"]] == [("Vi", 2), ("Ekko", 1)]

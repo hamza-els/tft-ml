@@ -106,6 +106,7 @@ MAX_STABLE_SECONDS = 10.0
 MAX_BLIP_FRAMES = 2
 FPS = 2.0                      # frame numbers are at 2 fps (frame / 2 = seconds)
 EMPTY = None
+DUMMY = "Training Dummy"
 # "Nothing here" is weaker evidence than a unit seen: spell effects and
 # overlapping units hide health bars for a frame far more often than a
 # unit appears from nowhere. An empty reading counts this much of a sure one.
@@ -689,6 +690,9 @@ def board_stretches(cleaned: list[dict], read: list[int], rounds: list, gold: li
     return out
 
 
+PANEL_AGREE = 2           # a stretch's fuller board counts when it adds up to the trait panel on this many frames
+
+
 def _slots_used(names: list[str], slots) -> int:
     """Team slots these units take together (a champion's clones none)."""
     have, used = Counter(), 0
@@ -698,8 +702,9 @@ def _slots_used(names: list[str], slots) -> int:
     return used
 
 
-def _stretch_board(cleaned: list[dict], ks: list[int], w: list[float], counts: dict, slots) -> Counter:
-    """The champions (with copies) on the board throughout one stretch of read frames ks."""
+def _stretch_board(cleaned: list[dict], ks: list[int], w: list[float], counts: dict, slots, adds_up=None) -> Counter:
+    """The champions (with copies) on the board throughout one stretch of read frames ks.
+    adds_up(k): does frame k's board give the trait panel's counts there (None: no panel)."""
     per = {k: defaultdict(list) for k in ks}          # frame -> champion -> confidences, best first
     for k in ks:
         for at, u in cleaned[k].items():
@@ -729,11 +734,26 @@ def _stretch_board(cleaned: list[dict], ks: list[int], w: list[float], counts: d
         if ok:
             chosen[c] += 1
             used += need
+    # A unit read under one wrong name after another gets no votes. The board most frames agree on with their trait
+    # panels is the stretch's; one that has all the chosen units and more is not outvoted by the frames that miss some.
+    if adds_up is not None:
+        boards = {k: Counter(u["name"] for at, u in cleaned[k].items() if at[0] == "h") for k in ks}
+        votes: Counter = Counter()
+        for k in ks:
+            more = boards[k] - chosen                   # a second copy, a unit without traits: the panel says nothing about them
+            if more and chosen <= boards[k] and not any(chosen[c] or not slots(c, 0) for c in more):
+                votes[frozenset(boards[k].items())] += bool(adds_up(k))
+        for board, n in votes.most_common(1):
+            fuller = Counter(dict(board))
+            # two misreads of the counter ("7" for 8) don't outweigh the panels of many frames
+            fits = target is None or _slots_used(list(fuller.elements()), slots) <= target or n > 2 * read_counts.count(target)
+            if n >= PANEL_AGREE and fits and n > sum(1 for k in ks if boards[k] == chosen and adds_up(k)):
+                return fuller
     return chosen
 
 
 def _reconcile_stretches(cleaned: list[dict], stretch: list[int], w: list[float], counts: dict,
-                         slots, stats: dict, slots_for=None) -> None:
+                         slots, stats: dict, slots_for=None, adds_up=None) -> None:
     """Step 6: give every frame of a stretch the stretch's board units (in place).
     slots_for(k): the slot count function for read frame k (temporary units take none)."""
     by = defaultdict(list)
@@ -743,7 +763,7 @@ def _reconcile_stretches(cleaned: list[dict], stretch: list[int], w: list[float]
         if len(ks) < 2:
             continue
         before = {k: [(at, u) for at, u in cleaned[k].items() if at[0] == "h"] for k in ks}
-        chosen = _stretch_board(cleaned, ks, w, counts, slots_for(ks[0]) if slots_for else slots)
+        chosen = _stretch_board(cleaned, ks, w, counts, slots_for(ks[0]) if slots_for else slots, adds_up)
         for k in ks:
             units = cleaned[k]
             have = defaultdict(list)
@@ -822,6 +842,40 @@ def name_hidden(out: list[dict], read: list[int], rounds: list) -> int:
     return n
 
 
+DUMMY_P = 0.6             # a dummy's readings: half of them are less sure than this (a champion he labelled reads at 0.9+)
+DUMMY_SEEN = 3            # ... on this many frames of a round at one spot
+
+
+def name_dummies(rows: list[dict], rounds: list, augments: list | None, game) -> tuple[list[dict], int]:
+    """
+    The straw dummy some augments put on the board (config `dummy`): the unit model never saw one and calls it one of
+    the same few champions, unsure of all of them. With such an augment held, a spot that reads like that through a
+    round holds the dummy, not a champion: no team slot, no traits.
+    Returns (rows, the readings renamed); rows that change are copies.
+    """
+    look = game.dummy.get("read_as") or [] if game is not None else []
+    if not look or not augments:
+        return rows, 0
+    spots: dict[tuple, list] = defaultdict(list)
+    for i, row in enumerate(rows):
+        if any(a in game.dummy["augments"] for a in augments[i] or ()):
+            for k, u in enumerate(row.get("units_raw") or ()):
+                if u.get("name"):
+                    spots[rounds[i], u["at"]].append((i, k, u))
+    renamed: dict[int, set] = defaultdict(set)
+    for seen in spots.values():
+        alike = [(i, k, u) for i, k, u in seen if u["name"] in look and (u.get("p") or 0) < P_SURE]
+        if len(alike) < DUMMY_SEEN or 2 * len(alike) < len(seen) or not any(u["name"] == look[0] for *_, u in alike):
+            continue
+        if sorted(u.get("p") or 0 for *_, u in seen if u["name"] in look)[len(alike) // 2] < DUMMY_P:
+            for i, k, _ in alike:
+                renamed[i].add(k)
+    rows = [dict(r, units_raw=[{**{x: v for x, v in u.items() if x not in ("alt", "form")}, "name": DUMMY, "p": 0.99, "renamed": u["name"]}
+                               if k in renamed[i] else u for k, u in enumerate(r["units_raw"])]) if i in renamed else r
+            for i, r in enumerate(rows)]
+    return rows, sum(map(len, renamed.values()))
+
+
 def _still_unread(row: dict, board: list[dict], game) -> list:
     """The emblems only the trait panel showed on a frame (traits_extra), without those cleaning has put back on a unit since."""
     def emblems(units) -> Counter:
@@ -870,6 +924,7 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
     if barred is not None:
         rows = without_too_early(rows, levels, game)
         bought = bought and [[n for n in names or [] if n not in no] for names, no in zip(bought, barred)]
+    rows, dummies = name_dummies(rows, rounds or [None] * len(rows), augments, game)
     # Board readings set right by the trait panel's counts (trait_fit.py), before anything else looks at them
     fitted: Counter = Counter()
     if game is not None and TRAIT_FIT and any(r.get("traits_raw") for r in rows):
@@ -898,7 +953,7 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
              "loose_kept": 0, "loose_dropped": 0,
              "stretch_removed": 0, "stretch_filled": 0, "stretch_stars": 0, "stretch_stacked": 0,
              "doubted": 0, "doubted_renamed": 0, "loose_standing": 0,
-             "items_kept": 0, "items_brought_back": 0, "item_equip": 0, "item_combine": 0, "item_removed": 0, "item_reforged": 0,
+             "items_kept": 0, "items_brought_back": 0, "dummies_named": dummies, "item_equip": 0, "item_combine": 0, "item_removed": 0, "item_reforged": 0,
              "item_sold": 0, "item_lost": 0, "bought_renamed": 0, "bought_filled": 0,
              **{"trait_" + k: fitted["trait_" + k] for k in ("confirmed", "changed", "ambiguous", "unexplained", "renamed",
                                                              "dropped", "placed", "missing")}}
@@ -1006,12 +1061,19 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
         stretch = board_stretches(cleaned, read, rounds, gold)
         # bench-only frames (combat) say nothing about the board: each its own stretch, left alone
         stretch = [-1 - k if bench_only[k] else s for k, s in enumerate(stretch)]
-        _reconcile_stretches(cleaned, stretch, w, counts, slots, stats, slots_for)
+
+        def adds_up(k):
+            row = rows[read[k]]
+            there = [u for at, u in cleaned[k].items() if at[0] == "h" and not u.get("temporary")]
+            return row.get("traits_raw") and fitter(game).adds_up(there, row["traits_raw"], tuple(row.get("traits_extra") or ()))
+
+        _reconcile_stretches(cleaned, stretch, w, counts, slots, stats, slots_for, adds_up if game is not None and TRAIT_FIT else None)
     team_sizes = _counter_team_sizes(rows, read, levels, rounds)
     counts = _counter_units(rows, read, rounds, game)
     last_seen: dict[str, tuple[dict, int]] = {}      # board hex -> (unit, read-frame index last seen)
     recent_counts: list[Counter] = []                 # champion copies on the board, per read frame
     recent_bench: list[Counter] = []                  # ...and on the bench
+    recent_stars: list[Counter] = []                  # (champion, star) -> units on board and bench
     kept_items: Counter = Counter()                   # team-size items known to be owned
     round_items: Counter = Counter()                  # (item, copies) -> frames this round
     this_round = None
@@ -1075,6 +1137,12 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
         if target is None and FILL_TO_TEAM_SIZE and computed is not None:
             target = computed
         bench_now = Counter(u["name"] for at, u in units.items() if at[0] == "s")
+        stars_now = Counter((u["name"], u["star"]) for u in units.values() if u["star"])
+        # A copy gone just as a higher star of its champion turns up went into it: not hidden, never carried.
+        for at in [at for at, (u, k0) in last_seen.items() if at not in units and u["star"] and any(
+                stars_now[u["name"], s] > recent_stars[k0][u["name"], s] for s in range(u["star"] + 1, 5))]:
+            del last_seen[at]
+        recent_stars.append(stars_now)
         if target is not None:
             board_now = [at for at in units if at[0] == "h"]
             used = _slots_used([units[at]["name"] for at in board_now], slots)
