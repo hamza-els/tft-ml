@@ -879,3 +879,15 @@ def test_icons_out_of_sight_for_a_moment_just_before_they_come_off(game):
     for k, r in enumerate(rows):
         r["frame"] = 100 + k / 2
     assert sorted(_by(equip_actions(rows, game)[0], "unequip")) == [(VEST, "K'Sante"), (visage, "K'Sante")]
+
+
+def test_icons_that_flash_up_again_after_they_came_off(game):
+    """9UQXNhcp0Xc/game_09 40943: Braum's Gargoyle came off and went onto Shyvana; as the two change places it shows on him again: off once."""
+    stone, crown = "Gargoyle Stoneplate", "Crownguard"
+    off = {"Braum": [], "Shyvana": []}
+    tool, on = "Item Remover", {"Braum": [stone, crown], "Shyvana": []}
+    rows = _rows(*[([tool, BOW], on, True)] * 5, ([BOW], on, True), ([tool, BOW], off, True), ([tool, BOW, stone], off, True), ([tool, BOW], {"Braum": [], "Shyvana": [stone]}, True), ([tool, BOW], {**on, "Shyvana": [stone]}, True),
+                 *[([tool, BOW], {"Braum": [], "Shyvana": [stone, crown]}, True)] * 6)
+    for k, r in enumerate(rows):
+        r["frame"] = 100 + k / 2
+    assert sorted(_by(equip_actions(rows, game)[0], "unequip")) == [(stone, "Braum")]

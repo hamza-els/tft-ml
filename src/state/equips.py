@@ -715,9 +715,14 @@ class _Equips:
     def _never_on(self, x: str, o: dict) -> bool:
         """Whether the item showed on the unit for a moment only and nothing he dropped explains it: another unit's icon, or one in his hand."""
         n, last = self._rows_held(o["name"], self.base(x), o["since"]), self.looks.index(o["since"])
-        return 0 < n <= HOVER and last >= n and not self._unread(self.looks[last - n], o["name"]) and not any(
+        gap = self.looks[last - n] if last >= n else 0
+        before = next((i for i in self.looks[:max(last - n, 0)][::-1] if self._rows_held(o["name"], self.base(x), i)), None)
+        if before is not None and self.frame(gap) - self.frame(before) <= SLACK and not any(
+                self.base(b["item"]) == self.base(x) and before < b["row"] <= o["since"] for b in self.backs):
+            return False                           # it had it a moment before too, and it had not come off
+        return 0 < n <= HOVER and last >= n and not self._unread(gap, o["name"]) and not any(
             d.get("by", {}).get("name") == o["name"] and self.parts(d["item"]) & self.parts(x) and d["row"] <= o["row"]
-            and self.near(d, {**o, "since": self.looks[last - n]}) for d in self.drops)
+            and self.near(d, {**o, "since": gap}) for d in self.drops)
 
     def _unread(self, i: int, name: str) -> bool:
         """Whether the unit has an icon on this row that could not be read."""
