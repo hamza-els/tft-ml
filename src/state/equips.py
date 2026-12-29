@@ -297,7 +297,7 @@ class _Equips:
                         unread.append({"name": name, "since": old[0], "row": a, "left": items["?"] - old[1]["?"]})
                     losses += [{"name": name, "item": x, "since": old[0], "row": a} for x in lost.elements()]
                     off = old[1] - items
-                    if off and not new_unit:
+                    if off and (not new_unit or self.frame(a) - self.frame(old[0]) <= SLACK):      # out of sight for a moment only
                         offs.append({"name": name, "since": old[0], "row": a, "off": off, "old": old[1], "items": items})
                 built = sum((self.parts(x) for x in (self.bases(items) - self.bases(old[1])).elements() if sum(self.parts(x).values()) > 1), Counter())
                 for x in self.bases(old[1]) - self.bases(items):
@@ -566,6 +566,7 @@ class _Equips:
         """
         A component dropped on a unit that holds a loose one joins that. Where the unit still has its loose component beside a new item, two of
         the drops were put together before they went on: [(what they make, the two)], as few pairs as explain what the unit shows.
+        Drops of one moment are put in an order that leads there.
         """
         drops = sorted(c["taken"], key=lambda d: d["row"])
         copies = [Counter((u.get("star"), tuple(sorted(self.base(x) if x else "?" for x in u.get("items") or [])))
@@ -587,18 +588,20 @@ class _Equips:
                     held[held.index(y)] = makes[tuple(sorted((x, y)))]
             return tuple(sorted(held))
 
-        def orders(steps: list[tuple[int, str]]) -> list[list[str]]:      # drops of one moment can have gone on in either order
-            return [[x for _, x in p] for p in permutations(steps) if all(a[0] <= b[0] for a, b in zip(p, p[1:]))]
+        def orders(steps: list[tuple]) -> list[tuple]:       # drops of one moment can have gone on in either order
+            return [p for p in permutations(steps) if all(a[0] <= b[0] for a, b in zip(p, p[1:]))]
 
-        steps = [(d["row"], self.base(d["item"])) for d in drops]
+        steps = [(d["row"], self.base(d["item"]), [d]) for d in drops]
         for n in (0, 1, 2):
             for pairs in combinations([(i, j) for i, j in combinations(range(len(drops)), 2) if tuple(sorted((steps[i][1], steps[j][1]))) in makes], n):
                 used = [k for p in pairs for k in p]
                 if len(set(used)) < len(used):
                     continue
-                whole = [(steps[j][0], makes[tuple(sorted((steps[i][1], steps[j][1])))]) for i, j in pairs]
-                if any(put_on(o) == now[0][1] for o in orders([s for k, s in enumerate(steps) if k not in used] + whole)):
-                    return [(z, [drops[i], drops[j]]) for (_, z), (i, j) in zip(whole, pairs)]
+                whole = [(steps[j][0], makes[tuple(sorted((steps[i][1], steps[j][1])))], [drops[i], drops[j]]) for i, j in pairs]
+                order = next((o for o in orders([s for k, s in enumerate(steps) if k not in used] + whole) if put_on([x for _, x, _ in o]) == now[0][1]), None)
+                if order:
+                    c["taken"] = [d for _, _, ds in order for d in ds]
+                    return [(z, pair) for _, z, pair in whole]
         return []
 
     def _emit_unseen(self, c: dict, left: Counter, made: Counter, who: dict):
@@ -707,9 +710,14 @@ class _Equips:
 
     def _never_on(self, x: str, o: dict) -> bool:
         """Whether the item showed on the unit for a moment only and nothing he dropped explains it: another unit's icon, or one in his hand."""
-        n = self._rows_held(o["name"], self.base(x), o["since"])
-        return 0 < n <= HOVER and self.looks.index(o["since"]) >= n and not any(
-            d.get("by", {}).get("name") == o["name"] and self.parts(d["item"]) & self.parts(x) and self.near(d, o) for d in self.drops)
+        n, last = self._rows_held(o["name"], self.base(x), o["since"]), self.looks.index(o["since"])
+        return 0 < n <= HOVER and last >= n and not self._unread(self.looks[last - n], o["name"]) and not any(
+            d.get("by", {}).get("name") == o["name"] and self.parts(d["item"]) & self.parts(x) and d["row"] <= o["row"]
+            and self.near(d, {**o, "since": self.looks[last - n]}) for d in self.drops)
+
+    def _unread(self, i: int, name: str) -> bool:
+        """Whether the unit has an icon on this row that could not be read."""
+        return _by_name(self.rows[i], self.game.cloned).get(name, Counter())["?"] > 0
 
     def _put_on_since(self, b: dict, o: dict) -> bool:
         """Whether what came into the column went onto the unit before this one came off it: it can't be the same."""

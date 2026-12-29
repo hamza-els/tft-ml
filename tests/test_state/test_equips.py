@@ -809,3 +809,51 @@ def test_a_component_hidden_before_it_became_part_of_an_item(game):
     rows = _rows(*[([BOW, SWORD, VEST], {"Jhin": []}, True)] * 4, *[([SWORD, VEST], {"Jhin": [BOW]}, True)] * 5, ([SWORD, VEST], {"Jhin": []}, True), ([VEST], {"Jhin": []}, True),
                  *[([VEST], {"Jhin": ["Giant Slayer"]}, True)] * 8)
     assert _by(equip_actions(rows, game)[0], "equip") == [(BOW, "Jhin"), (SWORD, "Jhin")]
+
+
+def test_an_item_put_on_and_taken_off_with_few_looks_between(game):
+    """v2954257630/game_05 21935: a vest goes onto Annie, is seen on three rows over 5 s and comes off with a Remover: it was on her."""
+    rows = _rows(*[([BOW, VEST], {"Annie": []}, True)] * 3, ([BOW], {"Annie": [VEST]}, True), ([BOW], {"Annie": []}, True), *[([BOW, VEST], {"Annie": []}, True)] * 6)
+    for r in rows[11:]:
+        r["frame"] += 9
+    assert _by(equip_actions(rows, game)[0], "equip") == [(VEST, "Annie")]
+    assert _by(equip_actions(rows, game)[0], "unequip") == [(VEST, "Annie")]
+
+
+def test_an_icon_left_behind_on_the_unit_that_gets_the_item_next(game):
+    """v2953440803/game_06 31262: Zac and Annie change places, her helm shows on him for a second; it comes off her and then goes onto him."""
+    helm = "Adaptive Helm"
+    a = {"Annie": [helm, "Sunfire Cape"], "Zac": []}
+    rows = _rows(*[([BOW], a, True)] * 4, ([BOW], a, True), ([BOW], {"Annie": [], "Zac": []}, True), ([BOW, "Sunfire Cape", helm], {"Annie": [], "Zac": []}, True),
+                 *[([BOW, "Sunfire Cape"], {"Annie": [], "Zac": [helm]}, True)] * 6)
+    rows[12]["board"][1]["items"] = rows[13]["board"][1]["items"] = [helm]
+    assert sorted(_by(equip_actions(rows, game)[0], "unequip")) == [(helm, "Annie"), ("Sunfire Cape", "Annie")]
+
+
+def test_the_order_of_two_components_dropped_at_once_comes_from_what_they_made(game):
+    """v2961688740/game_07 33953: after a sword, tear and rod leave the column on one row; Yasuo shows a Gunblade and a tear: the rod went on first."""
+    tear, rod, whisper = "Tear Of The Goddess", "Needlessly Large Rod", "Last Whisper"
+    rows = _rows(*[([BOW, tear, rod, SWORD], {"Yasuo": [whisper]}, True)] * 3, *[([BOW, tear, rod], {}, False)] * 3, *[([BOW], {}, False)] * 2,
+                 *[([BOW], {"Yasuo": [whisper, "Hextech Gunblade", tear]}, True)] * 6)
+    assert [(a["item"], a.get("makes")) for a in equip_actions(rows, game)[0]] == [(SWORD, None), (rod, "Hextech Gunblade"), (tear, None)]
+
+
+def test_an_item_that_comes_off_while_the_unit_is_out_of_sight(game):
+    """v2950395716/game_00 4889: Gnar isn't read for a second while his Red Buff comes off, then he stands there without it."""
+    red = "Red Buff"
+    rows = _rows(*[([BOW], {"Gnar": [red], "Zac": []}, True)] * 4, ([BOW], {"Zac": []}, True), ([BOW], {"Gnar": [], "Zac": []}, True), *[([BOW, red], {"Gnar": [], "Zac": []}, True)] * 6)
+    assert _by(equip_actions(rows, game)[0], "unequip") == [(red, "Gnar")]
+
+
+def test_a_unit_sold_with_its_item_and_bought_again_later(game):
+    """The item of a sold unit comes back with the sale: it didn't come off the copy he buys half a minute later."""
+    red = "Red Buff"
+    rows = _rows(*[([BOW], {"Gnar": [red], "Zac": []}, True)] * 4, *[([BOW, red], {"Zac": []}, True)] * 20, *[([BOW, red], {"Gnar": [], "Zac": []}, True)] * 6)
+    assert _by(equip_actions(rows, game)[0], "unequip") == []
+
+
+def test_an_icon_that_could_not_be_read_a_moment_before_it_came_off(game):
+    """v2950395716/game_08 41922: Annie's vow flickers between read and unread, then everything comes off her: the vow too."""
+    vow, belt = "Protector's Vow", "Warmog's Armor"
+    rows = _rows(*[([BOW], {"Annie": [None, belt]}, True)] * 5, ([BOW], {"Annie": [vow, belt]}, True), ([BOW], {"Annie": [None, belt]}, True), ([BOW], {"Annie": [vow, belt]}, True), *[([BOW, belt, vow], {"Annie": []}, True)] * 6)
+    assert sorted(_by(equip_actions(rows, game)[0], "unequip")) == [(vow, "Annie"), (belt, "Annie")]
