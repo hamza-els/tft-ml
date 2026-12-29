@@ -13,7 +13,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from src.models.next_action.examples import CAND, KINDS, PAST
+from src.models.next_action.examples import KINDS, PAST
 
 KINDS_OF_MODEL = ("linear", "mlp", "transformer", "transformer_past")
 GROUPS = 7          # padding, board, bench, shop, item, augment, a past action
@@ -74,7 +74,7 @@ class Names(nn.Module):
 class Linear(nn.Module):
     def __init__(self, enc):
         super().__init__()
-        self.cand = nn.Embedding(len(KINDS) + 1, len(CAND))
+        self.cand = nn.Embedding(len(KINDS) + 1, len(enc.CAND))
         self.state = nn.Embedding(len(KINDS) + 1, len(enc.STATE) + 1)
         nn.init.zeros_(self.cand.weight)
         nn.init.zeros_(self.state.weight)
@@ -89,7 +89,7 @@ class Mlp(nn.Module):
     def __init__(self, enc, width: int = 32, hidden: int = 128, drop: float = 0.2):
         super().__init__()
         self.names = Names(enc, width)
-        self.net = nn.Sequential(nn.Linear(width * (1 + GROUPS) + len(CAND) + len(enc.STATE), hidden), nn.GELU(), nn.Dropout(drop),
+        self.net = nn.Sequential(nn.Linear(width * (1 + GROUPS) + len(enc.CAND) + len(enc.STATE), hidden), nn.GELU(), nn.Dropout(drop),
                                  nn.Linear(hidden, hidden), nn.GELU(), nn.Dropout(drop), nn.Linear(hidden, 1))
 
     def forward(self, b):
@@ -106,7 +106,7 @@ class Transformer(nn.Module):
         super().__init__()
         self.names, self.past = Names(enc, width), past
         self.state = nn.Linear(len(enc.STATE), width)
-        self.cand = nn.Linear(len(CAND), width)
+        self.cand = nn.Linear(len(enc.CAND), width)
         self.when = nn.Embedding(PAST, width)
         nn.init.normal_(self.when.weight, std=width ** -0.5)
 

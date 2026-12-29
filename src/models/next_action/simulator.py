@@ -46,7 +46,7 @@ class Round:
         items = [i for i in [*(row.get("bench_items") or []), row.get("item_in_hand")] if i]
         self.row = {**row, "planning": True, "timer_fill": 1.0, "item_in_hand": None, "bench_items": items,
                     "shop_slots": list(row.get("shop_slots") or [None] * 5), "shop_prices": list(row.get("shop_prices") or [None] * 5),
-                    "augments": list(row.get("augments") or []), "free_rerolls": row.get("free_rerolls") or 0,
+                    "augments": list(row.get("augments") or []), "passed": list(row.get("passed") or []), "free_rerolls": row.get("free_rerolls") or 0,
                     **{k: [{**u, "items": _held(u)} for u in row.get(k) or []] for k in ("board", "bench")}}
         self.game, self.world = game, world
         self.shop = self.beyond = self.picked = 0
@@ -196,6 +196,7 @@ class Round:
     def _next_shop(self) -> None:
         self.shop += 1
         self._done.clear()
+        self.row["passed"] += [n for n in self.row["shop_slots"] if n]           # cards he saw and left (inputs.py)
         cards = self.world.shops[self.shop] if self.shop < len(self.world.shops) else None
         if cards is None:
             self.beyond += 1

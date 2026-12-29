@@ -18,6 +18,8 @@ from collections import Counter
 
 import numpy as np
 
+from src.models.next_action.inputs import Inputs
+
 KINDS = ("buy", "sell", "to_board", "to_bench", "equip", "pick", "reroll", "buy_xp", "end")
 BOARD, BENCH, SHOP, ITEM, AUGMENT = 1, 2, 3, 4, 5           # token groups; 0 = padding
 CAND = ("cost", "star", "price", "gold_left", "copies", "best_star", "stars_up", "on_board", "on_bench", "traits_shared", "trait_up",
@@ -68,9 +70,15 @@ class Encoder:
                    "board", "bench", "items", "free_rerolls", "team_open", "place", "alive", "rerolls_before", "steps_before",
                    "no_shop", "no_gold"] + [f"stage_{i}" for i in range(1, 8)] + [f"round_{i}" for i in range(1, 8)])
 
-    def __init__(self, game, clock: bool = True):
-        """clock: False hides the timer and whether it is planning (the simulator has no clock)."""
-        self.game, self.clock = game, clock
+    def __init__(self, game, clock: bool = True, groups: tuple | None = None, know=None):
+        """
+        clock: False hides the timer and whether it is planning (the simulator has no clock).
+        groups: the extra inputs (inputs.GROUPS) that are on; () = room for all of them, but zeros; None = without them, as before 2026-12-28.
+        """
+        self.game, self.clock, self.CAND = game, clock, CAND
+        self.more = None if groups is None else Inputs(game, groups, know)
+        if self.more:
+            self.STATE, self.CAND = Encoder.STATE + self.more.state_names, CAND + self.more.cand_names
         self.units = {n: i for i, n in enumerate(game.unit_vocab())}
         self.items = {n: i for i, n in enumerate(game.item_vocab())}
         self.augments = {n: i for i, n in enumerate(game.augment_vocab())}
@@ -110,6 +118,12 @@ class Encoder:
         out += [stage == i for i in range(1, 8)] + [rnd == i for i in range(1, 8)]
         return np.asarray(out, np.float32)
 
+    def only(self, example: dict, groups: tuple) -> dict:
+        """The example with the other groups' inputs set to zero, in place: the same as made with these groups alone."""
+        example["state"][len(Encoder.STATE):][~np.isin(self.more.state_of, groups)] = 0
+        example["cand"][:, len(CAND):][:, ~np.isin(self.more.cand_of, groups)] = 0
+        return example
+
     def example(self, row: dict, decision: dict) -> dict | None:
         """None when nothing that was done is possible in this state (the row is older than what made it possible)."""
         keys = choices(row, self.game, decision.get("options") or ())
@@ -121,7 +135,11 @@ class Encoder:
     def view(self, row: dict, keys: list[tuple], before: list[tuple]) -> dict:
         """A state with these choices as the models see it, nothing marked as done."""
         board, bench = _named(row.get("board")), _named(row.get("bench"))
-        return {"keys": keys, "target": np.zeros(len(keys), np.float32), "state": self.state(row, before), "cand": self._cand(row, keys, board, bench),
+        state, cand = self.state(row, before), self._cand(row, keys, board, bench)
+        if self.more:
+            state = np.concatenate([state, self.more.state(row, board, bench)])
+            cand = np.concatenate([cand, self.more.cand(row, keys, before, board, bench, _cards(row, self.game))], 1)
+        return {"keys": keys, "target": np.zeros(len(keys), np.float32), "state": state, "cand": cand,
                 "cand_id": np.array([self.ids(k) for k in keys], np.int16), "tok": self._tokens(row, board, bench),
                 "past": np.array([self.ids(k) for k in before[::-1][:PAST]], np.int16).reshape(-1, 4)}
 
