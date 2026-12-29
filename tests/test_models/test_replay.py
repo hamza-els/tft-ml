@@ -556,3 +556,13 @@ def test_a_round_starts_from_the_picture_put_right(game):
     wrong = {"kind": "misread", "frame": 11, "until": 13, "was": [["Jax", 1, ["h", 0, 1]]], "is": [["Vi", 1, ["h", 0, 1]]], "confirmed": False, "state_frame": 11}
     a, b = his_rounds(rows, [wrong], game)
     assert [u["name"] for u in b["start"]["board"]] == ["Vi"] and leads_on(a, game)["units"] and leads_on(a, game)["board"]
+
+
+def test_the_picture_as_read_counts_when_the_round_before_leads_to_it(game):
+    # v2952394183/game_05 at 4-7: the reader settled on another unit than was there
+    from src.models.next_action.replay import leads_on
+    vi = [unit("Vi", hex=[0, 1])]
+    rows = [row(1, board=vi), row(2, board=vi), *(row(f, round_num=3, board=vi) for f in (11, 12, 13, 14))]
+    wrong = {"kind": "misread", "frame": 11, "until": 15, "was": [["Vi", 1, ["h", 0, 1]]], "is": [["Jax", 1, ["h", 0, 1]]], "confirmed": False, "state_frame": 11}
+    a, b = his_rounds(rows, [wrong], game)
+    assert [u["name"] for u in b["start"]["board"]] == ["Vi"] and leads_on(a, game)["units"]

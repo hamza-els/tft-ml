@@ -111,6 +111,7 @@ def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
     "next": the row the next round begins with, None when that isn't the round right after, "between": what happened from "end" to there, as gifts}.
     """
     out, now, by = [], None, {}
+    as_read = {r["frame"]: r for r in rows}
     for r in put_right(rows, actions):
         if r.get("stage") and r.get("round_num"):
             now = (int(r["stage"]), int(r["round_num"]))
@@ -131,7 +132,7 @@ def his_rounds(rows: list[dict], actions: list[dict], game) -> list[dict]:
         end = mine[-1]["frame"]
         start = _without_phantoms(start, actions)
         if out and _right_after(out[-1]["round"], rd):
-            start = _agreeing(out[-1], start, mine, actions, game)
+            start = _agreeing(out[-1], start, mine, actions, game, as_read.get(start["frame"]))
         out.append(_with_early(rd, mine, start, last, actions, game, out[-1] if out and _right_after(out[-1]["round"], rd) else None))
     for a, b in zip(out, [*out[1:], None]):
         after = b is not None and _right_after(a["round"], b["round"])
@@ -365,10 +366,11 @@ def _taken_back(row: dict, a: dict, game, merged: list = ()) -> dict | None:
 CHANGES = ("buy", "sell", "gain", "vanished", "star_up", "to_board", "to_bench", "equip", "unequip")
 
 
-def _agreeing(before: dict, start: dict, rows: list[dict], actions: list[dict], game) -> dict:
+def _agreeing(before: dict, start: dict, rows: list[dict], actions: list[dict], game, as_read: dict | None = None) -> dict:
     """
     The start as another picture shows it that stood and was taken before he changed anything, when the round before leads to that one
     and not to the first: for a moment after a fight some units or icons aren't drawn, or a unit is that isn't there (2026-12-29).
+    as_read: the start before it was put right; it counts when only that one fits.
     """
     ends = _played_on(before, _between(before, start, actions), game)
     def agrees(r: dict) -> int:                             # 2: units and items, 1: units
@@ -377,6 +379,8 @@ def _agreeing(before: dict, start: dict, rows: list[dict], actions: list[dict], 
     as_is = agrees(start)
     if as_is == 2:
         return start
+    if as_read and agrees(as_read) > as_is:
+        return {**start, "board": as_read.get("board") or [], "bench": as_read.get("bench") or []}
     first = min((a["frame"] for a in actions if a["kind"] in CHANGES and a["frame"] > start["frame"]), default=float("inf"))
     own = [r for r in rows if start["frame"] < r["frame"] < first and r.get("planning") and r.get("home_board") and not sell_panel(r) and not r.get("choice")]
     after = {id(r): q["frame"] for r, q in zip(rows, rows[1:])}
