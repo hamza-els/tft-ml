@@ -52,8 +52,34 @@ Left (tuning games, before the last steps, 265 rounds): units 112, items 87, boa
 Tools `~/tft_data/set19/judge/{acteval,left,unconf,imposs,startdiff,dbg,utl,itl,pairs}.py`; old actions `~/tft_data/backup/set19_actions_2026-12-29_before_phantoms`.
 Not done: the examples for single actions (`play/*.pkl`) are still from the old actions; rebuild them before the next training.
 
-Known limit: a round starts at its first sure own-board planning frame (median 1.2 s in, 90% within 10 s). Buys before it (about 14% of all buys) are part of the start, not choices of a round.
-The examples for single actions do hold them.
+**Early steps and the second pass (2026-12-29, Hamza: turn the accuracy up further, items too, and don't ignore early buys).** Three agents in parallel (units, items, cleaning), merged and scored together.
+Three sets of games: 116 to tune on, 115 looked at now and then, 115 ("final") only scored. "All right" as above.
+
+| rounds, % | tuning games, before -> after | final games |
+|---|---|---|
+| all right | 73.8 -> 87.7 | 71.3 -> 85.9 |
+| without items | 81.2 -> 90.7 | 78.4 -> 89.9 |
+| board | 90.4 -> 96.3 | 88.7 -> 95.5 |
+| units | 88.7 -> 94.9 | 87.3 -> 94.7 |
+| items | 87.9 -> 95.5 | 86.5 -> 93.8 |
+| nothing impossible | 92.1 -> 96.2 | 90.9 -> 95.7 |
+
+The set looked at now and then: 86.2% now (73.7% after the first version of the early steps; not scored before that).
+
+Final set: 429 rounds fixed, 27 broken. All 461 games: 9,138 -> 10,760 of 12,426 rounds (73.5 -> 86.6%; without items 81.0 -> 90.2%).
+- *Early steps* (`replay._with_early`): the start picture is taken back action by action, and the earlier start counts only if playing the actions from it gives the picture again.
+  Decisions left out of the rounds 7.5 -> 0.8%, buys 13.9 -> 1.5% (tuning games).
+- *"misread" notes* (`actions.misreads`, `put_right`): where the action reader settles on other units than a picture shows, a note says what was read and what it is. No action, no decision (`name` is None);
+  `his_rounds` uses the corrected pictures, and falls back to the picture as read when only that one follows from the round before. Against the trait panel (14 games) 57 boards wrong -> right, 16 the other way; that kind is vetoed since.
+- *Units:* copies still drawn after a merge, units drawn twice or carried, one rise of gold = one sale, a third copy would have merged, a copy bought in a fight stays his.
+- *Items:* components seen on one row, items put on in a fight and moved on at once, several drops in one look, Gwen's Scissors, Thief's Gloves' own items, Radiant read as normal.
+- *Cleaning:* items hidden for a while put back when nothing else gained them, the straw dummy of some augments, units under another name for a moment.
+- *Hand labels:* 7,504 unit labels, cleaned states right on 7,454 before, 7,450 now. Of the five new misses three are wrong labels (a "Field in Combat" tooltip over the unit: K9afoFFDdHk game_01 f010022 s8 and
+  game_04 f022758_5 s8 say Kennen, it is Ziggs; y9MEXIgsZhw game_08 f036813_5 s8 says Leona, it is Neeko), one can't be right (Zeri / Vi), one is a real miss (Pyke, one frame while landing). The unit model has learnt "tooltip = Kennen"
+  from them (p 0.93): correct them before it is trained again. So single pictures are read no better; the gain is over time.
+- Not checked: hardly any video frames by eye for the new rules, and the check itself (replay against the next start) can't see an action that is wrong but leads to the same board. Part of the gain is that the starts are chosen to fit.
+- Left (tuning games, 345 rounds): items only 98, units only 68, something impossible 49, board and units 48, board 35, level 16; mostly single cases.
+Tools `~/tft_data/set19/judge/{acteval,reclean_all,handlabels,install}.py`; states before `~/tft_data/backup/set19_2026-12-29_before_swarm`.
 
 ## How one decision is made
 

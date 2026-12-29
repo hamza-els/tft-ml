@@ -32,6 +32,12 @@ Only the new set counts now. The full-frame Set 18 VODs were deleted on 2026-12-
 
 **A round's target and the check of its actions = the start of the NEXT round (Hamza, 2026-12-28)**, not the last planning frame: nearly half of the items are put on in fights. `replay.his_rounds`, `replay.leads_on`; `~/tft_data/datasets/next_action_v3/rounds_next.pkl` (461 games; since the reader fixes of 2026-12-29 81% of 12,426 rounds lead to the next start, 74% with items; before 78 / 70%). Item scores from before are not comparable. Judge plan and numbers: `docs/superpowers/specs/2026-12-28-round-judge-design.md`.
 
+**Action reader, second pass (2026-12-29; three agents; table and rules in `docs/superpowers/specs/2026-12-28-round-judge-design.md`):** rounds whose replay gives the next round's start in everything (board, units, items, level, nothing impossible): **71.3 -> 85.9%** on 115 games never tuned on (board 95.5, units 94.7, items 86.5 -> 93.8); all 461 games 73.5 -> 86.6%. All 461 re-cleaned and re-derived; before: `~/tft_data/backup/set19_2026-12-29_before_swarm`.
+- Early buys count (`replay._with_early`): buys left out of the rounds 13.9 -> 1.5%.
+- Action lists hold notes that are no actions: `phantom` (drawn, never there) and `misread` (`name` None, `was` / `is`): `actions.put_right(rows, actions)` applies them.
+- Hand labels: 7,454 -> 7,450 of 7,504 right, so single pictures are read no better. Three labels under a "Field in Combat" tooltip are wrong (listed in the design) and taught the unit model "tooltip = Kennen": correct them before training it again.
+- Training data for single decisions: `~/tft_data/datasets/next_action_v4` (`~/tft_data/set19/inputs/prep4.py`; same split as v3, 117,608 decisions); `next_action_v3` stays for the comparison page.
+
 **Last accuracy round before the full collection run (Hamza, 2026-12-25; log `docs/superpowers/plans/2026-12-25-overnight.md`).** The plan: collect data only, frames deleted once a VOD is read. Nothing of Set 19 is deleted without his word.
 
 - **Collecting:** `python scripts/list_vods.py --out FILE` (his Twitch recordings not collected yet), then `python scripts/process_vods.py --urls FILE --thin-frames --no-augment-rebuild`. `--thin-frames` keeps ~25 frames a game (12 at random for `check_states.py`, 13 where the reader was least sure) and deletes nothing before every game of the VOD is read and cleaned; `scripts/thin_frames.py --all` shows what it would do to the VODs on disk, `--delete` does it.
