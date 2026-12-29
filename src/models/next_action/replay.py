@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections import Counter
 
-from src.models.next_action.simulator import REROLL, XP_BUY, XP_NEEDED, Round, World
+from src.models.next_action.simulator import GLOVES, REROLL, XP_BUY, XP_NEEDED, Round, World
 from src.models.next_action.windows import CARD_GONE, key
 from src.state.actions import _not_units, put_right, sell_value
 from src.state.economy import xp_cost
@@ -527,9 +527,6 @@ def leads_on(rnd: dict, game) -> dict | None:
 
 def _units(units, skip=()) -> Counter:
     return Counter((u["name"], int(u.get("star") or 1)) for u in units or [] if u.get("name") and u["name"] not in skip)
-
-
-GLOVES = "Thief's Gloves"       # deals its holder two other items every round
 
 
 def _items(row: dict) -> Counter:

@@ -37,8 +37,13 @@ class World:
     seed: int = 0
 
 
+GLOVES = "Thief's Gloves"       # deals its holder two other items every round
+
+
 def _held(u: dict) -> list[str]:
-    return [i for i in u.get("items") or [] if i]
+    """His items on a unit: of Thief's Gloves the gloves alone, though they fill all three places."""
+    held = [i for i in u.get("items") or [] if i]
+    return [GLOVES] if GLOVES in held else held
 
 
 class Round:
@@ -143,7 +148,7 @@ class Round:
     def _holder(self, item: str, name: str) -> dict | None:
         """The copy that gets it: on the board before the bench, more stars first."""
         for u in sorted(self.row["board"], key=lambda u: -int(u.get("star") or 1)) + sorted(self.row["bench"], key=lambda u: -int(u.get("star") or 1)):
-            if u["name"] == name and (len(u["items"]) < HOLDS or self._made(item, u["items"])):
+            if u["name"] == name and GLOVES not in u["items"] and (len(u["items"]) < HOLDS or self._made(item, u["items"])):
                 return u
         return None
 

@@ -206,3 +206,14 @@ def test_the_same_round_deals_the_same_shops_again(game):
         r = at(game, World(more=more, seed=seed), gold=60)
         runs.append([r.do(("reroll",)) and r.row["shop_slots"][0] for _ in range(8)])
     assert runs[0] == runs[1] != runs[2] and len(set(runs[0])) > 1
+
+
+def test_the_two_items_thiefs_gloves_deal_are_not_his(game):
+    # v2948143748/game_12 at 5-6: they stayed on the unit when the gloves came off
+    holder = unit("Vi", 1, ["Thief's Gloves", "Red Buff", "Guardbreaker"], hex=[0, 1])
+    r = Round(row(**shop(("Jax", 2)), board=[holder], bench=[], bench_items=["Chain Vest"], augments=[]), game, World())
+    assert r.row["board"][0]["items"] == ["Thief's Gloves"]
+    assert not r.do(("equip", "Chain Vest", "Vi"))                       # the gloves fill all three places
+    assert r.give({"off": ("Thief's Gloves", "Vi")}) and r.row["board"][0]["items"] == []
+    assert r.do(("equip", "Chain Vest", "Vi"))
+    assert holder["items"] == ["Thief's Gloves", "Red Buff", "Guardbreaker"]
