@@ -891,3 +891,37 @@ def test_icons_that_flash_up_again_after_they_came_off(game):
     for k, r in enumerate(rows):
         r["frame"] = 100 + k / 2
     assert sorted(_by(equip_actions(rows, game)[0], "unequip")) == [(stone, "Braum")]
+
+
+def test_a_unit_sold_with_its_items_while_a_smaller_copy_is_bought(game):
+    """y9MEXIgsZhw/game_02 12293: the 2-star Malzahar is sold with his items, a 1-star copy stands there a second later: nothing came off that one."""
+    red = "Red Buff"
+    rows = _rows(*[([BOW], {"Malzahar": [red], "Zac": []}, True)] * 4, ([BOW, red], {"Zac": []}, True), *[([BOW, red], {"Malzahar": [], "Zac": []}, True)] * 6)
+    for r in rows[:12]:
+        r["board"][0]["star"] = 2
+    assert _by(equip_actions(rows, game)[0], "unequip") == []
+
+
+def test_a_radiant_item_read_as_the_normal_one_for_a_moment(game):
+    """nkFgoUAcU-w/game_06 31355: Lillia's Radiant Warmog's is read as Warmog's in between, then it comes off: once."""
+    normal, radiant = "Warmog's Armor", "Radiant Warmog's Armor"
+    rows = _rows(*[([BOW], {"Lillia": [radiant, VEST]}, True)] * 4, ([BOW], {"Lillia": [normal, VEST]}, True), ([BOW], {"Lillia": []}, True), *[([BOW, radiant, VEST], {"Lillia": []}, True)] * 6)
+    assert _by(equip_actions(rows, game)[0], "unequip") == [(radiant, "Lillia"), (VEST, "Lillia")]
+
+
+def test_items_still_drawn_on_the_unit_when_they_lie_in_the_column(game):
+    """v2950395716/game_06 33136: Twisted Fate isn't read for a second, is there with his items while the column shows them too, then without."""
+    stone, crown = "Gargoyle Stoneplate", "Crownguard"
+    on = {"Braum": [stone, crown], "Zac": []}
+    rows = _rows(*[([BOW], on, True)] * 5, ([BOW], {"Zac": []}, True), ([BOW, stone, crown], on, True), *[([BOW, stone, crown], {"Braum": [], "Zac": []}, True)] * 6)
+    for k, r in enumerate(rows):
+        r["frame"] = 100 + k / 2
+    assert sorted(_by(equip_actions(rows, game)[0], "unequip")) == [(crown, "Braum"), (stone, "Braum")]
+
+
+def test_an_item_seen_on_a_few_rows_after_a_fight_that_comes_off(game):
+    """v2951534354/game_00 2809: Kai'Sa's Flickerblades, moved to her in the fight before, are on four rows of the round and come off:
+    nobody else shows any and none was in the hand, so they were hers."""
+    red = "Red Buff"
+    rows = _rows(*[([BOW], {"Kai'Sa": []}, True)] * 4, *[([BOW], {}, False)] * 6, ([BOW], {"Kai'Sa": [red]}, True), *[([BOW, red], {"Kai'Sa": []}, True)] * 6)
+    assert _by(equip_actions(rows, game)[0], "unequip") == [(red, "Kai'Sa")]

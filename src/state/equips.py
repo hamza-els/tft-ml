@@ -296,8 +296,9 @@ class _Equips:
                     elif items["?"] > old[1]["?"] and not lost:
                         unread.append({"name": name, "since": old[0], "row": a, "left": items["?"] - old[1]["?"]})
                     losses += [{"name": name, "item": x, "since": old[0], "row": a} for x in lost.elements()]
-                    off = old[1] - items
-                    if off and (not new_unit or self.frame(a) - self.frame(old[0]) <= SLACK):      # out of sight for a moment only
+                    fewer = self.bases(old[1]) - self.bases(items)
+                    off = Counter({x: n for x, n in (old[1] - items).items() if x == "?" or fewer[self.base(x)]})      # not Radiant read as normal
+                    if off and (not new_unit or self._out_of_sight(name, old[0], a)):
                         offs.append({"name": name, "since": old[0], "row": a, "off": off, "old": old[1], "items": items})
                 built = sum((self.parts(x) for x in (self.bases(items) - self.bases(old[1])).elements() if sum(self.parts(x).values()) > 1), Counter())
                 for x in self.bases(old[1]) - self.bases(items):
@@ -306,6 +307,11 @@ class _Equips:
                 ever |= self.bases(items)
                 here = (b, items)
         return sorted(gains, key=lambda c: c["row"]), offs, losses, unread
+
+    def _out_of_sight(self, name: str, i: int, j: int) -> bool:
+        """Whether the copy he had on row i is the one on row j, not read for a moment: a copy sold with its items had more stars than one bought since."""
+        best = [max((u.get("star") or 0 for u in self.rows[k]["board"] + self.rows[k]["bench"] if u["name"] == name), default=0) for k in (i, j)]
+        return self.frame(j) - self.frame(i) <= SLACK and best[1] >= best[0]
 
     def _since(self, old: tuple, row: int) -> int:
         """The last look without the gain. In the first seconds after a fight the icons aren't drawn yet: then the last one before it."""
@@ -675,7 +681,8 @@ class _Equips:
         for stale in (False, True):
             for o, off, hit in offs:
                 for b in sorted(self.backs, key=lambda b: abs(b["row"] - o["row"])):
-                    if off[b["item"]] > sum(h["item"] == b["item"] for h in hit) and "by" not in b and not self._put_on_since(b, o) and (
+                    x = self.base(b["item"])
+                    if sum(n for y, n in off.items() if self.base(y) == x) > sum(self.base(h["item"]) == x for h in hit) and "by" not in b and not self._put_on_since(b, o) and (
                             self.near(b, o) or stale and self._stale(b, o)) and not self._still_on(b, o):
                         b["by"] = o
                         hit.append(b)
@@ -688,7 +695,7 @@ class _Equips:
 
     def _still_on(self, b: dict, o: dict) -> bool:
         """Whether the unit lost the item once more before it came into the column: it was only out of sight the first time."""
-        return any(p["name"] == o["name"] and p["off"][b["item"]] and o["row"] < p["row"] <= b["row"] for p in self.offs)
+        return any(p["name"] == o["name"] and any(self.base(x) == self.base(b["item"]) for x in p["off"]) and o["row"] < p["row"] <= b["row"] for p in self.offs)
 
     def _stale(self, b: dict, o: dict) -> bool:
         """
@@ -718,11 +725,14 @@ class _Equips:
         gap = self.looks[last - n] if last >= n else 0
         before = next((i for i in self.looks[:max(last - n, 0)][::-1] if self._rows_held(o["name"], self.base(x), i)), None)
         if before is not None and self.frame(gap) - self.frame(before) <= SLACK and not any(
-                self.base(b["item"]) == self.base(x) and before < b["row"] <= o["since"] for b in self.backs):
+                self.base(b["item"]) == self.base(x) and before < b["row"] <= o["since"] and "by" in b for b in self.backs):
             return False                           # it had it a moment before too, and it had not come off
-        return 0 < n <= HOVER and last >= n and not self._unread(gap, o["name"]) and not any(
+        seen = {**o, "since": gap}
+        elsewhere = any(h[self.base(x)] for i in self.looks[max(last - n, 0):last + 2] for u, h in self.holding(i).items() if u != o["name"]) or any(
+            self.base(d["item"]) == self.base(x) and self.near(d, seen) for d in self.drops)
+        return 0 < n <= HOVER and last >= n and elsewhere and not self._unread(gap, o["name"]) and not any(
             d.get("by", {}).get("name") == o["name"] and self.parts(d["item"]) & self.parts(x) and d["row"] <= o["row"]
-            and self.near(d, {**o, "since": gap}) for d in self.drops)
+            and self.near(d, seen) for d in self.drops)
 
     def _unread(self, i: int, name: str) -> bool:
         """Whether the unit has an icon on this row that could not be read."""
@@ -756,8 +766,14 @@ class _Equips:
         via = "reforged" if cut or any("Reforger" in t for t in tools) else "removed"
         moved = Counter(l["item"] for l in self.losses if "by" in l and l["name"] == o["name"] and l["row"] == o["row"])
         built = sum((self.parts(x) for x in (self.bases(o["items"]) - self.bases(o["old"])).elements()), Counter())
-        for x in (Counter(x for x in o["off"].elements() if x != "?") - listed).elements():
+        listed = self.bases(listed)
+        for x in o["off"].elements():
             y = self.base(x)
+            if x == "?":
+                continue
+            if listed[y] > 0:
+                listed[y] -= 1
+                continue
             if not (listed or via == "reforged") and not (tools and moved) and not self._lay_there(x, o):
                 continue                           # nothing it held lay in the column: out of sight, also when he had a Remover in the hand
             if moved[y] or built[y]:               # straight to another unit, or a component that went into an item
