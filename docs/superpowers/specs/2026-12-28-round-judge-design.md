@@ -203,3 +203,21 @@ Contrastive (a round one or two away in the same game against the other games of
 So it is a start for the judge's end encoder, and a measure of "same comp". It is no measure for near misses between two ends of one round: that stays exact count or matching in pairs (Hamza's 60 sets decide).
 Telling such ends apart has to come from the judge's own contrastive training, whose 31 wrong answers start from the same state.
 Scripts: `colab/run_jobs.py` (job "space"), `~/tft_data/set19/judge/space_check.py`.
+
+## Step 2, second try (2026-12-29 evening): the board rebuilt from its numbers, graded changes
+
+Why the first one was blind: "rounds one or two apart are alike" teaches it to ignore what one round changes, and the fill-in lesson never touched the board's 64 numbers. Now (`board_edits.py`; neighbour lesson for the board at weight 0.3, hexes left out): `rebuild` = champions, stars and items must be readable from the numbers; `graded` = that plus 1 < 2 < 4 changed units, a fitting swap (by who stands with whom in the training games) nearer than a stranger, and of two ends the copying model reached from one start the one more like his real end nearer. One run each, 30 epochs, validation games (`board_checks.py`):
+
+| Which board is nearer? | first | rebuild | graded | exact count | pairing units |
+|---|---|---|---|---|---|
+| 1 change / 2 changes | not asked | 95.6 | 97.1 | 85.1 | 98.8 |
+| fitting swap / stranger | not asked | 77.7 | 99.3 | 50.0 | 62.9 |
+| *real games:* same comp 5-9 rounds later / another game (708) | 97.5 (400 asked) | 96.9 | 97.2 | 90.2 (400 asked) | 93.4 |
+| *real games:* next round / three rounds later (675) | not asked | 88.3 | 88.6 | 84.6 (600 asked) | 89.6 |
+
+- One change as a share of the distance to an unrelated late board, first -> graded (pairing): weakest unit missing 0.9 -> 3.9% (14.1), weakest unit a random champion 2.1 -> 13.7% (13.9), weakest unit another star 0.8 -> 3.2% (3.5), carry missing 16.8 -> 7.8% (14.1).
+- Read back from graded's numbers: 91% of champions, 75% of stars, 55% of items.
+- The first two rows ask what the lessons taught (on unseen boards), and "fitting" is our own definition. "End more like his" is left out: pairing defines it.
+- Against pairing on real games, 95% interval over 40 games: same comp +3.7 (+1.2 to +6.7), next round -1.0 (-2.8 to +0.6): better at the comp, no better at small steps. **Both added up** (each divided by its distance to an unrelated board, no weight tuned): 96.9 and 90.2%, i.e. +3.5 (+1.6 to +5.5) and +0.7 (-0.5 to +1.9). Proposed as the measure for targets: graded + pairing.
+- Not checked: Hamza's own answers (`compare_boards.html`), other seeds, the test games.
+- Weights `space_v4_{rebuild,graded}_0.pt`; the ends played for it, 800 training and 200 validation rounds x 4: `ends_{train_800,val_200}.pkl` (the judge can use them). Speed: the processor was the limit (building the changed boards), the T4 39% busy at 6 of 15 GB with two runs at once.
