@@ -257,3 +257,19 @@ Kind `change`: besides start and end it gets what differs between the two (`judg
 - It overfits from pass 7 on (best pass 6; training loss keeps falling), as `dot` and `cross` did. Whether more games help this kind has not been tested (no quarter / half run).
 - Items and units of its choice are not better than the likeliest play's (42.0 / 53.2 against 44.1 / 54.2%).
 Scripts `~/tft_data/set19/judge/change_run.py`, `change_cmp.py`; weights `judge_v4_change_0.pt`; plays also in `~/tft_data/experiments/next_action/judge_ends`.
+
+## Who proposes the plays: the model learnt on the distance alone? (2026-12-30, laptop)
+
+160 validation rounds, 60 plays each, the player's shops; best = nearest to his end by the whole-state distance (a ceiling). Distance / board score:
+
+| | likeliest | one by chance | best of 8 | 16 | 32 | 60 | different plays of 60 |
+|---|---|---|---|---|---|---|---|
+| flagship | 0.803 / 43.9 | 0.926 / 38.7 | 0.535 / 57.6 | 0.473 / 61.2 | 0.428 / 66.8 | 0.387 / 69.3 | 42 |
+| `play_v4_state_0` | 0.746 / 43.7 | 0.797 / 43.7 | 0.553 / 55.9 | 0.506 / 61.3 | 0.450 / 63.8 | 0.404 / 67.9 | 30 |
+
+Its plays are more alike, its usual play is nearer to his (-0.058, -0.109 to -0.010), and its best plays are about as good (best of 60 +0.017, -0.015 to +0.049). So it can propose, but the ceiling doesn't rise. The judge has to learn its plays anew before it can be used with it.
+Script `~/tft_data/set19/judge/best_state.py`.
+
+## More games (2026-12-30): the copying model on half of the games
+
+49 test games, half -> all: first guess 58.1 -> 61.2% (+3.1, +2.0 to +4.1), board 40.0 -> 41.6 (+1.6, -0.8 to +3.8), items 39.0 -> 40.5 (+1.5, -1.5 to +4.4). More games still help. Weights `~/tft_data/experiments/half/results`, script `half_cmp.py`.
