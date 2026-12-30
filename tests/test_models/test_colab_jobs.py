@@ -5,7 +5,7 @@ import json
 import numpy as np
 import torch
 
-from colab.run_jobs import chunks, found_first, judges_missing, main, missing, newest_save, open_chunks, space_name
+from colab.run_jobs import chunks, found_first, judges_missing, main, missing, newest_save, open_chunks, part_of, space_name
 
 JOBS = {"train": [{"size": "256x8", "epochs": 20, "seed": 0}, {"size": "128x4", "epochs": 20}],
         "score": {"deeper": ["256x8", "a.pt"], "smaller": ["128x4", "b.pt"]}}
@@ -97,3 +97,11 @@ def test_chunks_are_shared_out_and_finished_ones_left_out(tmp_path):
     files[1][0].parent.mkdir()
     files[1][0].touch()
     assert [a for _, a, _ in open_chunks(files, 0, 2)] == [0, 200] and open_chunks(files, 1, 2) == []
+
+
+def test_part_of_the_games_is_whole_games_and_the_smaller_part_lies_in_the_larger():
+    data = [{"game": f"g{i % 20}", "n": i} for i in range(100)]
+    quarter, half = part_of(data, 0.25), part_of(data, 0.5)
+    assert (len({d["game"] for d in quarter}), len({d["game"] for d in half})) == (5, 10)
+    assert len(quarter) == 25 and {d["n"] for d in quarter} < {d["n"] for d in half}
+    assert part_of(data, 1) == data

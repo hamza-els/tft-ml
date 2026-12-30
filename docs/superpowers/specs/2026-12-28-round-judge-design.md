@@ -221,3 +221,23 @@ Why the first one was blind: "rounds one or two apart are alike" teaches it to i
 - Against pairing on real games, 95% interval over 40 games: same comp +3.7 (+1.2 to +6.7), next round -1.0 (-2.8 to +0.6): better at the comp, no better at small steps. **Both added up** (each divided by its distance to an unrelated board, no weight tuned): 96.9 and 90.2%, i.e. +3.5 (+1.6 to +5.5) and +0.7 (-0.5 to +1.9). Proposed as the measure for targets: graded + pairing.
 - Not checked: Hamza's own answers (`compare_boards.html`), other seeds, the test games.
 - Weights `space_v4_{rebuild,graded}_0.pt`; the ends played for it, 800 training and 200 validation rounds x 4: `ends_{train_800,val_200}.pkl` (the judge can use them). Speed: the processor was the limit (building the changed boards), the T4 39% busy at 6 of 15 GB with two runs at once.
+
+## Step 3, first training (2026-12-30): doesn't choose better than the likeliest play yet
+
+`judge.py`; Colab. Per round 12 plays drawn by chance from `play_v4_copy_256x4e20_0` (8,723 training rounds of 372 games), 32 on 480 validation rounds (about 22 different ends). Near misses share the credit by
+graded embedding + pairing on the board, pairing on board + bench, and gold. Kinds: `cross` reads start and end together, `dot` compares two vectors, `end` = control that never sees the start. One seed each.
+
+| | his end first, quarter / half / all games (chance 13.6) | validation loss | board score of its choice |
+|---|---|---|---|
+| dot | 21.7 / 24.0 / 25.8% | 3.405 / 3.354 / 3.287 | 38.1 / 39.2 / 37.1% |
+| cross | 21.2 / 25.0 / 27.3% | 3.391 / 3.343 / 3.299 | 38.0 / 39.1 / 38.0% |
+| end (control) | 22.5 / 26.7 / 29.6% | 3.399 / 3.318 / 3.249 | 37.8 / 39.9 / 40.5% |
+
+Likeliest play 40.2%, one by chance 37.3%, best there is 69.9%.
+- More games help to recognise his end (quarter -> all: +4.2 / +6.0 / +7.1 points, 95% intervals above 0; half -> all +1.9 to +2.9, about at the edge of chance). The board score of the choice doesn't move clearly for any kind.
+- Seeing the start doesn't help at any size: cross minus control -1.2 / -1.7 / -2.3 points. `dot` and `cross` overfit after 4-10 passes, the control hardly.
+- Shops after a reroll are not the cause: in the 364 rounds he never rerolled in, the judges are no clearer ahead (32.8 / 31.4 / 34.4% against the likeliest play's 31.1%).
+- The plays saw his own next shops, which a live game doesn't have: "best there is" is too good for rounds with rerolls.
+- Hamza (2026-12-30): future shops must never be an input; he doesn't want the judge cut down to one shop at a time. His idea: more games by reading round starts only; the action model can play them with dealt shops
+  (gold and XP hidden, rounds with loot or a carousel left out, as those would give the real end away), the last training and all tests on the fully read games.
+Plays in Drive `TFT Colab/results/judge`; checks `~/tft_data/set19/judge/{norolls,share}.py`; weights `judge_v4_*`.

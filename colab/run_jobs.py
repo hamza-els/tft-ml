@@ -7,7 +7,8 @@ OUT_DIR/../jobs.json, for example:
      "space": [{"seed": 0, "epochs": 30},                           the board and state embedding (board_space.py)
                {"name": "graded", "graded": true}]}                 the same with the board rebuilt from its numbers, and graded changes (board_edits.py)
      "ends": {"train": {"plays": 12}, "val": {"plays": 32, "rounds": 480}},   ends our model reaches, for the judge (OUT_DIR/judge, in chunks)
-     "judge": [{"kind": "cross"}, {"kind": "dot"}, {"kind": "end"}]           which end is most like the player's (judge.py)
+     "judge": [{"kind": "cross"}, {"kind": "dot"}, {"kind": "end"}]           which end is most like the player's (judge.py);
+                                                                              {"name": "half", "kind": "dot", "share": 0.5}: learnt from half of the games
 
 Everything finished stays in OUT_DIR (weights, copy4.jsonl = validation games, copy4_test.jsonl = test games, space.jsonl,
 log.txt) and is not done again. A copying model cut off in the middle goes on from its last finished epoch.
@@ -100,6 +101,13 @@ def chunks(out: Path, part: str, plays: int, n: int) -> list[tuple[Path, int, in
 
 def open_chunks(files: list[tuple], worker: int, workers: int) -> list[tuple]:
     return [f for i, f in enumerate(files) if i % workers == worker and not f[0].exists()]
+
+
+def part_of(data: list[dict], share: float) -> list[dict]:
+    """The rounds of that share of the games; a smaller share lies within a larger one."""
+    games = sorted({d["game"] for d in data})
+    some = {games[i] for i in np.random.default_rng(0).permutation(len(games))[:round(share * len(games))]}
+    return [d for d in data if d["game"] in some]
 
 
 def run_name(job: dict) -> str:
@@ -291,13 +299,14 @@ class Runner:
         kinds = [len(set(groups_of(r["ends"])[DRAWN:])) for r in val]
         self.say(f"judge: {len(sets['train']):,} rounds to learn from, {len(val)} to check with {np.mean(kinds):.1f} different ends each")
         for job in jobs:
-            name, start = judge_name(job), time.time()
+            name, start, some = judge_name(job), time.time(), part_of(sets["train"], job.get("share", 1))
+            self.say(f"{name}: {len(some):,} rounds of {len({d['game'] for d in some})} games")
             torch.manual_seed(job.get("seed", 0))
             model = Judge(self.enc, plain, job["kind"])
             if model.start is not None:
                 model.start.load_state_dict(weights["start"])
             model.end.load_state_dict({k: v for k, v in weights["end"].items() if not k.startswith("back.")})
-            model = learn_judge(model, sets["train"], val, epochs=job.get("epochs", 20), batch=job.get("batch", 64), device=self.device, seed=job.get("seed", 0),
+            model = learn_judge(model, some, val, epochs=job.get("epochs", 20), batch=job.get("batch", 64), device=self.device, seed=job.get("seed", 0),
                                 log=lambda s: self.say(f"{name} {s} {time.time() - start:.0f}s"))
             S = judge_scores(model, val)
             keep = [0, *range(DRAWN, len(val[0]["ends"]))]
