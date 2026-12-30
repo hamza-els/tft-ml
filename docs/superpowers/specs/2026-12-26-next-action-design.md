@@ -103,3 +103,17 @@ Copying model, all inputs, `next_action_v4` (actions of 2026-12-29; 94,946 train
 95% intervals over the test games: new against old 256x4 first guess +0.3 (-0.7..+1.3) and +0.8 (-0.3..+1.9), board -0.1 (-2.2..+2.0) and -1.2 (-3.3..+0.9). Against 256x4: 128x4 first guess +0.4 (-0.9..+1.6), board +2.1 (-0.2..+4.4); 384x4 +0.4 (-0.5..+1.2), board -1.7 (-3.3..-0.1); 256x8 -0.5 (-1.6..+0.6), board +0.1 (-1.6..+2.0).
 Validation and test disagree on 128x4, so with one run each the sizes can't be told apart; larger ones bring nothing. 256x4 stays (chosen on validation). Runs differ by up to ~1 point by seed alone.
 Training on Colab: `colab/` (README in its docstrings; Drive folder "TFT Colab"); a T4 needs 87 s an epoch for 256x8, the laptop's card 67 s. Scripts `~/tft_data/set19/inputs/{run4,queue4,score4,size4}.py`.
+
+## Training settings of the flagship (2026-12-30): no gain
+
+The recipe (batch 512, lr 2e-3, warm-up, cosine to 0 over 20 epochs, stop after 5 without gain) was chosen on the small model (64x2, 143 games: 1e-3, 2e-3, 4e-3 could not be told apart). The flagship stops at epoch 13, so its learning rate never gets down to 0. Three other settings, one run each, 10 epochs to the end, best epoch kept; 40 validation games, 95% intervals over games against the flagship:
+
+| Setting | validation loss (epoch) | first guess | board score |
+|---|---|---|---|
+| flagship: 20 epochs, lr 2e-3, dropout 0.2, decay 0.01 | 1.197 (8) | 60.4% | 42.0% |
+| 10 epochs | 1.209 (6) | 60.0% (-1.3 to +0.7) | 40.6% (-3.5 to +0.9) |
+| 10 epochs, lr 1e-3 | 1.229 (5) | 60.5% (-0.8 to +1.2) | 43.9% (-0.5 to +4.3) |
+| 10 epochs, dropout 0.3, weight decay 0.05 | 1.213 (6) | 60.1% (-1.1 to +0.6) | 39.7% (-4.4 to -0.3) |
+
+None beats the flagship in both loss and first guess (the rule set beforehand), so it stays; the test games were not used. All overfit from epoch 5-6 on, also with a learning rate going to 0.
+Scripts `~/tft_data/set19/inputs/tune4.py`, `tune4_cmp.py`. The laptop's card reached 90 C in the third run in a row.
