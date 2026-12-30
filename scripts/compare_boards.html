@@ -11,6 +11,9 @@ header{display:flex;gap:14px;align-items:center;justify-content:space-between;fl
 .face{position:relative;width:60px;height:60px;margin:0 auto;border:3px solid #888;border-radius:8px;overflow:hidden;background:#333;font-size:11px;display:grid;place-items:center}
 .face img{width:100%;height:100%;display:block}.stars{color:#ffd76a;font-size:13px;height:16px;letter-spacing:1px}
 .its{display:flex;justify-content:center;gap:1px;min-height:20px;margin-top:2px}.its img{width:20px;height:20px;border-radius:3px}
+.diff{display:grid;gap:5px}.line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:15px}.line b{width:14px;text-align:center;font-size:18px;line-height:1}
+.line img{width:22px;height:22px;border-radius:3px}.line .mini{width:30px;height:30px;border:2px solid;border-radius:6px}.st{color:#ffd76a;font-size:13px}
+.gone b,.lost{color:#ff8a80}.new b,.won{color:#7ddb9a}.chg b{color:#ffd76a}.whole{color:var(--dim);font-size:13px;margin:12px 0 8px;padding-top:10px;border-top:1px solid var(--line)}.same{opacity:.35}
 .traits{margin-top:8px;color:var(--dim);font-size:13px}
 .ask{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;margin-top:14px}
 button{font:inherit;color:var(--ink);background:#2a303b;border:1px solid var(--line);border-radius:9px;padding:12px 16px;cursor:pointer}
@@ -21,23 +24,44 @@ button:hover,button.on{border-color:var(--go)}button.on{background:#2b3f5f}butto
 <header><h1>Which board is more like the top one?</h1><span class="dim" id="n"></span></header><div class="bar"><i id="bar"></i></div>
 <div id="show"></div>
 <div class="foot"><button id="back">Back</button><button id="save">Save answers</button><span class="dim" id="say"></span></div>
+<p class="dim">Left and right list what changes from the top board: <b>−</b> gone, <b>+</b> new, <b>~</b> the same champion with other stars or items.</p>
 <p class="dim">Keys: <b>1</b> left, <b>2</b> can't tell, <b>3</b> right, <b>Backspace</b> back. Go by your feel for the game: how close is it to being the same board? Your answers stay in this browser until you save them.</p>
 </main><script>
 const D=/*DATA*/null,KEY="compare_boards_2026-12-28",COST=["#9aa4b2","#9aa4b2","#3fae6a","#3d8bfd","#c65bd6","#f0b429"];
 let got={};try{got=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
 let at=D.shown.findIndex((_,i)=>!got[i]);if(at<0)at=D.shown.length;
 const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-function board(b,title){const d=el("section","board");d.append(el("h2","",title));const us=el("div","units");
-  for(const u of b.units){const x=el("div","u"),f=el("div","face");f.style.borderColor=COST[u.cost]||COST[1];
+/*DIFF*/
+function diff(a,b){                                                   // from the top board a to b
+  const less=(x,y)=>{const left=[...y];return x.filter(i=>{const k=left.indexOf(i);if(k<0)return true;left.splice(k,1);return false})};
+  const old=a.units.map(u=>({...u})),now=b.units.map((u,i)=>({u,i})),same=[],changed=[],
+    equal=(x,y)=>x.star===y.star&&!less(x.items,y.items).length&&!less(y.items,x.items).length,
+    take=ok=>{for(let k=0;k<now.length;k++){const j=old.findIndex(o=>o.name===now[k].u.name&&ok(o,now[k].u));if(j<0)continue;
+      const o=old.splice(j,1)[0],{u,i}=now.splice(k--,1)[0];if(equal(o,u))same.push(i);else changed.push({unit:u,from:o.star,less:less(o.items,u.items),more:less(u.items,o.items)})}};
+  take(equal);take((o,u)=>o.star===u.star);take(()=>true);
+  const count=t=>Object.fromEntries(t.map(x=>[x.slice(x.indexOf(" ")+1),+x.split(" ")[0]])),p=count(a.traits),q=count(b.traits);
+  return{gone:old,new:now.map(x=>x.u),changed,same,traits:[...new Set([...Object.keys(p),...Object.keys(q)])].filter(t=>p[t]!==q[t]).map(t=>`${t} ${p[t]||0} → ${q[t]||0}`)}}
+/*END*/
+function item(n){if(!D.icons[n])return el("span","",n);const i=el("img");i.src=D.icons[n];i.alt=i.title=n;return i}
+function changes(d){const t=el("div","diff"),line=(sign,cls,u,rest)=>{const r=el("div","line "+cls);r.append(el("b","",sign));
+    if(D.faces[u.name]){const i=el("img","mini");i.src=D.faces[u.name];i.alt="";i.style.borderColor=COST[u.cost]||COST[1];r.append(i)}
+    r.append(el("span","",u.name+" "),...rest);t.append(r)},stars=n=>el("span","st","★".repeat(n));
+  for(const u of d.gone)line("−","gone",u,[stars(u.star),...u.items.map(item)]);
+  for(const u of d.new)line("+","new",u,[stars(u.star),...u.items.map(item)]);
+  for(const c of d.changed){const r=[];if(c.from!==c.unit.star)r.push(stars(c.from),el("span","","→"),stars(c.unit.star));
+    if(c.less.length)r.push(el("span","lost","without"),...c.less.map(item));if(c.more.length)r.push(el("span","won","with"),...c.more.map(item));line("~","chg",c.unit,r)}
+  if(!t.childNodes.length)t.append(el("div","dim","no unit differs"));
+  if(d.traits.length)t.append(el("div","dim","Traits: "+d.traits.join(" · ")));return t}
+function board(b,title,d){const s=el("section","board");s.append(el("h2","",title));if(d){s.append(changes(d),el("div","whole","Whole board, the same units faded"))}const us=el("div","units");
+  b.units.forEach((u,at)=>{const x=el("div",d&&d.same.includes(at)?"u same":"u"),f=el("div","face");f.style.borderColor=COST[u.cost]||COST[1];
     if(D.faces[u.name]){const i=el("img");i.src=D.faces[u.name];i.alt="";f.append(i)}else f.append(el("span","",u.name));
     x.append(el("div","stars","★".repeat(u.star)),f,el("div","",u.name));const its=el("div","its");
-    for(const n of u.items){if(D.icons[n]){const i=el("img");i.src=D.icons[n];i.alt=i.title=n;its.append(i)}else its.append(el("span","",n))}
-    x.append(its);us.append(x)}
-  d.append(us,el("div","traits",b.traits.join(" · ")||"no active traits"));return d}
+    its.append(...u.items.map(item));x.append(its);us.append(x)});
+  s.append(us,el("div","traits",b.traits.join(" · ")||"no active traits"));return s}
 function draw(){const N=D.shown.length,done=Object.keys(got).length;$("n").textContent=at<N?`${at+1} of ${N}`:`${done} of ${N} answered`;$("bar").style.width=100*done/N+"%";$("back").disabled=!at;const s=$("show");s.replaceChildren();
   if(at>=N){s.append(el("section","board","All done, thank you. Press “Save answers” and tell Claude it's saved."));return}
   const q=D.shown[at],b=D.sets[q.set],[l,r]=q.turned?["C","B"]:["B","C"];s.append(board(b.A,"This board"));
-  const p=el("div","pair");p.append(board(b[l],"Left"),board(b[r],"Right"));s.append(p);const a=el("div","ask");
+  const p=el("div","pair");p.append(board(b[l],"Left",diff(b.A,b[l])),board(b[r],"Right",diff(b.A,b[r])));s.append(p);const a=el("div","ask");
   for(const [t,v] of [["Left is closer",l],["Can't tell","?"],["Right is closer",r]]){const k=el("button",got[at]===v?"on":"",t);k.onclick=()=>say(v);a.append(k)}s.append(a)}
 function say(v){got[at]=v;try{localStorage.setItem(KEY,JSON.stringify(got))}catch(e){}at++;draw();scrollTo(0,0)}
 function back(){if(at){at--;draw()}}

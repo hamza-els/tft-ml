@@ -70,3 +70,45 @@ def test_agreement_counts_clear_differences_only():
     got = agreement(answers, d, clear=.05)
     assert (got["right"], got["of"], got["unclear"]) == (1, 2, 2)                            # can't tell: no answer to compare with
     assert agreement({0: ["B", "C"]}, d)["of"] == 0                                          # answered both ways: no answer
+
+
+def differences(a, b, traits=((), ())):
+    """The page's own function, run by node."""
+    import json
+    import re
+    import shutil
+    import subprocess
+    from pathlib import Path
+    if not shutil.which("node"):
+        pytest.skip("no node")
+    page = next(p / "scripts/compare_boards.html" for p in Path(__file__).resolve().parents if (p / "scripts/compare_boards.html").exists()).read_text(encoding="utf-8")
+    code = re.search(r"/\*DIFF\*/(.*?)/\*END\*/", page, re.S).group(1)
+    boards = [{"units": u, "traits": list(t)} for u, t in zip((a, b), traits)]
+    out = subprocess.run(["node", "-e", f"{code};console.log(JSON.stringify(diff({json.dumps(boards[0])},{json.dumps(boards[1])})))"], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(out.stdout)
+
+
+def u(name, star=1, *items):
+    return {"name": name, "star": star, "items": list(items)}
+
+
+def test_the_page_lists_gone_new_and_changed_units():
+    d = differences([u("Vi", 2), u("Jinx", 1, "Red Buff"), u("Zac")], [u("Vi", 2), u("Jinx", 2, "Last Whisper"), u("Ekko")])
+    assert [x["name"] for x in d["gone"]] == ["Zac"] and [x["name"] for x in d["new"]] == ["Ekko"]
+    assert [(c["unit"]["name"], c["from"], c["unit"]["star"], c["less"], c["more"]) for c in d["changed"]] == [("Jinx", 1, 2, ["Red Buff"], ["Last Whisper"])]
+    assert d["same"] == [0]                                                                  # Vi's place on the second board
+
+
+def test_the_page_pairs_equal_copies_first():
+    d = differences([u("Vi", 1), u("Vi", 2, "Red Buff")], [u("Vi", 2, "Red Buff")])
+    assert [x["star"] for x in d["gone"]] == [1] and d["changed"] == [] and d["new"] == []
+
+
+def test_the_page_counts_an_item_held_twice():
+    d = differences([u("Vi", 1, "Red Buff", "Red Buff")], [u("Vi", 1, "Red Buff")])
+    assert d["changed"][0]["less"] == ["Red Buff"] and d["changed"][0]["more"] == []
+
+
+def test_the_page_lists_trait_changes():
+    d = differences([u("Vi")], [u("Vi")], (["4 Rock", "2 Renegade"], ["2 Rock", "3 Beach Pop"]))
+    assert sorted(d["traits"]) == ["Beach Pop 0 → 3", "Renegade 2 → 0", "Rock 4 → 2"]
