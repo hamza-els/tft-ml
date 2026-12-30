@@ -3,10 +3,11 @@ Train and score copying models from a job list, on Colab or anywhere: python col
 
 OUT_DIR/../jobs.json, for example:
     {"train": [{"size": "256x8", "epochs": 20, "seed": 0}],
-     "score": {"deeper": ["256x8", "play_v4_copy_256x8e20_0.pt"]}}
+     "score": {"deeper": ["256x8", "play_v4_copy_256x8e20_0.pt"]},
+     "space": [{"seed": 0, "epochs": 30}]}                          the board and state embedding (board_space.py)
 
-Everything finished stays in OUT_DIR (weights, copy4.jsonl = validation games, copy4_test.jsonl = test games, log.txt) and
-is not done again. A training cut off in the middle goes on from its last finished epoch.
+Everything finished stays in OUT_DIR (weights, copy4.jsonl = validation games, copy4_test.jsonl = test games, space.jsonl,
+log.txt) and is not done again. A copying model cut off in the middle goes on from its last finished epoch.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ import numpy as np
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.models.next_action.board_space import Space, exact_distance, learn, paired_distance, partners, vectors, view  # noqa: E402
 from src.models.next_action.examples import Encoder  # noqa: E402
 from src.models.next_action.free_run import play, score  # noqa: E402
 from src.models.next_action.inputs import GROUPS  # noqa: E402
@@ -47,12 +49,29 @@ def newest_save(folder: Path, name: str) -> Path | None:
     return best and best[1]
 
 
-def missing(jobs: dict, out: Path) -> tuple[list[dict], dict]:
-    """The trainings and scorings of the list that have no result yet."""
+def missing(jobs: dict, out: Path) -> tuple[list[dict], dict, list[dict]]:
+    """The trainings, scorings and embeddings of the list that have no result yet."""
     train = [j for j in jobs.get("train", []) if not (out / weights_name(j)).exists()]
     file = out / "copy4_test.jsonl"
     done = {(r["name"], r["weights"]) for r in map(json.loads, file.read_text().splitlines())} if file.exists() else set()
-    return train, {n: j for n, j in jobs.get("score", {}).items() if (n, j[1]) not in done}
+    return train, {n: j for n, j in jobs.get("score", {}).items() if (n, j[1]) not in done}, [
+        j for j in jobs.get("space", []) if not (out / f"space_v4_{j.get('seed', 0)}.pt").exists()]
+
+
+def found_first(distance, at: list[tuple], pick, within: int | None = None) -> float:
+    """
+    Share of the states `pick` whose nearest other state is a neighbouring round of the same game. at: (game, round) per
+    state; distance(i, others) -> array. The game's rounds further away take no part. within: only states at most that
+    many rounds earlier or later do, so that how far the game is gives nothing away.
+    """
+    near, right, asked = partners(at), 0, 0
+    for i in pick:
+        others = [j for j, (game, r) in enumerate(at) if j != i and (game != at[i][0] or j in near[i])
+                  and (within is None or abs(r - at[i][1]) <= within)]
+        if near[i] and others:
+            asked += 1
+            right += others[int(np.argmin(distance(i, others)))] in near[i]
+    return right / max(1, asked)
 
 
 def run_name(job: dict) -> str:
@@ -128,6 +147,32 @@ class Runner:
             old.unlink()
         self.say(f"{name} VALIDATION {model.best} " + self.short(q))
 
+    def starts(self, part: str) -> list[dict]:
+        """Every round's start as the embedding sees it, with its game, its place in the game and its board."""
+        return [{"game": n, "at": (int(r["round"][0]) - 1) * 7 + int(r["round"][1]), "board": r["start"]["board"], **view(r["start"], self.plain)}
+                for n in self.split[part] for r in self.rounds.get(n, [])]
+
+    def space(self, job: dict) -> None:
+        seed, start = job.get("seed", 0), time.time()
+        self.plain = Encoder(self.game, clock=False)
+        train, val = self.starts("train"), self.starts("val")
+        torch.manual_seed(seed)
+        model = Space(self.plain)
+        self.say(f"space {seed}: {sum(p.numel() for p in model.parameters()):,} parameters, {len(train):,} states, {len(val):,} to check, on {self.device}")
+        model = learn(model, train, val, epochs=job.get("epochs", 30), device=self.device, seed=seed,
+                      log=lambda s: self.say(f"space {seed} {s} {time.time() - start:.0f}s"))
+        boards, states = vectors(model, val)
+        at = [(v["game"], v["at"]) for v in val]
+        pick = np.random.default_rng(0).permutation(len(val))[:job.get("asked", 200)]
+        measures = {"board_vector": lambda i, js: -boards[js] @ boards[i], "state_vector": lambda i, js: -states[js] @ states[i],
+                    "exact": lambda i, js: [exact_distance(val[i]["board"], val[j]["board"]) for j in js],
+                    "paired": lambda i, js: [paired_distance(val[i]["board"], val[j]["board"], self.game) for j in js]}
+        q = {f"{name}{'_same_time' if within else ''}": found_first(d, at, pick, within) for name, d in measures.items() for within in (None, 2)}
+        np.savez(self.out / f"space_v4_{seed}_val.npz", boards=boards, states=states, game=np.array([g for g, _ in at]), at=np.array([r for _, r in at]))
+        self.write("space.jsonl", {"seed": seed, "on": "val", **model.best, **q})
+        torch.save({k: v.cpu() for k, v in model.state_dict().items()}, self.out / f"space_v4_{seed}.pt")
+        self.say(f"space {seed} VALIDATION epoch {model.best['epoch']}, nearest is a neighbouring round: " + ", ".join(f"{k} {v:.1%}" for k, v in q.items()))
+
     def score(self, name: str, size: str, weights: str) -> None:
         model = self.model(size)
         file = self.out / weights
@@ -148,11 +193,13 @@ class Runner:
 
 def main(data: Path, out: Path) -> None:
     jobs = json.loads((out.parent / "jobs.json").read_text())
-    train, scoring = missing(jobs, out)
-    if train or scoring:
+    train, scoring, spaces = missing(jobs, out)
+    if train or scoring or spaces:
         run = Runner(data, out, jobs.get("few"))
         for job in train:
             run.train(job)
+        for job in spaces:
+            run.space(job)
         for name, (size, weights) in scoring.items():
             run.score(name, size, weights)
         run.say("ALL DONE")
