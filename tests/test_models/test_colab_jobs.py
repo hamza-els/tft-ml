@@ -5,7 +5,7 @@ import json
 import numpy as np
 import torch
 
-from colab.run_jobs import found_first, main, missing, newest_save
+from colab.run_jobs import found_first, main, missing, newest_save, space_name
 
 JOBS = {"train": [{"size": "256x8", "epochs": 20, "seed": 0}, {"size": "128x4", "epochs": 20}],
         "score": {"deeper": ["256x8", "a.pt"], "smaller": ["128x4", "b.pt"]}}
@@ -47,6 +47,13 @@ def test_a_board_space_is_trained_once(tmp_path):
     assert missing(jobs, tmp_path) == ([], {}, jobs["space"])
     (tmp_path / "space_v4_0.pt").touch()
     assert missing(jobs, tmp_path) == ([], {}, [{"seed": 1}])
+
+
+def test_embeddings_with_other_lessons_have_their_own_files(tmp_path):
+    jobs = {"space": [{"seed": 0}, {"name": "rebuild"}, {"name": "graded", "graded": True, "seed": 2}]}
+    assert [space_name(j) for j in jobs["space"]] == ["space_v4_0", "space_v4_rebuild_0", "space_v4_graded_2"]
+    (tmp_path / "space_v4_rebuild_0.pt").touch()
+    assert missing(jobs, tmp_path)[2] == [jobs["space"][0], jobs["space"][2]]
 
 
 # two games of three rounds each; the vector says which game and, a little, which round

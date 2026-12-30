@@ -123,8 +123,10 @@ def _collate(views: list[dict], device) -> dict:
 class Space(nn.Module):
     """A transformer over units, items, augments, shop cards and one token per number. The first token gathers everything."""
 
-    def __init__(self, enc, width: int = 128, heads: int = 8, layers: int = 3, drop: float = 0.1, out: int = 64):
+    def __init__(self, enc, width: int = 128, heads: int = 8, layers: int = 3, drop: float = 0.1, out: int = 64, rebuild: bool = False):
+        """rebuild: with the parts that read a board back from its numbers (board_edits.Lessons); where units stand then doesn't count for the board."""
         super().__init__()
+        self.numbers = len(NUMBERS)
         self.names, self.hex = Names(enc, width), nn.Embedding(29, width, padding_idx=0)
         self.first, self.which, self.value = nn.Embedding(2, width), nn.Embedding(len(NUMBERS), width), nn.Parameter(torch.empty(len(NUMBERS), width))
         for w in (self.hex.weight, self.first.weight, self.which.weight, self.value):
@@ -135,6 +137,11 @@ class Space(nn.Module):
         self.out = nn.ModuleList(nn.Linear(width, out) for _ in range(2))                       # board, state
         self.answer = nn.ModuleList(nn.Linear(width, n) for n in (len(enc.units), 5, len(enc.items), len(enc.augments), len(NUMBERS)))
         self.sharp = nn.Parameter(torch.tensor(math.log(10.0)))
+        self.back = None
+        if rebuild:
+            champions, wide = max(enc.units.values()) + 1, 2 * width
+            self.back = nn.ModuleDict({"open": nn.Sequential(nn.Linear(out, wide), nn.GELU()), "there": nn.Linear(wide, 2 * champions), "who": nn.Linear(width, wide),
+                                       "star": nn.Sequential(nn.GELU(), nn.Linear(wide, 5)), "held": nn.Sequential(nn.GELU(), nn.Linear(wide, max(enc.items.values()) + 1))})
 
     def encode(self, b, board: bool):
         """What each token knows after looking around. board: only the units on the board are there."""
@@ -143,11 +150,19 @@ class Space(nn.Module):
         no_number = torch.ones(n, size, dtype=torch.bool, device=tok.device) if board else ~b["has"]
         if board:
             pad = pad | (tok[..., 0] != BOARD)
+            if self.back is not None:
+                tok = torch.cat([tok[..., :HEX], torch.zeros_like(tok[..., HEX:])], -1)
         x = torch.cat([self.first.weight[int(not board)].expand(n, 1, -1), self.which.weight + b["num"][..., None] * self.value, self.names.tokens(tok) + self.hex(tok[..., HEX])], 1)
         return self.norm(self.look(x, src_key_padding_mask=torch.cat([torch.zeros_like(no_number[:, :1]), no_number, pad], 1)))
 
     def vector(self, seen, board: bool):
         return nn.functional.normalize(self.out[int(not board)](seen[:, 0]), dim=-1)
+
+    def rebuilt(self, vector, at, champion):
+        """From board vectors: (board, 1st / 2nd copy, champion) is there, and for the units (board `at`, champion) their star and items."""
+        opened = self.back["open"](vector * vector.shape[-1] ** 0.5)
+        unit = opened[at] + self.back["who"](self.names.units(champion))
+        return self.back["there"](opened).view(len(vector), 2, -1), self.back["star"](unit), self.back["held"](unit)
 
     def fill(self, seen, ids, nums):
         """The summed loss of the hidden IDs (example, token, column, ID) and numbers (example, which, value), and how many there were."""
@@ -174,7 +189,7 @@ def vectors(model: Space, views: list[dict], batch: int = 512) -> tuple[np.ndarr
     return np.concatenate(out[0]), np.concatenate(out[1])
 
 
-def _losses(model: Space, pairs: list[tuple[dict, dict]], rng, device, share: float, giveaway: float):
+def _losses(model: Space, pairs: list[tuple[dict, dict]], rng, device, share: float, giveaway: float, board_weight: float = 1.0):
     """(fill-in loss, neighbour loss, share of states that find their neighbour first) of pairs of neighbouring states."""
     both = [p[0] for p in pairs] + [p[1] for p in pairs]
     ids, nums, hidden = [], [], []
@@ -192,9 +207,9 @@ def _losses(model: Space, pairs: list[tuple[dict, dict]], rng, device, share: fl
     right = (me + len(pairs)) % len(both)
     other = (game[:, None] == game[None]) & (right[:, None] != me[None])                         # neither itself nor other rounds of its game are wrong answers
     near, found = 0, []
-    for v in (model.vector(model.encode(_collate(both, device), True), True), model.vector(seen, False)):
+    for v, weight in ((model.vector(model.encode(_collate(both, device), True), True), board_weight), (model.vector(seen, False), 1.0)):
         s = (v @ v.T * model.sharp.exp().clamp(max=50)).masked_fill(other, -1e4)
-        near = near + nn.functional.cross_entropy(s, right) / 2
+        near = near + weight * nn.functional.cross_entropy(s, right) / 2
         found.append((s.argmax(1) == right).float().mean().item())
     return loss / max(1, n), near, found
 
@@ -204,8 +219,11 @@ def _pairs(views: list[dict], near: list[list[int]], order, rng) -> list[tuple[d
 
 
 def learn(model: Space, train: list[dict], val: list[dict], epochs: int = 20, batch: int = 256, lr: float = 1e-3, device: str = "cuda", seed: int = 0,
-          share: float = 0.3, giveaway: float = 0.8, log=None) -> Space:
-    """train / val: views with "game" and "at" (the round's number in its game). Keeps the epoch with the lowest validation loss (model.best)."""
+          share: float = 0.3, giveaway: float = 0.8, log=None, board_weight: float = 1.0, lessons=None) -> Space:
+    """
+    train / val: views with "game" and "at" (the round's number in its game). Keeps the epoch with the lowest validation loss (model.best).
+    board_weight: of telling neighbouring rounds by the board. lessons(model, views, rng, device): one more loss (board_edits.Lessons).
+    """
     model = model.to(device)
     near, near_val = (partners([(v["game"], v["at"]) for v in x]) for x in (train, val))
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
@@ -216,15 +234,18 @@ def learn(model: Space, train: list[dict], val: list[dict], epochs: int = 20, ba
         model.train()
         pairs = _pairs(train, near, rng.permutation(len(train)), rng)
         for i in range(0, len(pairs), batch):
-            fill, together, _ = _losses(model, pairs[i:i + batch], rng, device, share, giveaway)
+            fill, together, _ = _losses(model, pairs[i:i + batch], rng, device, share, giveaway, board_weight)
+            loss = fill + together
+            if lessons:
+                loss = loss + lessons(model, [a for a, _ in pairs[i:i + batch]], rng, device)
             opt.zero_grad(set_to_none=True)
-            (fill + together).backward()
+            loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             opt.step()
             plan.step()
-        now = {"epoch": epoch + 1, **check(model, val, near_val, device, batch, share, giveaway)}
+        now = {"epoch": epoch + 1, **check(model, val, near_val, device, batch, share, giveaway, board_weight, lessons)}
         if log:
-            log(f"epoch {epoch + 1}: val loss {now['val_loss']:.3f} (fill in {now['fill']:.3f}), neighbour found first by board {now['board_found']:.3f}, state {now['state_found']:.3f}")
+            log(f"epoch {epoch + 1}: val loss {now['val_loss']:.3f} (fill in {now['fill']:.3f}), neighbour found first by board {now['board_found']:.3f}, state {now['state_found']:.3f}" + (f", lessons {now['lessons']:.3f}" if lessons else ""))
         if best is None or now["val_loss"] < best["val_loss"]:
             best, kept = now, copy.deepcopy(model.state_dict())
     model.load_state_dict(kept)
@@ -233,14 +254,15 @@ def learn(model: Space, train: list[dict], val: list[dict], epochs: int = 20, ba
 
 
 @torch.no_grad()
-def check(model: Space, views: list[dict], near: list[list[int]], device, batch: int, share: float, giveaway: float) -> dict:
+def check(model: Space, views: list[dict], near: list[list[int]], device, batch: int, share: float, giveaway: float, board_weight: float = 1.0, lessons=None) -> dict:
     """The same pairs and hidden parts every time."""
     model.eval()
     rng = np.random.default_rng(0)
     pairs, got, size = _pairs(views, near, rng.permutation(len(views)), rng), [], []
     for i in range(0, len(pairs), batch):
         some = pairs[i:i + batch]
-        fill, together, found = _losses(model, some, rng, device, share, giveaway)
-        got.append([(fill + together).item(), fill.item(), *found])
+        fill, together, found = _losses(model, some, rng, device, share, giveaway, board_weight)
+        more = lessons(model, [a for a, _ in some], rng, device).item() if lessons else 0.0
+        got.append([(fill + together).item() + more, fill.item(), *found, more])
         size.append(len(some))
-    return dict(zip(("val_loss", "fill", "board_found", "state_found"), map(float, np.average(got, axis=0, weights=size))))
+    return dict(zip(("val_loss", "fill", "board_found", "state_found", "lessons"), map(float, np.average(got, axis=0, weights=size))))

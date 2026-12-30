@@ -4,7 +4,8 @@ Train and score copying models from a job list, on Colab or anywhere: python col
 OUT_DIR/../jobs.json, for example:
     {"train": [{"size": "256x8", "epochs": 20, "seed": 0}],
      "score": {"deeper": ["256x8", "play_v4_copy_256x8e20_0.pt"]},
-     "space": [{"seed": 0, "epochs": 30}]}                          the board and state embedding (board_space.py)
+     "space": [{"seed": 0, "epochs": 30},                           the board and state embedding (board_space.py)
+               {"name": "graded", "graded": true}]}                 the same with the board rebuilt from its numbers, and graded changes (board_edits.py)
 
 Everything finished stays in OUT_DIR (weights, copy4.jsonl = validation games, copy4_test.jsonl = test games, space.jsonl,
 log.txt) and is not done again. A copying model cut off in the middle goes on from its last finished epoch.
@@ -23,6 +24,8 @@ import numpy as np
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.models.next_action.board_checks import by_boards, by_model, edited, far_and_near_rounds, ordered_ends, same_comp, share_right  # noqa: E402
+from src.models.next_action.board_edits import Company, Lessons, board_only, board_tokens  # noqa: E402
 from src.models.next_action.board_space import Space, exact_distance, learn, paired_distance, partners, vectors, view  # noqa: E402
 from src.models.next_action.examples import Encoder  # noqa: E402
 from src.models.next_action.free_run import play, score  # noqa: E402
@@ -33,6 +36,7 @@ from src.models.next_action.training import fit  # noqa: E402
 from src.models.next_action.whole_rounds import counts  # noqa: E402
 from src.state.game_data import load_game_data  # noqa: E402
 
+VAL_ROUNDS = 200                                                    # whose ends are played for the embedding's questions
 SHOWN = ("guess", "top3", "guess_no_end", "board", "units", "items", "alone", "gold", "rolls", "his_rolls")
 
 
@@ -55,7 +59,7 @@ def missing(jobs: dict, out: Path) -> tuple[list[dict], dict, list[dict]]:
     file = out / "copy4_test.jsonl"
     done = {(r["name"], r["weights"]) for r in map(json.loads, file.read_text().splitlines())} if file.exists() else set()
     return train, {n: j for n, j in jobs.get("score", {}).items() if (n, j[1]) not in done}, [
-        j for j in jobs.get("space", []) if not (out / f"space_v4_{j.get('seed', 0)}.pt").exists()]
+        j for j in jobs.get("space", []) if not (out / f"{space_name(j)}.pt").exists()]
 
 
 def found_first(distance, at: list[tuple], pick, within: int | None = None) -> float:
@@ -76,6 +80,10 @@ def found_first(distance, at: list[tuple], pick, within: int | None = None) -> f
 
 def run_name(job: dict) -> str:
     return f"{job['size']}e{job['epochs']}_{job.get('seed', 0)}"
+
+
+def space_name(job: dict) -> str:
+    return "_".join(["space_v4", *([job["name"]] if "name" in job else []), str(job.get("seed", 0))])
 
 
 def weights_name(job: dict) -> str:
@@ -153,25 +161,77 @@ class Runner:
                 for n in self.split[part] for r in self.rounds.get(n, [])]
 
     def space(self, job: dict) -> None:
-        seed, start = job.get("seed", 0), time.time()
+        name, seed, start, more = space_name(job), job.get("seed", 0), time.time(), {}
         self.plain = Encoder(self.game, clock=False)
         train, val = self.starts("train"), self.starts("val")
+        if "name" in job:
+            company = Company([t for v in train if len(t := board_only(v["tok"]))], self.plain)
+            ends = [self.order(part, n) if job.get("graded") else [] for part, n in (("train", job.get("rounds", 800)), ("val", VAL_ROUNDS))]
+            more = {"board_weight": 0.3, "lessons": Lessons(self.plain, company, bool(job.get("graded")), *ends)}
         torch.manual_seed(seed)
-        model = Space(self.plain)
-        self.say(f"space {seed}: {sum(p.numel() for p in model.parameters()):,} parameters, {len(train):,} states, {len(val):,} to check, on {self.device}")
+        model = Space(self.plain, rebuild="name" in job)
+        self.say(f"{name}: {sum(p.numel() for p in model.parameters()):,} parameters, {len(train):,} states, {len(val):,} to check, on {self.device}")
         model = learn(model, train, val, epochs=job.get("epochs", 30), device=self.device, seed=seed,
-                      log=lambda s: self.say(f"space {seed} {s} {time.time() - start:.0f}s"))
+                      log=lambda s: self.say(f"{name} {s} {time.time() - start:.0f}s"), **more)
         boards, states = vectors(model, val)
         at = [(v["game"], v["at"]) for v in val]
         pick = np.random.default_rng(0).permutation(len(val))[:job.get("asked", 200)]
         measures = {"board_vector": lambda i, js: -boards[js] @ boards[i], "state_vector": lambda i, js: -states[js] @ states[i],
                     "exact": lambda i, js: [exact_distance(val[i]["board"], val[j]["board"]) for j in js],
                     "paired": lambda i, js: [paired_distance(val[i]["board"], val[j]["board"], self.game) for j in js]}
-        q = {f"{name}{'_same_time' if within else ''}": found_first(d, at, pick, within) for name, d in measures.items() for within in (None, 2)}
-        np.savez(self.out / f"space_v4_{seed}_val.npz", boards=boards, states=states, game=np.array([g for g, _ in at]), at=np.array([r for _, r in at]))
-        self.write("space.jsonl", {"seed": seed, "on": "val", **model.best, **q})
-        torch.save({k: v.cpu() for k, v in model.state_dict().items()}, self.out / f"space_v4_{seed}.pt")
-        self.say(f"space {seed} VALIDATION epoch {model.best['epoch']}, nearest is a neighbouring round: " + ", ".join(f"{k} {v:.1%}" for k, v in q.items()))
+        q = {f"{m}{'_same_time' if within else ''}": found_first(d, at, pick, within) for m, d in measures.items() for within in (None, 2)}
+        if more:
+            q.update({f"read back {k}": v for k, v in more["lessons"].stats(model, val, self.device).items()})
+            q.update(self.questions(model, val, company))
+        np.savez(self.out / f"{name}_val.npz", boards=boards, states=states, game=np.array([g for g, _ in at]), at=np.array([r for _, r in at]))
+        self.write("space.jsonl", {"name": name, "seed": seed, "on": "val", **model.best, **q})
+        torch.save({k: v.cpu() for k, v in model.state_dict().items()}, self.out / f"{name}.pt")
+        self.say(f"{name} VALIDATION epoch {model.best['epoch']}, nearest is a neighbouring round: " + ", ".join(f"{k} {v:.1%}" for k, v in q.items() if isinstance(v, float)))
+
+    def questions(self, model, val: list[dict], company) -> dict:
+        """The model, the exact count and the paired units on the same questions, all from validation games."""
+        rng = np.random.default_rng(0)
+        states = [{"game": v["game"], "at": v["at"], "tok": t} for v in val if len(t := board_only(v["tok"]))]
+        asked = {**edited([states[i]["tok"] for i in rng.permutation(len(states))[:600]], company, rng), "same comp 5-9 rounds later": same_comp(states, rng, 400),
+                 "next round before 3 later": far_and_near_rounds(states, rng, 600), "end more like the real one": self.order("val", VAL_ROUNDS)}
+        measures = {"learnt": by_model(model), "exact": by_boards(exact_distance, self.plain, self.game), "paired": by_boards(paired_distance, self.plain, self.game)}
+        q = {}
+        for what, some in asked.items():
+            if some:
+                q[what] = {m: share_right(some, d) for m, d in measures.items()}
+                self.say(f"  {what} ({len(some)}): " + ", ".join(f"{m} {v:.1%}" for m, v in q[what].items()))
+        return q
+
+    def ends(self, part: str, n: int, plays: int = 4) -> list[dict]:
+        """Ends the copying model reaches from n round starts, drawn by chance, beside the player's real one (the next round's start). Kept in OUT_DIR."""
+        file = self.out / f"ends_{part}_{n}.pkl"
+        if not file.exists():
+            weights = "play_v4_copy_256x4e20_0.pt"
+            model = self.model("256x4")
+            model.load_state_dict(torch.load(self.data / "weights" / weights, map_location="cpu"))
+            model.to(self.device).eval()
+            rounds = [r for g in self.split[part] for r in self.rounds.get(g, []) if r["clean"] and r["next"]]
+            rounds = [rounds[i] for i in np.random.default_rng(0).permutation(len(rounds))[:n]]
+            draw, out, start = np.random.default_rng(1), [], time.time()
+            for a in range(0, len(rounds), 100):
+                some = [r for r in rounds[a:a + 100] for _ in range(plays)]
+                ran = play(some, lambda V: scores_of(model, V, batch=1024), self.enc, self.game, more=self.more, draw=draw, luck=[a + i // plays for i in range(len(some))])
+                out += [{"game": r["game"], "round": r["round"], "real": r["next"], "ends": [o["round"].row for o in ran[i * plays:(i + 1) * plays]]}
+                        for i, r in enumerate(rounds[a:a + 100])]
+                self.say(f"ends {part}: {len(out)} of {len(rounds)} rounds, {time.time() - start:.0f}s")
+            file.write_bytes(pickle.dumps(out))
+        return pickle.loads(file.read_bytes())
+
+    def order(self, part: str, n: int, each: int = 4) -> list[tuple]:
+        """At most `each` pairs of ends a round, as tokens: (real, nearer, farther)."""
+        rng, out = np.random.default_rng(2), []
+        for r in self.ends(part, n):
+            pairs = ordered_ends(r["real"]["board"], [e["board"] for e in r["ends"]], self.game)
+            for i in rng.permutation(len(pairs))[:each]:
+                boards = [board_tokens({"board": b}, self.plain) for b in pairs[i]]
+                if all(map(len, boards)):
+                    out.append(tuple(boards))
+        return out
 
     def score(self, name: str, size: str, weights: str) -> None:
         model = self.model(size)
