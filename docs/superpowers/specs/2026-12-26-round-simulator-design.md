@@ -162,3 +162,16 @@ Reward = minus the distance to the player's round, nothing else; the distance co
 - **Checked before (160 training rounds, flagship):** doing nothing 1.06, likeliest play 0.84, best of 16 tries 0.46; the best try by this distance also has the better board (72.5 against 45.7%).
 - **Known faults:** a wrong extra move costs a bit more than a missing one, so it leans towards fewer moves; only his way of playing the round counts as right; tries past his last shop see other shops than he would have.
 - **Run:** `~/tft_data/set19/judge/rl_state.py`, 128 rounds x 16 tries, 100 to 200 updates, copying loss beside it as before.
+
+**Result (2026-12-30, one run, 100 updates in 66 min, card up to 66 C; ended by its rule, though its last check was the best).** 480 validation rounds not used for choosing, flagship -> new, 95% interval over the 40 games:
+
+| | Flagship | Combined reward (night before) | Distance alone |
+|---|---|---|---|
+| Distance | 0.880 | - | **0.795** (-0.114 to -0.056) |
+| Board F1 | 40.2 | **44.1** | 41.7 (-1.3 to +4.2 points) |
+| Units F1 | 54.2 | 54.9 | 56.1 (-0.1 to +4.1) |
+| Items F1 | 44.1 | 43.0 | 45.4 (-1.8 to +4.7) |
+| Gold against his | -7.0 | -5.8 | -2.1 |
+| Left alone when he did | 83.9 | 78.0 | 86.2 |
+
+Rolls 4.0 -> 2.6 (he 1.5), moves 10.1 -> 7.8 (he 9.5: now too few), first guess 60.4 -> 59.5%. Nearer in every part but unused items; most in gold and XP. Against the combined reward no board, units or items difference is beyond chance. Most of the gain came in the first 30 updates. Weights `play_v4_state_0.pt`, `rl_state.{json,npz}`, `rl_state_cmp.py`.
