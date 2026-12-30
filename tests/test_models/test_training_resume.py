@@ -79,3 +79,12 @@ def test_a_save_of_another_training_is_refused(enc, tmp_path):
         _train(enc, tmp_path / "run.pt", stop_after=2)
     with pytest.raises(ValueError, match="another training"):
         _train(enc, tmp_path / "run.pt", epochs=9)
+
+
+def test_weight_decay_can_be_set_and_is_a_hundredth_otherwise(enc):
+    def size(**k):
+        torch.manual_seed(3)
+        model = fit(Transformer(enc, width=16, heads=2, layers=1), _examples(enc, 40, 0), _examples(enc, 16, 1), epochs=2, batch=8, device="cpu", lr=1e-2, **k)
+        return sum(p.square().sum().item() for p in model.parameters())
+    assert size() == size(wd=0.01)
+    assert size(wd=5.0) < size()
