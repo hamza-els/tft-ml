@@ -37,6 +37,8 @@ Only the new set counts now. The full-frame Set 18 VODs were deleted on 2026-12-
 - Action lists hold notes that are no actions: `phantom` (drawn, never there) and `misread` (`name` None, `was` / `is`): `actions.put_right(rows, actions)` applies them.
 - Hand labels: 7,454 -> 7,450 of 7,504 right, so single pictures are read no better. Three labels under a "Field in Combat" tooltip are wrong (listed in the design) and taught the unit model "tooltip = Kennen": correct them before training it again.
 - Training data for single decisions: `~/tft_data/datasets/next_action_v4` (`~/tft_data/set19/inputs/prep4.py`; same split as v3, 117,608 decisions); `next_action_v3` stays for the comparison page.
+- **Copying model retrained on it, four sizes (2026-12-29): no gain.** 49 test games, first guess old 60.9 / 60.5% -> 61.2%, board score 41.7 / 42.8 -> 41.6%; 128x4, 384x4 and 256x8 can't be told apart from 256x4, which stays (`play_v4_copy_256x4e20_0.pt`). Table: `docs/superpowers/specs/2026-12-26-next-action-design.md`.
+- **Training runs on Colab since 2026-12-29 (Hamza; the laptop overheats, its card gets stuck, and it was lost when the plug was pulled):** Drive folder "TFT Colab": write `jobs.json`, rebuild the package after code or data changes (`python colab/make_bundle.py "G:/My Drive/TFT Colab"`), start through the `colab` connector (`open_colab_browser_connection`; he picks T4 and allows Drive) or he presses Run all in `tft_training.ipynb`. Finished jobs are skipped, cut-off ones go on from the last epoch.
 
 **Last accuracy round before the full collection run (Hamza, 2026-12-25; log `docs/superpowers/plans/2026-12-25-overnight.md`).** The plan: collect data only, frames deleted once a VOD is read. Nothing of Set 19 is deleted without his word.
 

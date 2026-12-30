@@ -87,3 +87,19 @@ All new inputs, copying, one run each, 49 test games:
 Matching minus random: first guess +0.7 (-0.4..+1.9), board -0.4 (-2.7..+2.1); validation +0.2 and -2.4. Everything minus random: first guess +1.7 (+0.9..+2.5). So the noisy rounds are worth keeping, and more games help more than cleaner ones.
 The finished models guess no worse on test rounds whose replay does not match (63.6 against 60.9%). Not covered: misreads that are the same at a round's start and end.
 Scripts `~/tft_data/set19/inputs/{queue_noise,noise_free}.py` (`run3.py 0 all@clean all@random`), `~/tft_data/set19/judge/noise.py`.
+
+### The corrected actions and the model's size (2026-12-29): neither moves it
+
+Copying model, all inputs, `next_action_v4` (actions of 2026-12-29; 94,946 training decisions, 40 validation and 49 test games, same split as v3). One run each, same recipe (20 epochs at most, lr 2e-3, stop after 5 without gain). The old flagship learnt from the v3 actions; all are scored on the v4 test games (12,172 decisions, 1,242 rounds):
+
+| Model | Parameters | Val loss | Val first guess | Test first guess | Test board | Units | Items | Rolls (his 1.8) | Gold against his |
+|---|---|---|---|---|---|---|---|---|---|
+| Old flagship 256x4, seeds 0 / 1 | 3.0M | | | 60.9 / 60.5% | 41.7 / 42.8% | 52.9 / 54.8% | 39.5 / 40.4% | 4.0 / 4.1 | -5.0 / -4.4 |
+| 256x4 | 3.0M | 1.197 | 60.4% | 61.2% | 41.6% | 54.6% | 40.5% | 4.1 | -5.5 |
+| 128x4 | 0.8M | 1.230 | 58.9% | 61.6% | 43.7% | 55.3% | 39.6% | 5.0 | -6.8 |
+| 384x4 | 6.6M | 1.193 | 60.2% | 61.6% | 39.9% | 54.3% | 39.2% | 3.6 | -4.0 |
+| 256x8 (on Colab) | 5.1M | 1.200 | 59.8% | 60.7% | 41.7% | 55.5% | 39.6% | 3.9 | -4.0 |
+
+95% intervals over the test games: new against old 256x4 first guess +0.3 (-0.7..+1.3) and +0.8 (-0.3..+1.9), board -0.1 (-2.2..+2.0) and -1.2 (-3.3..+0.9). Against 256x4: 128x4 first guess +0.4 (-0.9..+1.6), board +2.1 (-0.2..+4.4); 384x4 +0.4 (-0.5..+1.2), board -1.7 (-3.3..-0.1); 256x8 -0.5 (-1.6..+0.6), board +0.1 (-1.6..+2.0).
+Validation and test disagree on 128x4, so with one run each the sizes can't be told apart; larger ones bring nothing. 256x4 stays (chosen on validation). Runs differ by up to ~1 point by seed alone.
+Training on Colab: `colab/` (README in its docstrings; Drive folder "TFT Colab"); a T4 needs 87 s an epoch for 256x8, the laptop's card 67 s. Scripts `~/tft_data/set19/inputs/{run4,queue4,score4,size4}.py`.
