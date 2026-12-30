@@ -7,6 +7,7 @@ from src.models.next_action.examples import Encoder
 from src.models.next_action.free_run import play, score
 from src.models.next_action.models import Transformer, collate, loss_of, scores_of
 from src.models.next_action.replay import his_rounds
+from src.models.next_action.replay import replay
 from src.models.next_action.whole_rounds import advantages, copying_push, counts, learn, pooled, rewards, tries, tries_loss, with_goal
 from test_models.test_free_run import likes, row, rounds
 
@@ -150,3 +151,35 @@ def test_learns_to_play_his_round(game, enc):
     got = learn(model, rs, [], enc, game, updates=60, per=4, n=8, lr=3e-3, copy=0.0, gold=0.02, seed=0, device="cpu")
     out = play(rs, lambda E: scores_of(model, E), enc, game)[0]
     assert counts(rs[0], out).tolist() == [1, 1, 1, 1, 1, 1, 0, 0, 0, 0] and np.mean(got["board"][-5:]) > np.mean(got["board"][:5]) + 0.2
+
+
+def test_a_board_further_from_his_is_told_apart_and_the_same_one_is_at_zero(game, enc):
+    from src.models.next_action.judge import boards_apart
+    rs = with_goal(rounds(game), game)
+    out = play(rs * 6, lambda E: [np.zeros(len(e["keys"])) for e in E], enc, game, draw=np.random.default_rng(0), luck=[0] * 6)
+    out[2] = out[5] = {"round": replay(rs[0], game, until=float("inf"))[0]}              # his own round
+    asked = []
+
+    def learnt(a, b):
+        asked.append(len(a))
+        return np.array([0.0 if np.array_equal(x, y) else 0.4 for x, y in zip(a, b)])
+    got = boards_apart(rs, [out], learnt, enc, game)
+    same = [counts(rs[0], o)[:3].tolist() == [1, 1, 1] for o in out]
+    assert got.shape == (1, 6) and [v == 0 for v in got[0]] == same and 0 < sum(same) < 6
+    assert len(asked) <= 1 and sum(asked) < 6                                          # equal boards are measured once
+
+
+def test_the_distance_joins_the_reward_and_learning_can_be_ended_early(game, enc):
+    rs, said = with_goal(rounds(game), game), []
+
+    def learnt(apart, weight, enough=None):
+        model = small(enc)
+        told = learn(model, rs, [], enc, game, updates=6, per=1, n=4, copy=0.0, seed=0, device="cpu", check=lambda m: 0.0, every=2, apart=apart, far=weight, enough=enough)
+        return told, torch.cat([p.detach().flatten() for p in model.parameters()])
+    plain, a = learnt(None, 0.0)
+    zero, b = learnt(lambda now, got: np.ones((len(now), len(got[0]))), 0.0)
+    told, c = learnt(lambda now, got: np.ones((len(now), len(got[0]))), 0.5)
+    assert zero["reward"] == plain["reward"] and told["apart"] == [1.0] * 6
+    assert np.allclose(np.array(told["reward"][:1]), np.array(plain["reward"][:1]) - 0.5)
+    short, _ = learnt(None, 0.0, enough=lambda t: said.append(len(t["reward"])) or len(t["reward"]) >= 4)
+    assert len(short["reward"]) == 4 and said == [0, 2, 4]

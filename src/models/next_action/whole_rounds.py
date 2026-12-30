@@ -28,7 +28,7 @@ def with_goal(rounds: list[dict], game) -> list[dict]:
     for r in rounds:
         start, his = Round(r["start"], game, r["world"]).row, replay(r, game, until=float("inf"))[0].row
         before = {part: of(start) for part, of in PARTS.items()}
-        out.append({**r, "goal": {"before": before, "change": {part: _change(before[part], of(his)) for part, of in PARTS.items()}, "gold": his["gold"]}})
+        out.append({**r, "goal": {"before": before, "change": {part: _change(before[part], of(his)) for part, of in PARTS.items()}, "gold": his["gold"], "board": his["board"]}})
     return out
 
 
@@ -108,14 +108,17 @@ def copying_push(model, examples: list[dict], share: float, batch: int = 128) ->
 
 
 def learn(model, rounds: list[dict], examples: list[dict], enc, game, more: dict | None = None, updates: int = 100, per: int = 32, n: int = 8,
-          lr: float = 3e-4, copy: float = 0.3, parts=WEIGHTS, quiet: float = QUIET, gold: float = GOLD, copy_batch: int = 512, seed: int = 0, device: str = "cuda", check=None, every: int = 20, log=None) -> dict:
+          lr: float = 3e-4, copy: float = 0.3, parts=WEIGHTS, quiet: float = QUIET, gold: float = GOLD, copy_batch: int = 512, seed: int = 0, device: str = "cuda", check=None, every: int = 20, log=None,
+          apart=None, far: float = 0.0, enough=None) -> dict:
     """
     rounds: with_goal(...). Each update: `per` rounds, n tries each, beside `copy` times the copying loss on `copy_batch` examples.
     check: model -> a number, asked before the first update and after every `every`; the model that does best there is kept.
+    apart: (rounds, their tries) -> how far each try ends from his board (judge.boards_apart), `far` times that is off the reward.
+    enough: what was told so far -> True to end, asked after each check.
     """
     model.to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.0)
-    rng, waiting, told = np.random.default_rng(seed), [], {"reward": [], "board": [], "gold": [], "rolls": [], "check": []}
+    rng, waiting, told = np.random.default_rng(seed), [], {"reward": [], "board": [], "gold": [], "rolls": [], "check": [], "apart": []}
     best, kept, f = -float("inf"), None, None
     size = np.maximum(1.0, [2 * np.mean([sum(r["goal"]["change"][part].values()) for r in rounds]) for part in PARTS])
     for step in range(updates + 1):
@@ -124,6 +127,8 @@ def learn(model, rounds: list[dict], examples: list[dict], enc, game, more: dict
             told["check"].append((step, now))
             if now > best:
                 best, kept = now, copying.deepcopy(model.state_dict())
+            if enough and enough(told):
+                break
         if step == updates:
             break
         while len(waiting) < per:
@@ -133,6 +138,10 @@ def learn(model, rounds: list[dict], examples: list[dict], enc, game, more: dict
         c = np.array([[counts(r, o) for o in g] for r, g in zip(now, got)])
         f = pooled(c) if f is None else 0.9 * f + 0.1 * pooled(c)
         worth = rewards(c, f, size, parts, quiet, gold)
+        if apart:
+            away = apart(now, got)
+            worth = worth - far * away
+            told["apart"].append(float(away.mean()))
         opt.zero_grad(set_to_none=True)
         model.eval()
         tries_loss(model, [o for g in got for o in g], advantages(worth).ravel(), backward=True)

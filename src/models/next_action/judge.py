@@ -91,6 +91,29 @@ def ends_of(rounds: list[dict], scores, enc, plain, game, plays: int, more: dict
     return out
 
 
+def boards_apart(rounds: list[dict], tries: list[list[dict]], distance, plain, game) -> np.ndarray:
+    """
+    (rounds, tries): how far each try's board ends from his (whole_rounds.with_goal), 0 = the same units, about 1 = an unrelated board.
+    Half is pairing up the units, half the learnt distance (board_checks.by_model). Equal boards of a round are measured once.
+    """
+    out, asked = np.zeros((len(rounds), len(tries[0]))), {}
+    for i, (r, played) in enumerate(zip(rounds, tries)):
+        his, mine = {"board": r["goal"]["board"], "bench": []}, board_tokens({"board": r["goal"]["board"], "bench": []}, plain)
+        for k, o in enumerate(played):
+            tok = board_tokens({"board": o["round"].row["board"], "bench": []}, plain)
+            key = (i, *sorted(map(tuple, tok.tolist())))
+            if key in asked:
+                asked[key][0].append((i, k))
+            else:
+                asked[key] = ([(i, k)], mine, tok, paired_distance(his["board"], o["round"].row["board"], game) / PAIRED / 2)
+    both = [v for v in asked.values() if len(v[1]) and len(v[2]) and v[3] > 0]
+    learnt = {id(v): max(0.0, float(d)) / LEARNT / 2 for v, d in zip(both, distance([v[1] for v in both], [v[2] for v in both]))} if both else {}
+    for v in asked.values():
+        for at in v[0]:
+            out[at] = v[3] + learnt.get(id(v), 0.5 * (len(v[1]) != len(v[2]) and not (len(v[1]) and len(v[2]))))
+    return out
+
+
 def add_learnt(data: list[dict], distance) -> None:
     """The learnt half of the board distance (board_checks.by_model); an empty board is as far as an unrelated one."""
     a, b, at = [], [], []
