@@ -122,3 +122,19 @@ so the sizes are nested. The 15 validation games per seed are the same for every
 ## A round goes on to the next round's start (Hamza, 2026-12-28)
 
 Target and check are the start of the next round, not the last planning frame; numbers in `2026-12-28-round-judge-design.md`. Item scores from before are against the old, incomplete targets: don't compare across.
+
+## How many rounds and tries per update (2026-12-30, measured on the flagship, nothing trained)
+
+Each of 512 training rounds played 32 times (reward 2); its own gradient made with its first 4 / 8 / 16 / 32 tries. Expected agreement (cosine) of two independent updates, from what different rounds' gradients share; checked directly on random halves of 256 rounds (0.25 / 0.41 / 0.63 / 0.72 against 0.23 / 0.40 / 0.61 / 0.70 expected):
+
+| tries | 32 rounds | 64 | 128 | 256 |
+|---|---|---|---|---|
+| 8 | 0.08 | 0.14 | 0.25 | 0.40 |
+| 16 | 0.16 | 0.28 | 0.44 | 0.61 |
+| 32 | 0.22 | 0.37 | 0.54 | 0.70 |
+
+- 32 x 8 (all runs so far) is almost only noise per update; those runs lived off the average over many updates. 90% ranges are wide (32 x 8: 0.03-0.13, 128 x 16: 0.31-0.55).
+- For the same number of plays, more rounds or more tries come out about even (32 x 32: 0.22, 128 x 8: 0.25). Plays needed for an agreement of 0.5: 3,082 / 2,630 / 3,543 with 8 / 16 / 32 tries, not told apart.
+- A tenth of the rounds makes ~70% of the noise.
+- 19 ms a play on the laptop, playing takes ~5x as long as the gradients. Policy part only, raw gradient, every 16th weight.
+Scripts `~/tft_data/set19/judge/rl_noise.py`, `rl_noise2.py`.
