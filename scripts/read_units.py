@@ -189,6 +189,48 @@ def read_slots_pass(rows: list[dict], load, reader, fresh: set = frozenset()) ->
     return n
 
 
+def read_row_units(row: dict, frame, reader, planned: bool, away: bool = False) -> str:
+    """
+    The units and what goes with them, off one opened frame into its row: "read" (board and bench) or "bench".
+    planned: the rows say it is his own board in planning; away: a fight on another board.
+    """
+    if not planned:
+        row["bench_raw"] = reader.read(frame, bench_only=True)
+        if away:
+            row["bench_away"] = True
+        return "bench"
+    # Re-checked on the frame: states extracted before the "Combat"
+    # banner check existed still count those frames as planning.
+    pve = pve_round(row.get("stage"), row.get("round_num"))
+    far_half_clear = is_planning(frame)                  # the usual rule (no bars on the far half)
+    if not (far_half_clear or (pve and is_planning(frame, pve=True))):
+        row["planning"] = False
+        row["bench_raw"] = reader.read(frame, bench_only=True)
+        return "bench"
+    row["planning"] = far_half_clear
+    counter = reader.read_counter(frame)
+    if pve and not far_half_clear and not (counter and counter[1] is not None):
+        # PvE round: only frames showing the planning-only "units / team size" counter
+        # (arena.planning_rows); in a fight the monsters' bars don't tell it apart
+        row["board_counter"] = counter
+        row["bench_raw"] = reader.read(frame, bench_only=True)
+        return "bench"
+    # The frame classifier vetoes a fight that passed the rules for an instant, unless the
+    # planning-only "units / team size" counter is up (arena.combat_vetoed, also read by
+    # arena.planning_rows); a vetoed frame's units are not read.
+    clf = _frame_clf()
+    if clf is not None:
+        row["combat_p"] = round(clf.combat_p([frame])[0], 3)
+        if combat_vetoed(row["combat_p"], counter):
+            row["board_counter"] = counter
+            row["bench_raw"] = reader.read(frame, bench_only=True)
+            return "bench"
+    row["units_raw"] = reader.read(frame)
+    row.update(_traits(frame))
+    row["board_counter"] = counter
+    return "read"
+
+
 def process_game(states_path: str, vod_dir_path: str, light: bool, progress: bool = True,
                  bench_pass: bool = False, fit_only: bool = False, refit_bench: bool = False,
                  only_missing: bool = False, slots_only: bool = False) -> str:
@@ -288,50 +330,11 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
         frame = load(f)
         if frame is None:
             return "missing"
-        came_to = look_at(row, frame)
+        came_to = read_row_units(row, frame, reader, f in wanted, f in away_wanted)
         if reader.slot_classifier is not None and not row.get("bench_away"):
             read_row_slots(row, frame, reader)               # here, while the frame is open
             fresh.add(f)
         return came_to
-
-    def look_at(row, frame) -> str:
-        """The units and what goes with them, off an opened frame: "read" or "bench"."""
-        f = row["frame"]
-        if f not in wanted:
-            row["bench_raw"] = reader.read(frame, bench_only=True)
-            if f in away_wanted:
-                row["bench_away"] = True
-            return "bench"
-        # Re-checked on the frame: states extracted before the "Combat"
-        # banner check existed still count those frames as planning.
-        pve = pve_round(row.get("stage"), row.get("round_num"))
-        far_half_clear = is_planning(frame)                  # the usual rule (no bars on the far half)
-        if not (far_half_clear or (pve and is_planning(frame, pve=True))):
-            row["planning"] = False
-            row["bench_raw"] = reader.read(frame, bench_only=True)
-            return "bench"
-        row["planning"] = far_half_clear
-        counter = reader.read_counter(frame)
-        if pve and not far_half_clear and not (counter and counter[1] is not None):
-            # PvE round: only frames showing the planning-only "units / team size" counter
-            # (arena.planning_rows); in a fight the monsters' bars don't tell it apart
-            row["board_counter"] = counter
-            row["bench_raw"] = reader.read(frame, bench_only=True)
-            return "bench"
-        # The frame classifier vetoes a fight that passed the rules for an instant, unless the
-        # planning-only "units / team size" counter is up (arena.combat_vetoed, also read by
-        # arena.planning_rows); a vetoed frame's units are not read.
-        clf = _frame_clf()
-        if clf is not None:
-            row["combat_p"] = round(clf.combat_p([frame])[0], 3)
-            if combat_vetoed(row["combat_p"], counter):
-                row["board_counter"] = counter
-                row["bench_raw"] = reader.read(frame, bench_only=True)
-                return "bench"
-        row["units_raw"] = reader.read(frame)
-        row.update(_traits(frame))
-        row["board_counter"] = counter
-        return "read"
 
     def look_again(row) -> bool:
         """Read the units of a frame freed below."""
