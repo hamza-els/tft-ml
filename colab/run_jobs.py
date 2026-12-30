@@ -2,7 +2,8 @@
 Train and score copying models from a job list, on Colab or anywhere: python colab/run_jobs.py DATA_DIR OUT_DIR
 
 OUT_DIR/../jobs.json, for example:
-    {"train": [{"size": "256x8", "epochs": 20, "seed": 0}],
+    {"train": [{"size": "256x8", "epochs": 20, "seed": 0},
+               {"name": "half", "size": "256x4", "epochs": 40, "share": 0.5}],   learnt from half of the games
      "score": {"deeper": ["256x8", "play_v4_copy_256x8e20_0.pt"]},
      "space": [{"seed": 0, "epochs": 30},                           the board and state embedding (board_space.py)
                {"name": "graded", "graded": true}]}                 the same with the board rebuilt from its numbers, and graded changes (board_edits.py)
@@ -110,8 +111,13 @@ def part_of(data: list[dict], share: float) -> list[dict]:
     return [d for d in data if d["game"] in some]
 
 
+def games_for(job: dict, names: list[str]) -> list[str]:
+    """The training games this job learns from."""
+    return [d["game"] for d in part_of([{"game": n} for n in names], job.get("share", 1))]
+
+
 def run_name(job: dict) -> str:
-    return f"{job['size']}e{job['epochs']}_{job.get('seed', 0)}"
+    return "_".join([f"{job['size']}e{job['epochs']}", *([job["name"]] if "name" in job else []), str(job.get("seed", 0))])
 
 
 def space_name(job: dict) -> str:
@@ -141,8 +147,8 @@ class Runner:
         with (self.out / "log.txt").open("a") as f:
             f.write(time.strftime("%m-%d %H:%M:%S ") + line + "\n")
 
-    def examples(self, part: str) -> list[tuple[str, dict]]:
-        return [(n, e) for n in self.split[part] for e in self.read(f"play/{n}.pkl")]
+    def examples(self, part: str, names: list[str] | None = None) -> list[tuple[str, dict]]:
+        return [(n, e) for n in (names or self.split[part]) for e in self.read(f"play/{n}.pkl")]
 
     def model(self, size: str) -> Transformer:
         width, layers = map(int, size.split("x"))
@@ -172,10 +178,11 @@ class Runner:
         if was := newest_save(self.out, name):
             shutil.copyfile(was, local)
             self.say(f"{name}: going on from a save")
-        train, val = self.examples("train"), self.examples("val")
+        names = games_for(job, self.split["train"])
+        train, val = self.examples("train", names), self.examples("val")
         torch.manual_seed(seed)
         model = self.model(job["size"])
-        self.say(f"{name}: {sum(p.numel() for p in model.parameters()):,} parameters, {len(train):,} decisions, on {self.device}")
+        self.say(f"{name}: {sum(p.numel() for p in model.parameters()):,} parameters, {len(train):,} decisions of {len(names)} games, on {self.device}")
         model = fit(model, [e for _, e in train], [e for _, e in val], epochs=job["epochs"], batch=512, lr=2e-3, decay=True, seed=seed,
                     device=self.device, log=lambda s: self.say(f"{name} {s.strip()} {time.time() - start:.0f}s"),
                     save=local, saved=lambda epoch: shutil.copyfile(local, self.out / f"{name}.save{epoch % 2}"))

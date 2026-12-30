@@ -5,7 +5,7 @@ import json
 import numpy as np
 import torch
 
-from colab.run_jobs import chunks, found_first, judges_missing, main, missing, newest_save, open_chunks, part_of, space_name
+from colab.run_jobs import chunks, found_first, games_for, judges_missing, main, missing, newest_save, open_chunks, part_of, run_name, space_name, weights_name
 
 JOBS = {"train": [{"size": "256x8", "epochs": 20, "seed": 0}, {"size": "128x4", "epochs": 20}],
         "score": {"deeper": ["256x8", "a.pt"], "smaller": ["128x4", "b.pt"]}}
@@ -105,3 +105,17 @@ def test_part_of_the_games_is_whole_games_and_the_smaller_part_lies_in_the_large
     assert (len({d["game"] for d in quarter}), len({d["game"] for d in half})) == (5, 10)
     assert len(quarter) == 25 and {d["n"] for d in quarter} < {d["n"] for d in half}
     assert part_of(data, 1) == data
+
+
+def test_a_copying_model_of_half_the_games_has_its_own_files(tmp_path):
+    full, half = {"size": "256x4", "epochs": 20}, {"size": "256x4", "epochs": 20, "name": "half", "share": 0.5}
+    assert run_name(full) == "256x4e20_0" and run_name(half) == "256x4e20_half_0"
+    (tmp_path / weights_name(full)).touch()
+    assert missing({"train": [full, half]}, tmp_path)[0] == [half]
+
+
+def test_a_copying_model_learns_from_its_share_of_the_games():
+    names = [f"g{i}" for i in range(20)]
+    half = games_for({"share": 0.5}, names)
+    assert len(half) == 10 and set(half) < set(names)
+    assert games_for({}, names) == names
