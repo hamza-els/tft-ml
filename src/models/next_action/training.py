@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import copy
 import math
+import os
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -31,11 +33,13 @@ def lr_factor(step: int, total: int, warmup: int) -> float:
 
 
 def fit(model, train: list[dict], val: list[dict], epochs: int = 40, patience: int = 5, batch: int = 128, device: str = "cuda",
-        seed: int = 0, log=None, lr: float | None = None, decay: bool = False, slow: float = 1.0):
+        seed: int = 0, log=None, lr: float | None = None, decay: bool = False, slow: float = 1.0, save: Path | None = None, saved=None):
     """
     Stops once the validation loss hasn't improved for `patience` epochs, and returns the best epoch's model, with that
     epoch and its loss in model.best. decay: 5% of all steps as warm-up, then a cosine to 0 at the last epoch.
     slow: the encoder's learning rate as a share of the rest's, for one that was pretrained.
+    save: a file written after every epoch; if it is there at the start, the training goes on from it (same data and
+    settings needed). saved(epoch) is called after each write.
     """
     model = model.to(device)
     lr = lr or (2e-2 if isinstance(model, Linear) else 1e-3)
@@ -45,8 +49,20 @@ def fit(model, train: list[dict], val: list[dict], epochs: int = 40, patience: i
     opt = torch.optim.AdamW(parts, lr=lr, weight_decay=0.01)
     total = epochs * math.ceil(len(train) / batch)
     plan = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: lr_factor(s, total, max(1, total // 20)) if decay else 1.0)
-    rng, best, kept, since = np.random.default_rng(seed), float("inf"), None, 0
-    for epoch in range(epochs):
+    rng, best, kept, since, first = np.random.default_rng(seed), float("inf"), None, 0, 0
+    if save and Path(save).exists():
+        was = torch.load(save, map_location="cpu", weights_only=False)
+        if was["setup"] != (total, batch, lr, seed):
+            raise ValueError(f"{save} belongs to another training: {was['setup']}, now {(total, batch, lr, seed)}")
+        model.load_state_dict(was["model"]), opt.load_state_dict(was["opt"]), plan.load_state_dict(was["plan"])
+        best, kept, since, first, model.best = was["best"], was["kept"], was["since"], was["epoch"], was["model_best"]
+        rng.bit_generator.state = was["rng"]
+        torch.set_rng_state(was["torch_rng"])
+        if was["cuda_rng"] and torch.cuda.is_available():
+            torch.cuda.set_rng_state_all(was["cuda_rng"])
+    for epoch in range(first, epochs):
+        if since >= patience:
+            break
         model.train()
         order = rng.permutation(len(train))
         for i in range(0, len(order), batch):
@@ -65,7 +81,14 @@ def fit(model, train: list[dict], val: list[dict], epochs: int = 40, patience: i
             model.best = {"val_loss": now, "epoch": epoch + 1}
         else:
             since += 1
-            if since >= patience:
-                break
+        if save:
+            new = Path(f"{save}.new")
+            torch.save({"setup": (total, batch, lr, seed), "epoch": epoch + 1, "model": model.state_dict(), "opt": opt.state_dict(),
+                        "plan": plan.state_dict(), "best": best, "kept": kept, "since": since, "model_best": model.best,
+                        "rng": rng.bit_generator.state, "torch_rng": torch.get_rng_state(),
+                        "cuda_rng": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else []}, new)
+            os.replace(new, save)
+        if saved:
+            saved(epoch + 1)
     model.load_state_dict(kept)
     return model
