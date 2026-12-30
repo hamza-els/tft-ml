@@ -185,3 +185,21 @@ answers read with `--report compare_boards.json`.
 
 Changed: the 30 disputed sets are those where the two measures **without training** disagree, as there is no trained embedding yet; the answers judge all three. Half of the sets are a real board
 against two plays from the same start (what the judge has to tell apart), half boards of other games at the same level. Validation games only.
+
+## Step 2, result (2026-12-29): knows the comp, hardly sees one change
+
+Trained on Colab (4 min): 10,100 round starts of the 372 training games (`next_action_v4`), 1,084 of the 40 validation games to check, one run, 0.59M parameters, best epoch 27 of 30.
+Contrastive (a round one or two away in the same game against the other games of the batch) + filling in hidden parts. Weights `experiments/next_action/space_v4_0.pt`.
+
+| Validation games | Board, 64 numbers | State, 64 numbers | Exact count | In pairs |
+|---|---|---|---|---|
+| nearest board from the same time of the game is a neighbouring round | 92% | 97-98% | 90-91% | 93% |
+| the same game 5-9 rounds later is nearer than another game (400 cases) | 97.5% | 98.2% (without augments and the others' HP) | 89.6% | 93.6% |
+
+- No shortcut in use: without augments and the others' HP the state still finds its neighbour in 97.4%. They would give it away, though: a state with no units at all finds it in 83%, 38% without those two.
+- Distances (1 - dot product; another late board is 0.93 away): carry with a star more or less 0.012, weakest unit missing 0.012, weakest unit swapped for a random champion 0.019, one item less on the carry 0.035,
+  carry swapped 0.060, carry missing 0.176. It was taught that rounds one or two apart are the same, so it ignores exactly what one round changes.
+
+So it is a start for the judge's end encoder, and a measure of "same comp". It is no measure for near misses between two ends of one round: that stays exact count or matching in pairs (Hamza's 60 sets decide).
+Telling such ends apart has to come from the judge's own contrastive training, whose 31 wrong answers start from the same state.
+Scripts: `colab/run_jobs.py` (job "space"), `~/tft_data/set19/judge/space_check.py`.
