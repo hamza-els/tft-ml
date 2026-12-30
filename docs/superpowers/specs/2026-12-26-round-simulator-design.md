@@ -138,3 +138,17 @@ Each of 512 training rounds played 32 times (reward 2); its own gradient made wi
 - A tenth of the rounds makes ~70% of the noise.
 - 19 ms a play on the laptop, playing takes ~5x as long as the gradients. Policy part only, raw gradient, every 16th weight.
 Scripts `~/tft_data/set19/judge/rl_noise.py`, `rl_noise2.py`.
+
+## Whole rounds on the flagship, combined reward (2026-12-30, laptop, 2 h 12 min)
+
+`learn(..., apart=boards_apart, far=2)`: board score's slope - 2 x distance to his board (half pairing units, half embedding; board units with stars and items only) - 0.005 a gold; 128 rounds x 16 tries, ended by its rule after 180 updates, best at 120 (chosen on 500 other validation rounds: 43.6 -> 52.2%, flattered by the choice). The judge's 480 validation rounds, one run, 95% intervals over 40 games:
+
+| | board | units | items | first guess | perfect boards | perfect where he changed something | left alone when he did | gold / rolls |
+|---|---|---|---|---|---|---|---|---|
+| flagship | 40.2% | 54.2% | 44.1% | 60.4% | 47.1% | 16.4% | 83.9% | -7.0 / 4.0 |
+| new (`play_v4_combined_0.pt`) | 44.1% | 54.9% | 43.0% | 60.4% | 45.8% | 19.1% | 78.0% | -5.8 / 3.7 |
+
+- Board +4.0 (+1.1 to +6.7); units +0.8 (-1.0 to +2.6) and items -1.1 (-5.2 to +3.0) could be chance. Against the judge's choice (42.7%): +1.4 (-1.6 to +4.7), could be chance.
+- The distance to his board did not get smaller (0.142 -> 0.143), so nothing shows that the embedding part helped; there was no run with the old reward beside it.
+- Test games not used. Scripts `~/tft_data/set19/judge/rl_run.py`, `rl_cmp.py`.
+- **Hamza (2026-12-30): matching the player's boards is not the aim; the model should play well.** Faults of all rewards and judges so far: a stronger board he did not build is punished, bench and unused items are left out here, no result (HP lost, placement) is used anywhere. Proposed, not decided: first test whether HP lost and placement can be predicted from the screen better than from HP, level, gold and stage alone, on unseen games; only then a reward from it.
