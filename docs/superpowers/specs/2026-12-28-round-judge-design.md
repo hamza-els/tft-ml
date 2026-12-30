@@ -241,3 +241,19 @@ Likeliest play 40.2%, one by chance 37.3%, best there is 69.9%.
 - Hamza (2026-12-30): future shops must never be an input; he doesn't want the judge cut down to one shop at a time. His idea: more games by reading round starts only; the action model can play them with dealt shops
   (gold and XP hidden, rounds with loot or a carousel left out, as those would give the real end away), the last training and all tests on the fully read games.
 Plays in Drive `TFT Colab/results/judge`; checks `~/tft_data/set19/judge/{norolls,share}.py`; weights `judge_v4_*`.
+
+## Step 3, with the list of changes (2026-12-30, laptop, 7 min): the first judge that gains from the start
+
+Kind `change`: besides start and end it gets what differs between the two (`judge.changes`: units and items gone / come, the numbers' differences). Same plays, rounds and settings; 480 validation rounds of the same 40 games, one seed.
+
+| | his end first | loss | -log chance given to his end | board score of its choice |
+|---|---|---|---|---|
+| change | 30.0% | 3.211 | 2.420 | 42.7% |
+| control (never sees the start) | 29.6% | 3.249 | 2.496 | 40.5% |
+| cross (start and end, no list) | 27.3% | 3.299 | 2.575 | 38.0% |
+| likeliest play | | | | 40.2% |
+
+- 95% intervals over games. Against cross: board +4.7 (+1.7 to +8.0), -log chance -0.155 (-0.238 to -0.079): the list helps. Against the control: -log chance -0.076 (-0.153 to -0.004), just clear of 0; his end first +0.4 (-3.6 to +4.6) and board +2.2 (-0.5 to +5.4) could be chance. Against the likeliest play: board +2.5 (-1.0 to +6.1), could be chance.
+- It overfits from pass 7 on (best pass 6; training loss keeps falling), as `dot` and `cross` did. Whether more games help this kind has not been tested (no quarter / half run).
+- Items and units of its choice are not better than the likeliest play's (42.0 / 53.2 against 44.1 / 54.2%).
+Scripts `~/tft_data/set19/judge/change_run.py`, `change_cmp.py`; weights `judge_v4_change_0.pt`; plays also in `~/tft_data/experiments/next_action/judge_ends`.

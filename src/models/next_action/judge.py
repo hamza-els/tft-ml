@@ -26,7 +26,8 @@ from src.models.next_action.simulator import Round
 from src.models.next_action.training import lr_factor
 from src.models.next_action.whole_rounds import counts, pooled
 
-KINDS = ("cross", "dot", "end")                                     # reads both together; two vectors; the control that never sees the start
+KINDS = ("change", "cross", "dot", "end")                           # start, end and what differs; reads both together; two vectors; the control that never sees the start
+GONE, CAME = 1, 2                                                   # last column of a change
 LEFT_OUT = ("hp", "others", "shop", "hex", "augments")              # of an end: what only the recording knows, or differs by how it was made
 TAU = 0.1                                                           # one unit other than his: about a quarter of the credit
 PAIRED, LEARNT = 0.885, 0.931                                       # the two board distances between unrelated late boards
@@ -41,6 +42,20 @@ def start_view(row: dict, enc) -> dict:
 
 def end_view(row: dict, plain) -> dict:
     return view(row, plain, LEFT_OUT)
+
+
+def changes(begin: dict, end: dict) -> tuple[np.ndarray, np.ndarray]:
+    """
+    What differs between two views (end_view): tokens (n, 9) that are only in the first, GONE, or only in the second, CAME, and the numbers' differences.
+    A unit that got a star, an item or another place is gone as it was and come as it is.
+    """
+    rows = []
+    for v in (begin, end):
+        tok = v["tok"].copy()
+        tok[:, list(ITEMS)] = -np.sort(-tok[:, list(ITEMS)], 1)
+        rows.append(Counter(map(tuple, tok.tolist())))
+    out = [(*t, GONE) for t in (rows[0] - rows[1]).elements()] + [(*t, CAME) for t in (rows[1] - rows[0]).elements()]
+    return np.array(out, np.int16).reshape(-1, 9), np.where(begin["has"] & end["has"], end["num"] - begin["num"], 0).astype(np.float32)
 
 
 def groups_of(ends: list[dict]) -> np.ndarray:
@@ -69,7 +84,7 @@ def ends_of(rounds: list[dict], scores, enc, plain, game, plays: int, more: dict
         both = [x["board"] + x["bench"] for x in rows]
         apart = [paired_distance(rows[0]["board"], x["board"], game) / PAIRED / 2 + UNITS * paired_distance(both[0], b, game) + GOLD * abs(x["gold"] - rows[0]["gold"])
                  for x, b in zip(rows, both)]
-        out.append({"game": r["game"], "round": r["round"], "start": start_view(Round(r["start"], game, r["world"]).row, enc), "ends": [end_view(x, plain) for x in rows],
+        out.append({"game": r["game"], "round": r["round"], "start": start_view(Round(r["start"], game, r["world"]).row, enc), "begin": end_view(Round(r["start"], game, r["world"]).row, plain), "ends": [end_view(x, plain) for x in rows],
                     "boards": [board_tokens(x, plain) for x in rows], "apart": np.array(apart), "counts": np.array([counts(r, o) for o in ran]),
                     "keys": [o["keys"] for o in ran[1:]]})
         assert len(rows) == n + 1
@@ -104,6 +119,12 @@ class Judge(nn.Module):
             layer = nn.TransformerDecoderLayer(width, width // 16, 2 * width, drop, "gelu", batch_first=True, norm_first=True)
             self.both = nn.TransformerDecoder(layer, 2, nn.LayerNorm(width))
             self.out = nn.Linear(width, 1)
+        elif kind == "change":
+            self.up, self.sign, self.by = nn.Linear(end_width, width), nn.Embedding(3, width), nn.Linear(self.end.numbers, width)
+            nn.init.normal_(self.sign.weight, std=width ** -0.5)
+            layer = nn.TransformerDecoderLayer(width, width // 16, 2 * width, drop, "gelu", batch_first=True, norm_first=True)
+            self.both = nn.TransformerDecoder(layer, 2, nn.LayerNorm(width))
+            self.out = nn.Linear(width, 1)
         elif kind == "dot":
             self.a, self.b = nn.Linear(width, 128), nn.Linear(end_width, 128)
         else:
@@ -123,6 +144,12 @@ class Judge(nn.Module):
         start, pad = self.start.encode({"state": b["state"], "tok": b["tok"], "tok_pad": b["tok_pad"]})
         if self.kind == "dot":
             return torch.einsum("nd,nkd->nk", self.a(start[:, 0]), self.b(seen[:, 0]).view(n, k, -1)) / 128 ** 0.5
+        if self.kind == "change":                                   # the first token knows the whole end and the numbers, the others are the changes
+            tok = b["ch_tok"].flatten(0, 1)
+            x = torch.cat([(self.up(seen[:, 0]) + self.by(b["ch_num"].flatten(0, 1)))[:, None], self.start.names.tokens(tok) + self.sign(tok[..., 8])], 1)
+            own = torch.cat([torch.zeros_like(flat["has"][:, :1]), b["ch_pad"].flatten(0, 1)], 1)
+            got = self.both(x, start.repeat_interleave(k, 0), tgt_key_padding_mask=own, memory_key_padding_mask=pad.repeat_interleave(k, 0))
+            return self.out(got[:, 0]).view(n, k)
         own = torch.cat([torch.zeros_like(flat["has"][:, :1]), ~flat["has"], flat["tok_pad"]], 1)
         got = self.both(self.up(seen), start.repeat_interleave(k, 0), tgt_key_padding_mask=own, memory_key_padding_mask=pad.repeat_interleave(k, 0))
         return self.out(got[:, 0]).view(n, k)
@@ -143,6 +170,10 @@ def pack(data: list[dict], device) -> dict[str, torch.Tensor]:
     ends, end_pad = _padded([v["tok"] for r in data for v in r["ends"]], 8)
     out = {"state": np.stack([r["start"]["state"] for r in data]), "tok": tok, "tok_pad": pad, "end_tok": ends.reshape(len(data), k, -1, 8), "end_pad": end_pad.reshape(len(data), k, -1),
            "num": np.stack([[v["num"] for v in r["ends"]] for r in data]), "has": np.stack([[v["has"] for v in r["ends"]] for r in data]), "apart": np.stack([r["apart"] for r in data]).astype(np.float32)}
+    if "begin" in data[0]:
+        ch = [changes(r["begin"], v) for r in data for v in r["ends"]]
+        tok, pad = _padded([t for t, _ in ch], 9)
+        out |= {"ch_tok": tok.reshape(len(data), k, -1, 9), "ch_pad": pad.reshape(len(data), k, -1), "ch_num": np.stack([n for _, n in ch]).reshape(len(data), k, -1)}
     return {x: torch.from_numpy(v).to(device) for x, v in out.items()}
 
 
@@ -181,7 +212,7 @@ def learn(model: Judge, train: list[dict], val: list[dict], epochs: int = 20, ba
         order, lost = torch.from_numpy(rng.permutation(len(train))).to(device), []
         for i in range(0, len(train), batch):
             b = {x: v[order[i:i + batch]] for x, v in X.items()}
-            b |= {x: b[x][:, mine] for x in ("end_tok", "end_pad", "num", "has", "apart")}
+            b |= {x: b[x][:, mine] for x in ("end_tok", "end_pad", "num", "has", "apart", "ch_tok", "ch_pad", "ch_num") if x in b}
             with torch.autocast("cuda", enabled=str(device).startswith("cuda")):
                 s = model(b)
             loss = soft_loss(s.float(), b["apart"])

@@ -6,7 +6,7 @@ import torch
 
 from src.models.next_action.board_edits import board_tokens
 from src.models.next_action.examples import Encoder
-from src.models.next_action.judge import KINDS, Judge, end_view, groups_of, learn, picks, ranks_first, scores, soft_loss, start_view, ends_of
+from src.models.next_action.judge import CAME, KINDS, Judge, changes, end_view, groups_of, learn, picks, ranks_first, scores, soft_loss, start_view, ends_of
 from src.models.next_action.whole_rounds import with_goal
 from src.state.game_data import load_game_data
 from test_models.test_free_run import likes, rounds, row, unit
@@ -71,7 +71,7 @@ def data(enc, n, rng, names=("Vi", "Jax", "Zac", "Ekko")):
         mine = rng.integers(len(names))
         others = [k for k in range(len(names)) if k != mine]
         boards = [[unit(names[k]), unit(names[k])] for k in (mine, *others)]
-        out.append({"game": f"g{i}", "round": (3, 2), "start": start_view(row(1, board=[unit(names[mine])]), enc), "ends": [end_view(row(1, board=b), enc) for b in boards],
+        out.append({"game": f"g{i}", "round": (3, 2), "start": start_view(row(1, board=[unit(names[mine])]), enc), "begin": end_view(row(1, board=[unit(names[mine])]), enc), "ends": [end_view(row(1, board=b), enc) for b in boards],
                     "boards": [board_tokens({"board": b}, enc) for b in boards], "apart": np.array([0, 1, 1, 1.0])})
     return out
 
@@ -84,3 +84,28 @@ def test_a_judge_learns_what_fits_the_start(enc, kind):
     model = learn(model, data(enc, 96, rng), data(enc, 32, rng), epochs=12, batch=16, lr=2e-3, slow=1.0, device="cpu")
     first = np.mean([ranks_first(s, np.arange(4)) for s in scores(model, data(enc, 32, rng))])
     assert first > 0.9 if kind != "end" else first < 0.6                              # without the start it can't know
+
+
+def changed(a, b, enc):
+    """{(+1 came / -1 gone, board or bench, champion, star)}"""
+    tok, num = changes(end_view(a, enc), end_view(b, enc))
+    name = {i: n for n, i in enc.units.items()}
+    return sorted((1 if t[-1] == CAME else -1, int(t[0]), name[int(t[1])], int(t[2])) for t in tok), num
+
+
+def test_the_same_screen_has_no_changes(enc):
+    a = row(1, board=[unit("Vi"), unit("Jax", 2)])
+    got, num = changed(a, row(2, board=[unit("Jax", 2), unit("Vi")]), enc)
+    assert got == [] and not num.any()
+
+
+def test_a_star_up_is_the_copies_gone_and_the_better_one_come(enc):
+    got, num = changed(row(1, board=[unit("Vi")], bench=[unit("Vi"), unit("Vi"), unit("Zac")]), row(1, board=[unit("Vi", 2)], bench=[unit("Zac")], gold=10), enc)
+    assert got == [(-1, 1, "Vi", 1), (-1, 2, "Vi", 1), (-1, 2, "Vi", 1), (1, 1, "Vi", 2)]
+    assert num[0] == pytest.approx(-0.1)                                              # ten gold less, in hundreds
+
+
+def test_an_item_put_on_a_unit_shows(enc):
+    a, b = row(1, board=[unit("Vi")], bench_items=["Red Buff"]), row(1, board=[unit("Vi", 1, ["Red Buff"])])
+    tok, _ = changes(end_view(a, enc), end_view(b, enc))
+    assert len(tok) == 3 and sum(t[-1] == CAME for t in tok) == 1                     # the item and the bare Vi gone, Vi with it come
