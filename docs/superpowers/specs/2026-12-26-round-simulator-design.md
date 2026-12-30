@@ -152,3 +152,13 @@ Scripts `~/tft_data/set19/judge/rl_noise.py`, `rl_noise2.py`.
 - The distance to his board did not get smaller (0.142 -> 0.143), so nothing shows that the embedding part helped; there was no run with the old reward beside it.
 - Test games not used. Scripts `~/tft_data/set19/judge/rl_run.py`, `rl_cmp.py`.
 - **The aim (Hamza, 2026-12-30): play well by copying these players' rounds.** Losing a round can be right or the only option, and placement depends on luck; the players know that, and it can't be coded in without copying them. So no reward from HP lost or placement. Faults of the scores so far as measures of copying: only one of several good rounds counts as right, and bench and unused items are left out of the reward used here.
+
+## The distance alone (Hamza, 2026-12-30)
+
+Reward = minus the distance to the player's round, nothing else; the distance covers the whole state (`state_distance.py`). His idea: distance only, with bench and game state in it, and more or fewer moves than his punished alike.
+
+- **Parts:** units wrong on the board and on the bench (paired up; stars and items on them count), unused items, gold, XP over all levels, number of moves. Each over what he changes in a usual round (0.8 units, 2.1 units, 0.9 items, 10 gold, 4.5 XP, 10 moves), so 1 = as far as a usual round goes. Weights 2, 1, 1, 0.5, 0.5, 1: gold and XP swing the most and are mostly one decision.
+- **Computed, not learnt:** the embedding tells the ends of one round apart no better than pairing. HP, streak and opponents are the same in every try, so they can't count.
+- **Checked before (160 training rounds, flagship):** doing nothing 1.06, likeliest play 0.84, best of 16 tries 0.46; the best try by this distance also has the better board (72.5 against 45.7%).
+- **Known faults:** a wrong extra move costs a bit more than a missing one, so it leans towards fewer moves; only his way of playing the round counts as right; tries past his last shop see other shops than he would have.
+- **Run:** `~/tft_data/set19/judge/rl_state.py`, 128 rounds x 16 tries, 100 to 200 updates, copying loss beside it as before.

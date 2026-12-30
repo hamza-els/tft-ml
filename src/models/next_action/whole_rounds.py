@@ -23,12 +23,13 @@ GOLD = 0.005                    # off the reward for each gold more or less than
 
 
 def with_goal(rounds: list[dict], game) -> list[dict]:
-    """The rounds with what his own actions make of them in the simulator: {"before": {part: at the start}, "change": {part: ...}, "gold"}."""
+    """The rounds with what his own actions make of them in the simulator: {"before": {part: at the start}, "change": {part: ...}, "gold", "board", "moves": how many he made, "end": his state then}."""
     out = []
     for r in rounds:
         start, his = Round(r["start"], game, r["world"]).row, replay(r, game, until=float("inf"))[0].row
         before = {part: of(start) for part, of in PARTS.items()}
-        out.append({**r, "goal": {"before": before, "change": {part: _change(before[part], of(his)) for part, of in PARTS.items()}, "gold": his["gold"], "board": his["board"]}})
+        out.append({**r, "goal": {"before": before, "change": {part: _change(before[part], of(his)) for part, of in PARTS.items()}, "gold": his["gold"], "board": his["board"], "moves": sum("key" in s for s in r["steps"]),
+                              "end": {k: his.get(k) for k in ("board", "bench", "bench_items", "gold", "level", "xp_current")}}})
     return out
 
 
