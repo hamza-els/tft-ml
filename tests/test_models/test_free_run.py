@@ -89,3 +89,19 @@ def test_dealt_shops_are_whole_ones_he_rolled_to_by_level():
         return {"start": {"level": level}, "world": World(shops=shops), "steps": [{"key": k} for k in keys]}
     got = dealt_shops([rnd(4, [half, full, half, None]), rnd(6, [full, full]), rnd(6, [None, full], ("buy_xp",))])
     assert got == {4: [full], 6: [full]}                  # not a round's first shop (it can be bought from already), nor where the level may have risen
+
+
+def test_plays_of_one_round_share_what_is_the_same(game):
+    rs = rounds(game) * 6
+    enc, asked = Encoder(game, clock=False), []
+
+    def even(examples):
+        asked.append(len(examples))
+        return [np.zeros(len(e["keys"])) for e in examples]
+    alone = play(rs, even, enc, game, draw=np.random.default_rng(3), luck=[0] * 6)
+    apart = sum(asked)
+    asked.clear()
+    shared = play(rs, even, enc, game, draw=np.random.default_rng(3), luck=[0] * 6, share=True)
+    assert [o["keys"] for o in shared] == [o["keys"] for o in alone]
+    assert asked[0] == 1 and sum(asked) < apart
+    assert len({tuple(o["keys"]) for o in shared}) > 1

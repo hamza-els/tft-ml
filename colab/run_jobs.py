@@ -6,6 +6,8 @@ OUT_DIR/../jobs.json, for example:
      "score": {"deeper": ["256x8", "play_v4_copy_256x8e20_0.pt"]},
      "space": [{"seed": 0, "epochs": 30},                           the board and state embedding (board_space.py)
                {"name": "graded", "graded": true}]}                 the same with the board rebuilt from its numbers, and graded changes (board_edits.py)
+     "ends": {"train": {"plays": 12}, "val": {"plays": 32, "rounds": 480}},   ends our model reaches, for the judge (OUT_DIR/judge, in chunks)
+     "judge": [{"kind": "cross"}, {"kind": "dot"}, {"kind": "end"}]           which end is most like the player's (judge.py)
 
 Everything finished stays in OUT_DIR (weights, copy4.jsonl = validation games, copy4_test.jsonl = test games, space.jsonl,
 log.txt) and is not done again. A copying model cut off in the middle goes on from its last finished epoch.
@@ -16,6 +18,7 @@ from __future__ import annotations
 import json
 import pickle
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -30,6 +33,8 @@ from src.models.next_action.board_space import Space, exact_distance, learn, pai
 from src.models.next_action.examples import Encoder  # noqa: E402
 from src.models.next_action.free_run import play, score  # noqa: E402
 from src.models.next_action.inputs import GROUPS  # noqa: E402
+from src.models.next_action.judge import DRAWN, Judge, add_learnt, chosen, ends_of, groups_of, outcome, ranks_first  # noqa: E402
+from src.models.next_action.judge import learn as learn_judge, scores as judge_scores  # noqa: E402
 from src.models.next_action.models import Transformer, scores_of  # noqa: E402
 from src.models.next_action.scoring import measure  # noqa: E402
 from src.models.next_action.training import fit  # noqa: E402
@@ -76,6 +81,25 @@ def found_first(distance, at: list[tuple], pick, within: int | None = None) -> f
             asked += 1
             right += others[int(np.argmin(distance(i, others)))] in near[i]
     return right / max(1, asked)
+
+
+CHUNK = 100                                                         # rounds whose ends are saved together
+
+
+def judge_name(job: dict) -> str:
+    return "_".join(["judge_v4", *([job["name"]] if "name" in job else []), job["kind"], str(job.get("seed", 0))])
+
+
+def judges_missing(jobs: dict, out: Path) -> list[dict]:
+    return [j for j in jobs.get("judge", []) if not (out / f"{judge_name(j)}.pt").exists()]
+
+
+def chunks(out: Path, part: str, plays: int, n: int) -> list[tuple[Path, int, int]]:
+    return [(out / "judge" / f"{part}_{plays}_{a // CHUNK:03}.pkl", a, min(n, a + CHUNK)) for a in range(0, n, CHUNK)]
+
+
+def open_chunks(files: list[tuple], worker: int, workers: int) -> list[tuple]:
+    return [f for i, f in enumerate(files) if i % workers == worker and not f[0].exists()]
 
 
 def run_name(job: dict) -> str:
@@ -233,6 +257,61 @@ class Runner:
                     out.append(tuple(boards))
         return out
 
+    def judge_rounds(self, part: str, spec: dict) -> list[dict]:
+        rounds = [r for g in self.split[part] for r in self.rounds.get(g, []) if r["clean"] and r["items_ok"]]
+        return [rounds[i] for i in np.random.default_rng(0).permutation(len(rounds))[:spec.get("rounds")]]
+
+    def judge_ends(self, specs: dict, worker: int, workers: int) -> None:
+        """This worker's share of the chunks; the validation games first."""
+        weights, start = "play_v4_copy_256x4e20_0.pt", time.time()
+        model = self.model("256x4")
+        model.load_state_dict(torch.load(self.data / "weights" / weights, map_location="cpu"))
+        model.to(self.device).eval()
+        plain = Encoder(self.game, clock=False)
+        for part, spec in sorted(specs.items(), key=lambda x: x[0] != "val"):
+            rounds = self.judge_rounds(part, spec)
+            files = chunks(self.out, part, spec["plays"], len(rounds))
+            for file, a, b in open_chunks(files, worker, workers):
+                got = ends_of(rounds[a:b], lambda V: scores_of(model, V, batch=1024), self.enc, plain, self.game, spec["plays"], self.more, np.random.default_rng([a, part == "val"]), a)
+                file.parent.mkdir(exist_ok=True)
+                file.with_suffix(".part").write_bytes(pickle.dumps(got))
+                file.with_suffix(".part").replace(file)
+                self.say(f"ends {part} chunk {a // CHUNK + 1} of {len(files)}, {time.time() - start:.0f}s")
+
+    def judge(self, jobs: list[dict], specs: dict) -> None:
+        plain, sets = Encoder(self.game, clock=False), {}
+        weights = {n: torch.load(self.data / "weights" / f, map_location="cpu") for n, f in (("start", "play_v4_copy_256x4e20_0.pt"), ("end", "space_v4_graded_0.pt"))}
+        space = Space(plain, rebuild=True)
+        space.load_state_dict(weights["end"])
+        for part, spec in specs.items():
+            files = chunks(self.out, part, spec["plays"], len(self.judge_rounds(part, spec)))
+            sets[part] = [r for f, _, _ in files for r in pickle.loads(f.read_bytes())]
+            add_learnt(sets[part], by_model(space.to(self.device)))
+        val = sets["val"]
+        kinds = [len(set(groups_of(r["ends"])[DRAWN:])) for r in val]
+        self.say(f"judge: {len(sets['train']):,} rounds to learn from, {len(val)} to check with {np.mean(kinds):.1f} different ends each")
+        for job in jobs:
+            name, start = judge_name(job), time.time()
+            torch.manual_seed(job.get("seed", 0))
+            model = Judge(self.enc, plain, job["kind"])
+            if model.start is not None:
+                model.start.load_state_dict(weights["start"])
+            model.end.load_state_dict({k: v for k, v in weights["end"].items() if not k.startswith("back.")})
+            model = learn_judge(model, sets["train"], val, epochs=job.get("epochs", 20), batch=job.get("batch", 64), device=self.device, seed=job.get("seed", 0),
+                                log=lambda s: self.say(f"{name} {s} {time.time() - start:.0f}s"))
+            S = judge_scores(model, val)
+            keep = [0, *range(DRAWN, len(val[0]["ends"]))]
+            groups = [groups_of(r["ends"])[keep] for r in val]
+            q = {**model.best, "first": float(np.mean([ranks_first(s[keep], g) for s, g in zip(S, groups)])), "chance": float(np.mean([(g == g[0]).mean() for g in groups]))}
+            take = chosen(val, S)
+            table = {k: outcome(val, v) for k, v in take.items()}
+            self.write("judge.jsonl", {"name": name, **q, "table": table})
+            np.savez(self.out / f"{name}_val.npz", scores=np.stack(S), counts=np.stack([r["counts"] for r in val]), game=np.array([r["game"] for r in val]), **{f"take {k}": v for k, v in take.items()})
+            torch.save({k: v.cpu() for k, v in model.state_dict().items()}, self.out / f"{name}.pt")
+            self.say(f"{name} VALIDATION epoch {q['epoch']}: his end first {q['first']:.1%}, by chance {q['chance']:.1%}")
+            for k, row in table.items():
+                self.say(f"  {k:16} " + ", ".join(f"{x} {v:.1f}" if x == "gold" else f"{x} {v:.1%}" for x, v in row.items()))
+
     def score(self, name: str, size: str, weights: str) -> None:
         model = self.model(size)
         file = self.out / weights
@@ -254,7 +333,8 @@ class Runner:
 def main(data: Path, out: Path) -> None:
     jobs = json.loads((out.parent / "jobs.json").read_text())
     train, scoring, spaces = missing(jobs, out)
-    if train or scoring or spaces:
+    judges = judges_missing(jobs, out)
+    if train or scoring or spaces or judges:
         run = Runner(data, out, jobs.get("few"))
         for job in train:
             run.train(job)
@@ -262,6 +342,11 @@ def main(data: Path, out: Path) -> None:
             run.space(job)
         for name, (size, weights) in scoring.items():
             run.score(name, size, weights)
+        if judges:
+            for w in [subprocess.Popen([sys.executable, "-u", __file__, str(data), str(out), str(i), "2"]) for i in range(2)]:
+                if w.wait():
+                    raise RuntimeError("a worker that plays the ends failed")
+            run.judge(judges, jobs["ends"])
         run.say("ALL DONE")
     file = out / "copy4_test.jsonl"
     print("\nTest games:" if file.exists() else "\nNothing scored on the test games yet.")
@@ -270,4 +355,9 @@ def main(data: Path, out: Path) -> None:
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]))
+    where = Path(sys.argv[1]), Path(sys.argv[2])
+    if len(sys.argv) == 5:                                          # worker i of n, for the ends
+        listed = json.loads((where[1].parent / "jobs.json").read_text())
+        Runner(*where, listed.get("few")).judge_ends(listed["ends"], int(sys.argv[3]), int(sys.argv[4]))
+    else:
+        main(*where)

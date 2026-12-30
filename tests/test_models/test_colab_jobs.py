@@ -5,7 +5,7 @@ import json
 import numpy as np
 import torch
 
-from colab.run_jobs import found_first, main, missing, newest_save, space_name
+from colab.run_jobs import chunks, found_first, judges_missing, main, missing, newest_save, open_chunks, space_name
 
 JOBS = {"train": [{"size": "256x8", "epochs": 20, "seed": 0}, {"size": "128x4", "epochs": 20}],
         "score": {"deeper": ["256x8", "a.pt"], "smaller": ["128x4", "b.pt"]}}
@@ -82,3 +82,18 @@ def test_only_boards_from_the_same_time_can_be_asked_for():
     value = [0, .5, 0, 5, 5.1, .1]
     assert found_first(_distance(value), AT, [0]) == 0.0
     assert found_first(_distance(value), AT, [0], within=2) == 1.0
+
+
+def test_a_judge_is_trained_once_and_its_ends_are_made_first(tmp_path):
+    jobs = {"ends": {"val": {"plays": 32}}, "judge": [{"kind": "cross"}, {"kind": "end", "seed": 1}]}
+    assert judges_missing(jobs, tmp_path) == jobs["judge"]
+    (tmp_path / "judge_v4_cross_0.pt").touch()
+    assert judges_missing(jobs, tmp_path) == [jobs["judge"][1]]
+
+
+def test_chunks_are_shared_out_and_finished_ones_left_out(tmp_path):
+    files = chunks(tmp_path, "train", 12, 250)
+    assert [(a, b) for _, a, b in files] == [(0, 100), (100, 200), (200, 250)]
+    files[1][0].parent.mkdir()
+    files[1][0].touch()
+    assert [a for _, a, _ in open_chunks(files, 0, 2)] == [0, 200] and open_chunks(files, 1, 2) == []

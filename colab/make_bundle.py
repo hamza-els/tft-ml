@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DATA = Path.home() / "tft_data/datasets/next_action_v4"
 WEIGHTS = Path.home() / "tft_data/experiments/next_action"
-SCORED = ("play_v3_copy_all_0.pt", "play_v3_copy_all_1.pt", "play_v4_copy_256x4e20_0.pt", "play_v4_copy_128x4e20_0.pt", "play_v4_copy_384x4e20_0.pt")
+SCORED = ("play_v3_copy_all_0.pt", "play_v3_copy_all_1.pt", "play_v4_copy_256x4e20_0.pt", "play_v4_copy_128x4e20_0.pt", "play_v4_copy_384x4e20_0.pt", "space_v4_graded_0.pt")
 
 TEXT = """# TFT training
 1. **Runtime > Change runtime type > T4 GPU** (only the first time)
