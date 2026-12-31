@@ -104,6 +104,7 @@ planning board forward: the units only move during combat and come back.
 from bisect import bisect_left
 from collections import Counter, defaultdict
 
+from src.state.never_bought import name_never_bought
 from src.state.game_data import split_form
 from src.state.items import bring_back, drop_flashes, track_items
 from src.state.required_level import too_early, without_too_early
@@ -1088,6 +1089,7 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
         rows = without_too_early(rows, levels, game)
         bought = bought and [[n for n in names or [] if n not in no] for names, no in zip(bought, barred)]
     rows, dummies = name_dummies(rows, rounds or [None] * len(rows), augments, game)
+    rows, never = name_never_bought(rows, bought, game)
     # Board readings set right by the trait panel's counts (trait_fit.py), before anything else looks at them
     fitted: Counter = Counter()
     if game is not None and TRAIT_FIT and any(r.get("traits_raw") for r in rows):
@@ -1117,7 +1119,7 @@ def clean_units(rows: list[dict], levels: list, game=None, rounds: list | None =
              "loose_kept": 0, "loose_dropped": 0,
              "stretch_removed": 0, "stretch_filled": 0, "stretch_stars": 0, "stretch_stacked": 0,
              "doubted": 0, "doubted_renamed": 0, "loose_standing": 0,
-             "items_kept": 0, "items_brought_back": 0, "items_flashed": 0, "dummies_named": dummies, "unsure_settled": settled, "item_equip": 0, "item_combine": 0, "item_removed": 0, "item_reforged": 0,
+             "items_kept": 0, "items_brought_back": 0, "items_flashed": 0, "dummies_named": dummies, "never_bought_renamed": never, "unsure_settled": settled, "item_equip": 0, "item_combine": 0, "item_removed": 0, "item_reforged": 0,
              "item_sold": 0, "item_lost": 0, "bought_renamed": 0, "bought_filled": 0,
              **{"trait_" + k: fitted["trait_" + k] for k in ("confirmed", "changed", "ambiguous", "unexplained", "renamed",
                                                              "dropped", "placed", "missing")}}

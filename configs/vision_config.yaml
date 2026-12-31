@@ -275,6 +275,7 @@ unit_bar:
   unit_bar_height: [3, 6]
   unit_bar_width: [56, 68]
   unit_bar_max_blue_red: 70
+  covered_end_slack: 12                # a bar whose badge is covered: its right end at most this far from its usual place
   # Bar finding (unit_bar._bars_in_mask): bridge 1-2 px gaps along a row (tick marks on tanky
   # units' bars split them), and split a blob of two touching stacked bars into its bands.
   bridge_gaps: true

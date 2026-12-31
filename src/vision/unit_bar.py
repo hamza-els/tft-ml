@@ -59,12 +59,20 @@ def expected_left(cx: float) -> float:
 _GREEN_LO, _GREEN_HI = (0, 151, 0), (129, 255, 129)     # B < 130, G > 150, R < 130
 
 
+_PURE_HI = (89, 255, 89)    # keeps 94% of a bar's green pixels and 0.5% of the lily pads' (961 bars, one pad)
+FULL_WIDTH = 63            # px of a full health bar (961 bars: 59-64, median 63)
+
 _BRIDGE = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 1))
 
 
-def _bars_in_mask(mask: np.ndarray) -> list[tuple[int, int, int]]:
+def _bars_in_mask(mask: np.ndarray, pure=None) -> list[tuple[int, int, int]]:
     """
-    Bars in a green mask: (left, right, top). Two things are mended first:
+    Bars in a green mask: (left, right, top). pure(): the same area's mask of
+    pure green only, asked for when a blob is too tall for a bar: scenery of
+    a duller green (the white lily arena's pads) can touch a bar, and the two
+    make one blob. The bar is then looked for in the blob's pure pixels.
+
+    Two things are mended first:
     - gaps of 1-2 px along a row are bridged: tanky units' bars carry dark
       tick marks, and a tick through every row split the bar, so the piece
       left over started ~25 px right of the bar and its badge wasn't found;
@@ -79,11 +87,18 @@ def _bars_in_mask(mask: np.ndarray) -> list[tuple[int, int, int]]:
     # the bars' order decides which loose bar gets a hex first.
     x0, y0, x1, y1 = max(0, x0 - 2) & ~1, max(0, y0 - 2) & ~1, x0 + w0 + 2, y0 + h0 + 2
     mask = mask[y0:y1, x0:x1]
+    strict = None
     if _CFG.get("bridge_gaps", True):
         mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, _BRIDGE)
     n, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
     out = []
     for i, (x, y, w, h, area) in enumerate(stats[1:n], start=1):
+        if h > 20 and w >= _CFG["min_width"] and pure is not None:      # (a nameplate's green is 12-13 px tall)
+            if strict is None:
+                strict = pure()[y0:y1, x0:x1]
+            inside = np.where(labels[y:y + h, x:x + w] == i, strict[y:y + h, x:x + w], 0).astype(np.uint8)
+            out += [(int(x + l), int(x + r), int(y + t)) for l, r, t in _bars_in_mask(inside)]
+            continue
         if w < _CFG["min_width"] or h > 12 or area < 2 * w:
             continue
         if h >= 8 and _CFG.get("split_stacked", True):
@@ -120,7 +135,7 @@ def _bands(blob: np.ndarray) -> list[tuple[int, int, int]]:
 
 def green_bars(img: np.ndarray) -> list[tuple[int, int, int]]:
     """Own (green) health bars in an image: (left, right, top) in image coordinates."""
-    return _bars_in_mask(cv2.inRange(img, _GREEN_LO, _GREEN_HI))
+    return _bars_in_mask(cv2.inRange(img, _GREEN_LO, _GREEN_HI), lambda: cv2.inRange(img, _GREEN_LO, _PURE_HI))
 
 
 def green_bars_at(frame: np.ndarray, region: tuple[int, int, int, int]) -> list[tuple[int, int, int]]:
@@ -134,7 +149,9 @@ def green_bars_at(frame: np.ndarray, region: tuple[int, int, int, int]) -> list[
     cache = frame_cache(frame)
     if cache.get("mask") is None:
         cache["mask"] = cv2.inRange(frame, _GREEN_LO, _GREEN_HI)
-    return [(l + x, r + x, t + y) for l, r, t in _bars_in_mask(cache["mask"][y:y + h, x:x + w])]
+    area = frame[y:y + h, x:x + w]
+    return [(l + x, r + x, t + y) for l, r, t in
+            _bars_in_mask(cache["mask"][y:y + h, x:x + w], lambda: cv2.inRange(area, _GREEN_LO, _PURE_HI))]
 
 
 def is_unit_bar(frame: np.ndarray, bar: Bar) -> bool:
@@ -156,8 +173,11 @@ def is_unit_bar(frame: np.ndarray, bar: Bar) -> bool:
     if score < _CFG["weak_badge_score"]:
         return False
     lo, hi = _CFG["unit_bar_width"]
-    if not lo <= bar.right - bar.left <= hi:
-        return False
+    return lo <= bar.right - bar.left <= hi and _bar_look(frame, bar)
+
+
+def _bar_look(frame: np.ndarray, bar: Bar) -> bool:
+    """A unit's bar by its height and its pure green (is_unit_bar), whatever its width."""
     strip = frame[max(0, bar.top):bar.top + 13, bar.left:bar.right]
     green = cv2.inRange(strip, _GREEN_LO, _GREEN_HI) > 0
     rows = np.concatenate([[False], green.mean(1) > 0.3, [False]]).astype(np.int8)
@@ -194,6 +214,22 @@ def find_bar(frame: np.ndarray, cx: float, top: int) -> Bar | None:
         bar = Bar(left, right, top_y)
         if is_unit_bar(frame, bar):
             return bar
+    return _covered_bar(frame, want, zone)
+
+
+def _covered_bar(frame: np.ndarray, want: float, zone: tuple[int, int, int, int]) -> Bar | None:
+    """
+    The bar of a unit whose left end and star badge are under something (the
+    Little Legend's nameplate, the cursor, an item in the hand): a piece of a
+    unit's bar that ends where this position's bar ends. Full bars are
+    FULL_WIDTH wide and end within 12 px of that place (961 bars). Returned
+    at its full width, so the crop and the items sit where they should.
+    """
+    slack = _CFG["covered_end_slack"]
+    for left, right, top in green_bars_at(frame, zone):
+        if (right - left < _CFG["unit_bar_width"][0] and abs(right - FULL_WIDTH - want) <= slack
+                and _bar_look(frame, Bar(left, right, top))):
+            return Bar(right - FULL_WIDTH, right, top)
     return None
 
 

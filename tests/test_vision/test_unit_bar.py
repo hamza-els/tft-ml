@@ -18,7 +18,7 @@ import numpy as np
 import pytest
 
 from src.vision.board import BoardHexes
-from src.vision.unit_bar import UnitItemReader, board_bar, star_level
+from src.vision.unit_bar import FULL_WIDTH, Bar, UnitItemReader, board_bar, expected_left, green_bars_at, star_level
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
@@ -67,3 +67,45 @@ def test_neighbour_bar_is_not_taken():
     frame = _frame("unit_1star_no_items.png", (1146, 485))
     assert board_bar(frame, BoardHexes(), 3, 4) is None
     assert board_bar(frame, BoardHexes(), 3, 6) is None
+
+
+def test_a_bar_touching_a_lily_pad_is_found():
+    # White lily arena: the pad behind the back row's right end is green enough for the bar mask, and the two made
+    # one tall blob that was thrown away.
+    frame = _frame("bar_touching_lily_pad.png", (1259, 493))
+    bar = board_bar(frame, BoardHexes(), 3, 6)
+    assert bar is not None and 60 <= bar.right - bar.left <= 66
+    assert star_level(frame, bar) == 2
+
+
+@pytest.mark.parametrize("name, at, hex_", [("bar_left_end_under_nameplate.png", (939, 424), (2, 4)),
+                                            ("bar_left_end_under_cursor.png", (1007, 493), (3, 4))])
+def test_a_bar_whose_left_end_is_covered_is_found_by_its_right_end(name, at, hex_):
+    # The badge is covered too, so what is left of the bar must end where this hex's bar ends.
+    frame = _frame(name, at)
+    bar = board_bar(frame, BoardHexes(), *hex_)
+    assert bar is not None and bar.right - bar.left == FULL_WIDTH
+    row, col = hex_
+    assert board_bar(frame, BoardHexes(), row, col - 1) is None
+
+
+def _drawn(left: int, right: int, height: int = 5, colour=(20, 220, 20)) -> np.ndarray:
+    """A bare green bar on hex (2, 3)'s bar line, no badge."""
+    frame = np.zeros((1080, 1920, 3), np.uint8)
+    top = BoardHexes().region(2, 3)[1] + 41
+    frame[top:top + height, left:right] = colour
+    return frame
+
+
+def test_a_piece_of_a_bar_must_end_in_the_right_place_and_look_like_a_units_bar():
+    board = BoardHexes()
+    end = round(expected_left(board.center(2, 3)[0])) + FULL_WIDTH
+    assert board_bar(_drawn(end - 35, end), board, 2, 3) == Bar(end - FULL_WIDTH, end, board.region(2, 3)[1] + 41)
+    assert board_bar(_drawn(end - 55, end - 20), board, 2, 3) is None                       # ends too early
+    assert board_bar(_drawn(end - 35, end, height=11), board, 2, 3) is None                 # a nameplate's height
+    assert board_bar(_drawn(end - 35, end, colour=(110, 220, 110)), board, 2, 3) is None    # a nameplate's mint
+
+
+def test_the_green_of_a_nameplate_is_no_bar():
+    # 13 px tall: too tall for a unit's bar, and not scenery with a bar in it either.
+    assert green_bars_at(_frame("nameplate_green.png", (1032, 269)), (1032, 269, 240, 160)) == []
