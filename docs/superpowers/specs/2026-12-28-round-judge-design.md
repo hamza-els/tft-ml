@@ -142,6 +142,12 @@ It gives start -> next start for many more games and players. It doesn't give th
 or be replayed in the simulator, and its readings are less safe. An addition to full reading, not a replacement.
 Test before using it: 3 recordings already read in full, read this way too; time taken, and share of round starts with the same units, items, gold and level. Not part of the current run.
 
+**First timing (2026-12-30, one collected game, v2968286197/game_03, 20 rounds, 24.6 min; the starts were known):** 28 pieces of 10 s fetched in 9.5 s (223 MB), only their complete pictures (keyframes) decoded in 4.0 s
+(all pictures: 17-26 s), 66 frames read in 5.5 s. Full reading took ~3.0 min a game on shoma's last eight recordings (116 games).
+**Finding the starts (Hamza's idea: jump the usual gap):** 1,720 rounds of other recordings than the gaps were taken from: ~1.9 pieces a round, against ~7 for the whole game. Gaps: 69-77 s, x-4 37 s, x-7 41 s; x-2 varies most (64-95 s).
+Together ~32 s an average game one step after the other, less when fetching, decoding and reading overlap: 6 to 10 times faster (worked out, not run as a whole).
+**Not good enough yet:** against the full reading of the same moment: level 20 of 20, unused items 19, bench 16, gold 14, board 8 (mostly one unit off). To be solved before collecting. Scripts `~/tft_data/set19/overlay/{rounds_only_time,skip_check}.py`.
+
 ## Order, and when to stop
 
 1. **Are good plans in there? (no training)** 60 plays a round of ~40 validation games with `whole2_g0.005` and with the copying model, on the player's shops.
