@@ -274,8 +274,8 @@ class Round:
     def _remove(self, where: str, i: int) -> None:
         self.row["bench_items"] += self.row[where].pop(i)["items"]
 
-    def _add(self, name: str, star: int = 1) -> None:
-        self.row["bench"].append({"name": name, "star": star, "items": [], "slot": None, "p": 1.0})
+    def _add(self, name: str, star: int = 1, **about) -> None:
+        self.row["bench"].append({"name": name, "star": star, "items": [], "slot": None, "p": 1.0, **about})
         while star < 3 and self._merge(name, star):
             star += 1
 

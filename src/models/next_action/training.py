@@ -15,13 +15,17 @@ from src.models.next_action.models import Linear, collate, loss_of
 ENCODER = ("names.", "state.", "screen.", "screen_norm.")       # the transformer's parts that pretraining teaches (pretrain.py)
 
 
+def his_action(model, b) -> torch.Tensor:
+    return loss_of(model(b), b["target"], b["cand_pad"])
+
+
 @torch.no_grad()
-def mean_loss(model, examples: list[dict], device: str, batch: int = 512) -> float:
+def mean_loss(model, examples: list[dict], device: str, batch: int = 512, to_batch=collate, loss=None) -> float:
     model.eval()
     total = 0.0
     for i in range(0, len(examples), batch):
-        b = collate(examples[i:i + batch], device)
-        total += loss_of(model(b), b["target"], b["cand_pad"]).item() * len(b["state"])
+        b = to_batch(examples[i:i + batch], device)
+        total += (loss or his_action)(model, b).item() * len(b["state"])
     return total / max(1, len(examples))
 
 
@@ -33,12 +37,13 @@ def lr_factor(step: int, total: int, warmup: int) -> float:
 
 
 def fit(model, train: list[dict], val: list[dict], epochs: int = 40, patience: int = 5, batch: int = 128, device: str = "cuda",
-        seed: int = 0, log=None, lr: float | None = None, decay: bool = False, slow: float = 1.0, save: Path | None = None, saved=None, wd: float = 0.01):
+        seed: int = 0, log=None, lr: float | None = None, decay: bool = False, slow: float = 1.0, save: Path | None = None, saved=None, wd: float = 0.01,
+        to_batch=collate, loss=None):
     """
     Stops once the validation loss hasn't improved for `patience` epochs, and returns the best epoch's model, with that
     epoch and its loss in model.best. decay: 5% of all steps as warm-up, then a cosine to 0 at the last epoch.
     slow: the encoder's learning rate as a share of the rest's, for one that was pretrained.
-    wd: weight decay.
+    wd: weight decay. to_batch, loss(model, batch): for another kind of model (plan_model.py).
     save: a file written after every epoch; if it is there at the start, the training goes on from it (same data and
     settings needed). saved(epoch) is called after each write.
     """
@@ -67,14 +72,13 @@ def fit(model, train: list[dict], val: list[dict], epochs: int = 40, patience: i
         model.train()
         order = rng.permutation(len(train))
         for i in range(0, len(order), batch):
-            b = collate([train[j] for j in order[i:i + batch]], device)
-            loss = loss_of(model(b), b["target"], b["cand_pad"])
+            missed = (loss or his_action)(model, to_batch([train[j] for j in order[i:i + batch]], device))
             opt.zero_grad(set_to_none=True)
-            loss.backward()
+            missed.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             opt.step()
             plan.step()
-        now = mean_loss(model, val, device)
+        now = mean_loss(model, val, device, to_batch=to_batch, loss=loss)
         if log:
             log(f"    epoch {epoch + 1}: val loss {now:.3f}")
         if now < best - 1e-4:
