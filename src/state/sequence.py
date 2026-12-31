@@ -648,7 +648,7 @@ def clean_game(rows: list[dict], augment_label: dict | None = None, seen: dict |
     home = home_board_rows(rows)
     # Units read on a round's first instant of planning (units still flying back) are not used.
     planning = planning_rows(rows, landing=False, from_starts=from_starts)
-    landing = landing_rows(rows, planning)
+    landing = [False] * len(rows) if from_starts else landing_rows(rows, planning)
     planning = [p and not l for p, l in zip(planning, landing)]
     rows = [{k: v for k, v in r.items() if k not in ("units_raw", "board_counter")} if l else r
             for r, l in zip(rows, landing)]           # (their bench_raw, if read, is kept)

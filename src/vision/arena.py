@@ -163,7 +163,7 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
     fights: a list to fill with, per row, whether the round's timer has refilled (the fight for sure; not every
     frame that isn't planning is one).
     from_starts: the rows come from a reader that jumps from round start to round start, so each round's first
-    row is its start (else only one read right after the round before is).
+    row is its start (else only one read right after the round before is). It skips the landing second itself.
     """
     cfg = cfg or vision_cfg["arena"]
     refill = float(cfg["timer_refill"])
@@ -239,7 +239,7 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
     _lift_before_countdown(rows, out, fights, empty)
     _lift_from_round_start(rows, stretches, whole, fights, out, vetoes, empty)
     _lift_bracketed(rows, stretches, out, vetoes)
-    if not landing:
+    if not landing or from_starts:
         return out
     return [p and not land for p, land in zip(out, landing_rows(rows, out, cfg))]
 

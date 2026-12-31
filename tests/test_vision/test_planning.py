@@ -382,3 +382,12 @@ def test_a_countdown_whose_end_fell_between_two_kept_frames():
     rows = _round_before() + [_unread(99)] + _run(100, 0.42, 0.83) + _run(110, 0.7, 0.3, 0.1, step=9) \
         + [_timed(130, 0.947), _timed(131.2, 0.685), _timed(131.7, 0.568), _timed(136.7, 0.922)]
     assert planning_rows(rows, CFG, landing=False)[4:] == [True] * 5 + [False] * 4
+
+
+def test_the_first_picture_of_a_round_start_reader_is_no_landing():
+    """Units fly back in planning's first second, so its first row is left out; a reader that jumps to the round starts
+    picks its pictures after that second, and lost one of its 3-4 a round to the rule."""
+    cfg = dict(CFG, landing_s=1.0)
+    rows = [_timed(60, 0.9), _timed(100, 0.9, rnd=5), _timed(102, 0.83, rnd=5)]
+    assert planning_rows(rows, cfg)[1:] == [False, True]
+    assert planning_rows(rows, cfg, from_starts=True)[1:] == [True, True]
