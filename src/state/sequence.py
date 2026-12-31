@@ -604,7 +604,8 @@ def special_mode(rows: list[dict], game=None) -> tuple[str | None, str]:
     return None, ""
 
 
-def clean_game(rows: list[dict], augment_label: dict | None = None, seen: dict | None = None) -> list[dict]:
+def clean_game(rows: list[dict], augment_label: dict | None = None, seen: dict | None = None,
+               from_starts: bool = False) -> list[dict]:
     """
     Return cleaned copies of one game's rows, in frame order.
 
@@ -612,7 +613,8 @@ def clean_game(rows: list[dict], augment_label: dict | None = None, seen: dict |
     provided it, plus `filled`: the fields that were corrected or carried
     forward rather than read from that frame. augment_label: Hamza's labels
     for this game's augments (scripts/label_augments.py), if any. seen: the game's entry
-    in augment_overlay.json, for the choices on offer.
+    in augment_overlay.json, for the choices on offer. from_starts: only the rounds' first seconds were read
+    (arena.planning_rows).
     """
     rows = sorted(rows, key=lambda r: r["frame"])
     raw = {k: [r.get(k) for r in rows] for k in SCALARS}
@@ -645,7 +647,7 @@ def clean_game(rows: list[dict], augment_label: dict | None = None, seen: dict |
 
     home = home_board_rows(rows)
     # Units read on a round's first instant of planning (units still flying back) are not used.
-    planning = planning_rows(rows, landing=False)
+    planning = planning_rows(rows, landing=False, from_starts=from_starts)
     landing = landing_rows(rows, planning)
     planning = [p and not l for p, l in zip(planning, landing)]
     rows = [{k: v for k, v in r.items() if k not in ("units_raw", "board_counter")} if l else r

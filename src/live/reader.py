@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from scripts.read_units import read_row_slots, read_row_units
+from scripts.read_units import read_freed_units, read_row_slots, read_row_units
 from src.vision.arena import home_board_rows, planning_rows
 from src.vision.bench import BenchSlots, fit_bench
 
@@ -12,11 +12,12 @@ FIT_FRAMES = 15                         # planning frames the bench is measured 
 
 
 class LiveReader:
-    def __init__(self):
+    def __init__(self, from_starts: bool = False):
+        """from_starts: fed only each round's first seconds (arena.planning_rows)."""
         from src.vision.state_extractor import StateExtractor
         from src.vision.unit_reader import UnitReader
         self.state, self.units = StateExtractor.from_config(), UnitReader()
-        self.usual = self.units.bench
+        self.usual, self.from_starts = self.units.bench, from_starts
         self.clear()
 
     def clear(self) -> None:
@@ -30,10 +31,12 @@ class LiveReader:
         if not row["in_game"] or row.get("stage") is None:
             return row
         rows = before + [row]
-        home, planned = home_board_rows(rows)[-1], planning_rows(rows, pve_candidates=True)[-1]
+        home, planned = home_board_rows(rows)[-1], planning_rows(rows, pve_candidates=True, from_starts=self.from_starts)[-1]
         if not home and (planned or row["stage"] == 1):
             return row                                      # looking at someone else's board
         read_row_units(row, frame, self.units, home and planned, away=not home)
+        if home and row.get("units_raw") is None and planning_rows(rows, from_starts=self.from_starts)[-1]:
+            read_freed_units(row, frame, self.units)        # his tall front row reached into the far half
         if home:
             if self.units.slot_classifier is not None:
                 read_row_slots(row, frame, self.units)

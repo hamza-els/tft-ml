@@ -145,7 +145,7 @@ def timer_fill(frame: np.ndarray, cfg: dict | None = None) -> float:
 
 
 def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: bool = False,
-                  landing: bool = True, fights: list | None = None) -> list[bool]:
+                  landing: bool = True, fights: list | None = None, from_starts: bool = False) -> list[bool]:
     """
     For one game's state rows in frame order: True where the frame is in the
     planning phase (timer not yet refilled this round, and no health bars on
@@ -162,6 +162,8 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
     landing: leave out each round's first instant of planning (landing_rows).
     fights: a list to fill with, per row, whether the round's timer has refilled (the fight for sure; not every
     frame that isn't planning is one).
+    from_starts: the rows come from a reader that jumps from round start to round start, so each round's first
+    row is its start (else only one read right after the round before is).
     """
     cfg = cfg or vision_cfg["arena"]
     refill = float(cfg["timer_refill"])
@@ -171,6 +173,7 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
     current_round, last_fill, in_combat, stretch = None, None, False, 0
     hidden = False                                    # the row before had no timer to see (read at zero)
     started, seen_rounds, whole = None, set(), set()  # the round's start (s); stretches seen from their start
+    begun, early, before = None, [], None             # the round's start when surely seen (s); rows of its first seconds
     noise = _timer_noise(rows, refill, empty)
     drained, fought, last_sec = False, set(), None   # the last fill was reached by draining; rounds whose fight surely began
     for row, noisy in zip(rows, noise):
@@ -187,6 +190,10 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
             seen_rounds.add(key)
             if started is not None:
                 whole.add(stretch)
+            sure = from_starts or (started is not None and before is not None and started - before <= START_GAP_S)
+            begun = _row_sec(row) if sure and None not in key else None
+        before = _row_sec(row)
+        early.append(None not in (begun, before) and before - begun < MIN_PLANNING_S)
         # An empty timer is the instant planning ends: units are already
         # turning to face the enemy.
         ending = fill is not None and fill <= empty
@@ -226,6 +233,9 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
         vetoes.append(not out[-1] and not in_combat and None not in key)
         stretches.append(stretch)
         fights.append(in_combat)
+    for i, row in enumerate(rows):                    # no fight starts this soon, whatever the picture says
+        if early[i] and vetoes[i] and (row.get("timer_fill") or 0) > max(empty, LAST_PLANNING_FILL):
+            out[i] = True
     _lift_before_countdown(rows, out, fights, empty)
     _lift_from_round_start(rows, stretches, whole, fights, out, vetoes, empty)
     _lift_bracketed(rows, stretches, out, vetoes)
@@ -238,6 +248,7 @@ def planning_rows(rows: list[dict], cfg: dict | None = None, pve_candidates: boo
 # timer's first refill comes 14 s+ after the label changes in 1,862 of 2,035 rounds; the earlier
 # ones are the countdown before planning running out (Cu-Mg0jpCSs/game_02 2-1: 0.25 -> 0.98).
 MIN_PLANNING_S = 12.0
+START_GAP_S = 3.0            # a round's first row is its start when the round before was read this short before
 # At or below this fill (~2.5 s left) before the refill, a frame is left to the picture: the fight's
 # first frames can still read 0.04-0.05 (6 of Hamza's 19 wrong-frame labels, e.g. knB6dE8Rbgg/game_04 21464).
 LAST_PLANNING_FILL = 0.08
@@ -530,6 +541,10 @@ def planning_banner_score(frame: np.ndarray, cfg: dict | None = None) -> float:
     return float(cv2.matchTemplate(zone, _PLANNING_WORD, cv2.TM_CCOEFF_NORMED).max())
 
 
+PURE_GREEN = 90      # blue and red of a health bar's green stay below this (94% of 961 bars' pixels; a lily pad's 0.5%)
+ENEMY_RED = 20       # red pixels of the far half from which an enemy's bar is there (planning frames: 0-19)
+
+
 def far_half_bar_pixels(crop: np.ndarray, cfg: dict | None = None) -> tuple[int, int]:
     """
     (green, red) health-bar pixels in the far half, grass-proof: when the green count reaches
@@ -546,16 +561,22 @@ def far_half_bar_pixels(crop: np.ndarray, cfg: dict | None = None) -> tuple[int,
     green, red = health_bar_pixels(crop)
     if not green:
         return green, red
-    _, _, st, _ = cv2.connectedComponentsWithStats(green_mask(crop), connectivity=8)
+    mask = green_mask(crop)
+    _, labels, st, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    # with no enemy bar in sight only a bar's own green counts: a lily pad's leaf is nearly it (~1,700 px, 25 of them
+    # pure). With one it is a fight, whose bars, dimmed by effects, all count (59 kept frames looked at, 2026-12-31).
+    pure = np.bincount(labels[(mask > 0) & (crop[..., 0] < PURE_GREEN) & (crop[..., 2] < PURE_GREEN)],
+                       minlength=len(st))[1:]
     st = st[1:]
     w, h, area = st[:, cv2.CC_STAT_WIDTH], st[:, cv2.CC_STAT_HEIGHT], st[:, cv2.CC_STAT_AREA]
+    count = area if red >= ENEMY_RED else pure
     (wlo, whi), (hlo, hhi) = cfg.get("nameplate_w", (85, 115)), cfg.get("nameplate_h", (9, 15))
     plate = ((w >= wlo) & (w <= whi) & (h >= hlo) & (h <= hhi)
              & (area >= float(cfg.get("nameplate_fill", 0.8)) * w * h))
     if green >= int(cfg.get("grass_green_pixels", 10 ** 9)):
         keep = (h <= 8) & (w >= 15)
-        return int(area[keep & ~plate].sum()), red
-    return green - int(area[plate].sum()), red
+        return int(count[keep & ~plate].sum()), red
+    return int(count[~plate].sum()), red
 
 
 def is_planning(frame: np.ndarray, cfg: dict | None = None, pve: bool = False) -> bool:

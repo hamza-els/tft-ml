@@ -65,6 +65,25 @@ def test_nameplate_is_not_an_enemy_bar():
     assert far_half_bar_pixels(crop, FAR) == (240, 0)
 
 
+def test_a_lily_pad_is_no_enemy_bar():
+    """The white pond arena's leaf at the edge of the far half is nearly bar green (~1,700 px, 150 is a fight):
+    every planning phase on it read as a fight (v2949346794/game_05 2-2 to 3-7)."""
+    import cv2
+    crop = cv2.imread(str(Path(__file__).resolve().parents[1] / "fixtures" / "lily_pad_far_half.png"))
+    assert far_half_bar_pixels(crop, FAR)[0] < 50
+    crop[20:24, 60:120] = (45, 210, 45)                     # a real bar beside it still counts
+    assert far_half_bar_pixels(crop, FAR)[0] >= 200
+
+
+def test_dimmed_bars_count_beside_an_enemy_bar():
+    """Mid-fight effects tint the bars: with an enemy's red bar in the far half every green pixel counts as before."""
+    crop = np.zeros((150, 400, 3), np.uint8)
+    crop[50:54, 100:160] = (110, 200, 110)
+    assert far_half_bar_pixels(crop, FAR)[0] == 0
+    crop[80:84, 200:260] = (40, 40, 220)
+    assert far_half_bar_pixels(crop, FAR) == (240, 240)
+
+
 def test_wide_thin_or_hollow_green_still_counts():
     """Only the nameplate's shape is dropped: a wide but thin blob (bars run together in a fight)
     or a hollow one counts as before."""
@@ -152,9 +171,25 @@ def test_round_start_to_the_fight_is_planning_whatever_the_picture_says():
 
 
 def test_round_without_a_refill_is_not_lifted():
-    """No refill seen: it can't be told where the fight starts, so the picture's word stands."""
-    rows = _round_before() + [_timed(100, 0.95, planning=False), _timed(110, 0.6, planning=False)]
-    assert planning_rows(rows, CFG, landing=False)[3:] == [False, False]
+    """No refill seen: it can't be told where the fight starts, so the picture's word stands, but for the
+    first 12 s, in which no fight ever starts (the live overlay never sees the refill beforehand)."""
+    rows = _round_before() + [_timed(100, 0.95, planning=False), _timed(110, 0.6, planning=False),
+                              _timed(113, 0.5, planning=False), _timed(120, 0.3, planning=False)]
+    assert planning_rows(rows, CFG, landing=False)[3:] == [True, True, False, False]
+
+
+def test_first_seconds_after_a_gap_need_the_readers_word():
+    """Nothing read for 40 s before the label changed: this may be mid-fight. Only a reader that jumps from
+    round start to round start (from_starts) knows better, also past a carousel it left out (4-3 -> 4-5)."""
+    rows = [_timed(60, 0.9, stage=4), _timed(100, 0.95, stage=4, rnd=5, planning=False),
+            _timed(104, 0.8, stage=4, rnd=5, planning=False)]
+    assert planning_rows(rows, CFG, landing=False)[1:] == [False, False]
+    assert planning_rows(rows, CFG, landing=False, from_starts=True)[1:] == [True, True]
+
+
+def test_first_seconds_with_the_timer_hidden_or_refilled_are_not_lifted():
+    rows = [_timed(60, 0.9), _timed(100, 0.0, rnd=5, planning=False), _timed(102, 0.9, rnd=5, planning=False)]
+    assert planning_rows(rows, CFG, landing=False, from_starts=True)[1:] == [False, True]
 
 
 def test_empty_timer_right_before_the_fight_stays_out():

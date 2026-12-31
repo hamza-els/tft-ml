@@ -231,6 +231,16 @@ def read_row_units(row: dict, frame, reader, planned: bool, away: bool = False) 
     return "read"
 
 
+def read_freed_units(row: dict, frame, reader) -> None:
+    """The units of a frame read_row_units left out for its picture, but that is planning by its round (arena.planning_rows)."""
+    row.pop("bench_raw", None)
+    row.pop("bench_away", None)
+    row["units_raw"] = reader.read(frame)
+    row.update(_traits(frame))
+    if row.get("board_counter") is None:       # not read on a frame that failed the far-half rule
+        row["board_counter"] = reader.read_counter(frame)
+
+
 def process_game(states_path: str, vod_dir_path: str, light: bool, progress: bool = True,
                  bench_pass: bool = False, fit_only: bool = False, refit_bench: bool = False,
                  only_missing: bool = False, slots_only: bool = False) -> str:
@@ -341,12 +351,7 @@ def process_game(states_path: str, vod_dir_path: str, light: bool, progress: boo
         frame = load(row["frame"])
         if frame is None:
             return False
-        row.pop("bench_raw", None)
-        row.pop("bench_away", None)
-        row["units_raw"] = reader.read(frame)
-        row.update(_traits(frame))
-        if row.get("board_counter") is None:       # not read above on a frame that failed the far-half rule
-            row["board_counter"] = reader.read_counter(frame)
+        read_freed_units(row, frame, reader)
         return True
 
     # Frames don't depend on each other: THREADS are read at once (decoding, OpenCV and the GPU leave Python's lock)
