@@ -3,7 +3,7 @@ from src.data_collection.board_names import choose, name_at
 
 
 def test_the_cleaned_board_names_the_spot():
-    row = {"board": [{"name": "Vi", "hex": [0, 3]}, {"name": "Akali", "form": "K/DA", "hex": [1, 1]}, {"name": "Akali", "hex": [2, 2]}, {"name": "_unknown", "hex": [3, 0]}],
+    row = {"board": [{"name": "Vi", "hex": [0, 3]}, {"name": "Akali", "form": "Akali (K/DA)", "hex": [1, 1]}, {"name": "Akali", "hex": [2, 2]}, {"name": "_unknown", "hex": [3, 0]}],
            "bench": [{"name": "Jax", "slot": 4}]}
     assert [name_at(row, at) for at in ("h03", "s4", "h11", "h00", "h22", "h30")] == ["Vi", "Jax", "Akali (K/DA)", None, None, None]
 

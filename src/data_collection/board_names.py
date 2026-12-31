@@ -19,7 +19,7 @@ def name_at(row: dict, at: str) -> str | None:
         here = f"h{u['hex'][0]}{u['hex'][1]}" if at[0] == "h" and u.get("hex") else f"s{u.get('slot')}"
         if here == at[:3] and u.get("name") and u["name"][0] != "_":
             if u["name"] in SPLIT:
-                return f"{u['name']} ({u['form']})" if u.get("form") else None
+                return u.get("form")            # the form is stored as its whole label
             return u["name"]
     return None
 
