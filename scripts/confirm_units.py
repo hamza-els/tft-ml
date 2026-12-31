@@ -3,6 +3,7 @@ Confirm the unit names worked out by scripts/infer_unit_labels.py.
 
     python scripts/confirm_units.py [--champion NAME]
     python scripts/confirm_units.py --again NAME      # everything named NAME once more; nothing changes until Enter
+    python scripts/confirm_units.py --hard            # hard pictures the cleaned board names: mark what is wrong or hidden; nothing to name after
     python scripts/confirm_units.py --kept            # pictures kept of VODs whose frames were deleted (keep_units.py)
 
 Each page shows pictures believed to be one champion, beside its official portrait.
@@ -39,6 +40,7 @@ from src.utils import paths
 NONE, UNKNOWN, WRONG_FRAME = "_none", "_unknown", "_wrong_frame"
 QUEUE = paths.CROPS / "confirm_queue.json"
 KEPT = paths.CROPS / "kept_queue.json"
+HARD = paths.CROPS / "hard_queue.json"
 PORTRAITS = paths.REPO / "assets" / "templates" / "unit_portraits"
 COLS, ROWS = 9, 4
 W, H = 106, 140  # 4 rows fit above the taskbar of a 960 px high screen
@@ -54,11 +56,12 @@ class Session:
     """What is still to be confirmed, page by page; no window in here."""
 
     def __init__(self, queue: dict, labels_path: Path, per_page: int = COLS * ROWS, only: str | None = None,
-                 index: dict | None = None, again: str | None = None):
+                 index: dict | None = None, again: str | None = None, naming: bool = True):
+        """naming: False leaves the marked pictures out instead of asking for their names."""
         self.queue, self.labels_path, self.index = queue, labels_path, index or {}
         self.wrong_path = labels_path.with_name("marked_wrong.json")
         labels, wrong = _read(labels_path), _read(self.wrong_path)
-        self.labels, self.again = labels, again
+        self.labels, self.again, self.naming = labels, again, naming
         by_name = defaultdict(list)
         if again:
             by_name[again] = [f for f in queue if labels.get(f) == again]
@@ -70,7 +73,7 @@ class Session:
         for name in sorted(by_name, key=lambda n: (-len(by_name[n]), n)):
             files = sorted(by_name[name], key=lambda f: (queue[f]["how"] == "learned", -queue[f]["p"]))
             self.pages += [files[i:i + per_page] for i in range(0, len(files), per_page)]
-        self.fixes = self._by_unit([f for f in queue if f in wrong and f not in labels])
+        self.fixes = self._by_unit([f for f in queue if f in wrong and f not in labels]) if naming else []
         self.pos, self.marked, self.done = 0, set(), []
         self.fixed = []  # per naming: the pictures it labelled, and what was left before it
 
@@ -107,7 +110,7 @@ class Session:
         self._save(self.labels_path, {f: None if f in self.marked else name for f in page})
         if self.marked:  # one marked before keeps the name it was queued under
             self._save(self.wrong_path, {f: wrong.get(f, name) for f in self.marked})
-        marked = [f for f in page if f in self.marked]
+        marked = [f for f in page if f in self.marked] if self.naming else []
         self.fixes = self._by_unit(marked + self.fixes if self.again else self.fixes + marked)
         self.pos, self.marked = self.pos + 1, set()
 
@@ -381,15 +384,16 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--champion", help="Only this champion's pages")
     parser.add_argument("--kept", action="store_true", help="The pictures kept of VODs whose frames were deleted")
+    parser.add_argument("--hard", action="store_true", help="Hard pictures named by the cleaned board")
     parser.add_argument("--again", metavar="NAME", help="Every picture named NAME once more, to mark the wrong ones")
     args = parser.parse_args()
-    source = KEPT if args.kept else QUEUE
+    source = HARD if args.hard else KEPT if args.kept else QUEUE
     if not source.exists():
         sys.exit(f"{source} is missing: " + ("no VOD's frames were deleted yet" if args.kept else "run scripts/infer_unit_labels.py first"))
     if args.again:
         known = set(_read(paths.CROP_DIR / "labels.json").values())
         args.again = next((n for n in known if n.lower() == args.again.lower()), None) or sys.exit(f"No picture is named {args.again}")
-    session = Session(_read(source), paths.CROP_DIR / "labels.json", only=args.champion, index=_read(paths.CROP_DIR / "index.json"), again=args.again)
+    session = Session(_read(source), paths.CROP_DIR / "labels.json", only=args.champion, index=_read(paths.CROP_DIR / "index.json"), again=args.again, naming=not args.hard)
     print(f"{sum(map(len, session.pages))} pictures on {len(session.pages)} pages, {len(session.fixes)} marked wrong still to name")
     Window(session).root.mainloop()
 

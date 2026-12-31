@@ -281,3 +281,12 @@ def test_again_going_back_puts_the_names_back(tmp_path):
     s.back()
     assert saved(tmp_path) == labels and json.loads((tmp_path / "marked_wrong.json").read_text()) == wrong
     assert s.marked == {"Rakan1.jpg"} and s.fixes == ["Vi0.jpg"]
+
+
+def test_without_naming_the_marked_ones_are_only_left_out(tmp_path):
+    s = Session(queue(Lulu=4), tmp_path / "labels.json", per_page=4, naming=False)
+    s.mark("Lulu2.jpg")
+    s.confirm()
+    assert "Lulu2.jpg" not in json.loads((tmp_path / "labels.json").read_text()) and s.to_fix() is None
+    again = Session(queue(Lulu=4), tmp_path / "labels.json", per_page=4, naming=False)
+    assert again.page() is None and again.to_fix() is None
